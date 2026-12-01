@@ -1,0 +1,15 @@
+<section id="budget" class="paper" data-transition="push">
+<p class="eyebrow r">A FAIR TEST</p>
+<h2 class="r" style="--i:1; width:1600px;">The gain comes from the architecture, not from more training.</h2>
+<div class="row" style="margin-top:64px; gap:40px; align-items:flex-end;">
+<div class="col z" style="--i:2; width:300px; gap:10px;"><p style="font-family:'Space Grotesk',Arial,sans-serif; font-size:56px; font-weight:700; color:#5B87BF;">25.0%</p><div class="gy" style="--i:2; height:300px; background:#7FA7D6; border-radius:14px 14px 0 0;"></div><p style="font-size:28px; font-weight:600;">v5 recipe · 2M</p></div>
+<div class="col z" style="--i:3; width:300px; gap:10px;"><p style="font-family:'Space Grotesk',Arial,sans-serif; font-size:56px; font-weight:700; color:#5B87BF;">25.6%</p><div class="gy" style="--i:3; height:307px; background:#7FA7D6; border-radius:14px 14px 0 0;"></div><p style="font-size:28px; font-weight:600;">v5 recipe · 4M</p></div>
+<div class="col z" style="--i:4; width:300px; gap:10px;"><p style="font-family:'Space Grotesk',Arial,sans-serif; font-size:56px; font-weight:700; color:#1F7F74;">20.9%</p><div class="gy" style="--i:4; height:251px; background:#1F7F74; border-radius:14px 14px 0 0;"></div><p style="font-size:28px; font-weight:600;">encoder · 2M</p></div>
+<div class="col z" style="--i:5; width:300px; gap:10px;"><p style="font-family:'Space Grotesk',Arial,sans-serif; font-size:56px; font-weight:700; color:#1F7F74;">21.4%</p><div class="gy" style="--i:5; height:257px; background:#1F7F74; border-radius:14px 14px 0 0;"></div><p style="font-size:28px; font-weight:600;">encoder · 4M (v6)</p></div>
+<div class="col grow" style="gap:22px;">
+<div class="card s" style="--i:6;"><h3>Twice the steps</h3><p class="t">barely move v5</p></div>
+<div class="card s" style="--i:7;"><h3>Two seeds</h3><p class="t">of v6 agree within 2 points on every test set</p></div>
+</div>
+</div>
+<aside>A reviewer would ask whether v6 is better only because it trained for longer. So we trained the v5 recipe for 4 million steps and the v6 recipe for 2 million. Long-route gaps: doubling v5 does nothing, the encoder at v5's budget already wins. These ran in parallel on one AWS spot instance in 44 minutes.</aside>
+</section>

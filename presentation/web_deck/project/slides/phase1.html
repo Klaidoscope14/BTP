@@ -1,0 +1,16 @@
+<section id="phase1" class="paper" data-transition="fade">
+<p class="eyebrow r">PHASE 1 · MID-TERM</p>
+<h2 class="r" style="--i:1;">Brute force proved the idea. A heuristic got within 8%.</h2>
+<div class="row" style="margin-top:64px; gap:80px; align-items:flex-end;">
+<div class="row" style="gap:36px; align-items:flex-end; width:900px;">
+<div class="col z" style="--i:2; width:260px; gap:10px;"><p style="font-family:'Space Grotesk',Arial,sans-serif; font-size:56px; font-weight:700; color:#14213D;">$17.10</p><div style="height:160px; background:#14213D; border-radius:14px 14px 0 0;"></div><p style="font-size:28px; font-weight:600;">Brute-force optimum</p></div>
+<div class="col z" style="--i:3; width:260px; gap:10px;"><p style="font-family:'Space Grotesk',Arial,sans-serif; font-size:56px; font-weight:700; color:#C97A12;">$18.48</p><div style="height:173px; background:#E0A04A; border-radius:14px 14px 0 0;"></div><p style="font-size:28px; font-weight:600;">Smart rule-based</p></div>
+<div class="col z" style="--i:4; width:260px; gap:10px;"><p style="font-family:'Space Grotesk',Arial,sans-serif; font-size:56px; font-weight:700; color:#7A8597;">$42.69</p><div style="height:400px; background:#B9C0CC; border-radius:14px 14px 0 0;"></div><p style="font-size:28px; font-weight:600;">Greedy, charge when low</p></div>
+</div>
+<div class="col grow" style="gap:28px;">
+<div class="card s" style="--i:5;"><p class="k">−60%</p><p class="t">optimum vs greedy on the toy world (5 customers, 4 stations)</p></div>
+<div class="card s" style="--i:6;"><p class="k">−33%</p><p class="t">smart vs greedy on 15 customers, 8 stations, where brute force is impossible (~10<sup style="font-size:18px;">17</sup> paths)</p></div>
+</div>
+</div>
+<aside>This was the mid-term result. It showed that timing charges around prices is worth a lot of money, and that a hand-made heuristic can get close on small worlds. It also showed how quickly exact search breaks down, which is what pushed us to reinforcement learning.</aside>
+</section>

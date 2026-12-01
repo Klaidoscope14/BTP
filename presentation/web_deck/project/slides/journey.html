@@ -1,0 +1,18 @@
+<section id="journey" data-transition="push">
+<p class="eyebrow r">THE JOURNEY</p>
+<h2 class="r" style="--i:1;">From brute force to a policy that generalises.</h2>
+<svg aria-label="" style="position:absolute; left:128px; top:520px; width:1664px; height:8px;" width="1664" height="8" viewBox="0 0 1664 8">
+<line x1="0" y1="4" x2="1664" y2="4" stroke="#3FD0C0" stroke-width="4" stroke-dasharray="1664" stroke-dashoffset="0"><animate attributeName="stroke-dashoffset" from="1664" to="0" dur="1.8s" begin="0.3s"/></line>
+</svg>
+<div style="position:absolute; left:128px; top:470px; width:1664px; display:grid; grid-template-columns:repeat(6, 1fr); gap:24px;">
+<div class="col r" style="--i:2; gap:18px;"><div style="width:100px; height:100px; border-radius:50px; background:#16203A; border:4px solid #F2A541;"></div><h3 style="font-size:36px;">Brute force</h3><p class="small">Toy world. 557,400 paths, exact answer: $17.10.</p></div>
+<div class="col r" style="--i:3; gap:18px;"><div style="width:100px; height:100px; border-radius:50px; background:#16203A; border:4px solid #F2A541;"></div><h3 style="font-size:36px;">Smart rules</h3><p class="small">Insertion, opportunistic charging, 2-opt: +8.1% of optimum.</p></div>
+<div class="col r" style="--i:4; gap:18px;"><div style="width:100px; height:100px; border-radius:50px; background:#16203A; border:4px solid #A9B6CC;"></div><h3 style="font-size:36px;">Baseline RL</h3><p class="small">v1: PPO, full charges only. Order now fixed by the user.</p></div>
+<div class="col r" style="--i:5; gap:18px;"><div style="width:100px; height:100px; border-radius:50px; background:#16203A; border:4px solid #3FD0C0;"></div><h3 style="font-size:36px;">v2 → v5</h3><p class="small">Partial charging, whole-route view, clamp, warm start.</p></div>
+<div class="col r" style="--i:6; gap:18px;"><div style="width:100px; height:100px; border-radius:50px; background:#3FD0C0;"></div><h3 style="font-size:36px;">v6</h3><p class="small">Shared station encoder. Any map, up to 12 stations.</p></div>
+<div class="col r" style="--i:7; gap:18px;"><div class="g" style="width:100px; height:100px; border-radius:50px; background:#3FD0C0;"></div><h3 style="font-size:36px;">v7</h3><p class="small">Physics in km, hours and $. Within 1% of optimum in the city.</p></div>
+</div>
+<p class="lbl f" style="left:128px; top:880px; width:900px; --i:8;">Mid-term · rule-based</p>
+<p class="lbl f" style="left:690px; top:880px; width:1100px; color:#3FD0C0; --i:9;">End-term · reinforcement learning with an exact optimum as referee</p>
+<aside>Six steps. The first two were the mid-term: brute force proved the idea and the smart heuristic got close to it. After the mid-term we fixed the problem with the professor: the visit order is given, and the agent only decides charging. From there each RL version added one idea.</aside>
+</section>

@@ -1,0 +1,41 @@
+<section id="encoder" data-transition="fade">
+<p class="eyebrow r">v6 · THE KEY IDEA</p>
+<h2 class="r" style="--i:1; width:1600px;">Read every station with the same network.</h2>
+<svg aria-label="Each station's row goes through the same small network; the results are pooled with mean and max and combined with global features into a score for every station and charge level" class="f" style="position:absolute; left:128px; top:340px; width:1100px; height:580px; --i:2;" width="1100" height="580" viewBox="0 0 1100 580">
+<g fill="#16203A" stroke="#2A3858" stroke-width="3">
+<rect x="0" y="20" width="220" height="80" rx="16"/>
+<rect x="0" y="160" width="220" height="70" rx="16"/><rect x="0" y="260" width="220" height="70" rx="16"/><rect x="0" y="360" width="220" height="70" rx="16"/><rect x="0" y="460" width="220" height="70" rx="16"/>
+</g>
+<g fill="#0E1424" stroke="#3FD0C0" stroke-width="4">
+<rect x="320" y="160" width="200" height="70" rx="16"/><rect x="320" y="260" width="200" height="70" rx="16"/><rect x="320" y="360" width="200" height="70" rx="16"/><rect x="320" y="460" width="200" height="70" rx="16"/>
+</g>
+<rect x="620" y="230" width="170" height="230" rx="20" fill="#0E1424" stroke="#F2A541" stroke-width="4"/>
+<rect x="880" y="160" width="210" height="300" rx="20" fill="#3FD0C0"/>
+<g stroke="#A9B6CC" stroke-width="3" fill="none">
+<path d="M220 195H320M220 295H320M220 395H320M220 495H320"/>
+<path d="M520 195C570 195 570 300 620 300M520 295H620M520 395C570 395 570 380 620 380M520 495C570 495 570 420 620 420"/>
+<path d="M790 345H880M220 60C600 60 820 60 880 200"/>
+</g>
+<g fill="#3FD0C0">
+<circle cx="220" cy="195" r="8"><animateMotion path="M0 0H100M100 0H300C350 0 350 105 400 105H660" dur="3s" begin="1.2s" repeatCount="indefinite"/></circle>
+<circle cx="220" cy="395" r="8"><animateMotion path="M0 0H100M100 0H300C350 0 350 -15 400 -15H660" dur="3s" begin="2.2s" repeatCount="indefinite"/></circle>
+</g>
+</svg>
+<p class="lbl b f" style="left:128px; top:378px; width:220px; text-align:center; --i:3;">global</p>
+<p class="lbl f" style="left:128px; top:518px; width:220px; text-align:center; --i:3;">station 1</p>
+<p class="lbl f" style="left:128px; top:618px; width:220px; text-align:center; --i:3;">station 2</p>
+<p class="lbl f" style="left:128px; top:718px; width:220px; text-align:center; --i:3;">station 3</p>
+<p class="lbl f" style="left:128px; top:818px; width:220px; text-align:center; --i:3;">… up to 12</p>
+<p class="lbl b f" style="left:448px; top:518px; width:200px; text-align:center; color:#3FD0C0; --i:4;">same MLP</p>
+<p class="lbl b f" style="left:448px; top:618px; width:200px; text-align:center; color:#3FD0C0; --i:4;">same MLP</p>
+<p class="lbl b f" style="left:448px; top:718px; width:200px; text-align:center; color:#3FD0C0; --i:4;">same MLP</p>
+<p class="lbl b f" style="left:448px; top:818px; width:200px; text-align:center; color:#3FD0C0; --i:4;">same MLP</p>
+<p class="lbl b f" style="left:748px; top:640px; width:170px; text-align:center; color:#F2A541; --i:5;">mean + max</p>
+<p class="lbl b f" style="left:1008px; top:600px; width:210px; text-align:center; color:#14213D; --i:6;">score per station &amp; level</p>
+<div class="col" style="position:absolute; left:1300px; top:360px; width:492px; gap:22px;">
+<div class="card r" style="--i:6;"><p class="k">1 model</p><p class="t">for any map with 1 to 12 stations</p></div>
+<div class="card r" style="--i:7;"><p class="k">Any order</p><p class="t">shuffle the stations, the plan is the same (tested)</p></div>
+<div class="card r" style="--i:8;"><p class="k amber">0 retraining</p><p class="t">on maps it never saw</p></div>
+</div>
+<aside>Until v5 the network had one input slot per station: a 6-station model only worked on that exact map. v6 describes each station as one row and pushes every row through the same small network, then pools. That is the Deep Sets idea. It learns faster because what it learns about one station applies to all, and it works on any number of stations.</aside>
+</section>

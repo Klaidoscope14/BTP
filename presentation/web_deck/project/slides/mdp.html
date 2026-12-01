@@ -1,0 +1,23 @@
+<section id="mdp" class="deep" data-transition="push">
+<p class="eyebrow r">THE LEARNING PROBLEM</p>
+<h2 class="r" style="--i:1;">One decision per leg.</h2>
+<svg aria-label="A loop: the environment sends the state to the agent, the agent sends an action back, the environment returns a reward" class="f" style="position:absolute; left:128px; top:340px; width:900px; height:560px; --i:2;" width="900" height="560" viewBox="0 0 900 560">
+<rect x="20" y="190" width="280" height="180" rx="28" fill="#0E1424" stroke="#3FD0C0" stroke-width="4"/>
+<rect x="600" y="190" width="280" height="180" rx="28" fill="#0E1424" stroke="#F2A541" stroke-width="4"/>
+<path d="M160 190 C 160 40, 740 40, 740 190" fill="none" stroke="#A9B6CC" stroke-width="4" stroke-dasharray="10 10"/>
+<path d="M740 370 C 740 520, 160 520, 160 370" fill="none" stroke="#A9B6CC" stroke-width="4" stroke-dasharray="10 10"/>
+<polygon points="740,190 728,166 752,166" fill="#A9B6CC"/>
+<polygon points="160,370 148,394 172,394" fill="#A9B6CC"/>
+<circle cx="160" cy="190" r="12" fill="#3FD0C0"><animateMotion path="M0 0 C 0 -150, 580 -150, 580 0 L580 180 C 580 330, 0 330, 0 180 Z" dur="5s" begin="1s" repeatCount="indefinite"/></circle>
+</svg>
+<p class="lbl b f" style="left:148px; top:590px; width:280px; font-size:36px; text-align:center; --i:3;">Environment</p>
+<p class="lbl b f" style="left:728px; top:590px; width:280px; font-size:36px; text-align:center; --i:3;">Agent (PPO)</p>
+<p class="lbl f" style="left:388px; top:350px; width:380px; text-align:center; --i:4;">state: battery, clock, prices, route ahead</p>
+<p class="lbl f" style="left:388px; top:850px; width:380px; text-align:center; --i:4;">action: go direct, or station + charge level</p>
+<div class="col" style="position:absolute; left:1110px; top:340px; width:682px; gap:24px;">
+<div class="card r" style="--i:5;"><h3>Actions: 1 + stations × 5</h3><p class="t">Go direct, or detour to a station and charge to just enough, 25%, 50%, 75% or full.</p></div>
+<div class="card r" style="--i:6;"><h3>Reward = −cost</h3><p class="t">Distance + charging + lateness, +50 at the end. The return is exactly 50 − cost, so the agent optimises the bill itself.</p></div>
+<div class="card r" style="--i:7;"><h3>MaskablePPO</h3><p class="t">Invalid actions are masked out before sampling.</p></div>
+</div>
+<aside>The episode is the route. At every customer the agent sees the battery, the clock, every station's price now, on arrival and in the next hours, and a summary of the whole remaining route. It picks one action; the environment drives the leg and charges it the real cost.</aside>
+</section>

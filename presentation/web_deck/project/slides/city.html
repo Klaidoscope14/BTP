@@ -1,0 +1,17 @@
+<section id="city" class="paper" data-transition="push">
+<p class="eyebrow r">v7 · CITY SCALE · 25–30 STOPS · ~400 KM</p>
+<h2 class="r" style="--i:1; width:1600px;">v7 lands within 1% of the optimum in the city.</h2>
+<p class="lede r" style="--i:2; width:1500px; margin-top:16px;">Bars: gap on what a charging plan can change (the bill minus the fixed route). Grey text: gap on the whole bill.</p>
+<div class="col" style="margin-top:40px; gap:20px;">
+<div class="brow r" style="--i:3;"><p class="name" style="color:#1F7F74;">v7 (physics inputs)</p><div class="bar gx" style="--i:3; width:52px; background:#1F7F74;"></div><p class="val" style="color:#1F7F74;">7.0%</p><p class="small">0.9% on the bill</p></div>
+<div class="brow r" style="--i:4;"><p class="name">v6 retrained, no physics</p><div class="bar gx" style="--i:4; width:68px; background:#4FA59A;"></div><p class="val">9.1%</p><p class="small">1.2% on the bill</p></div>
+<div class="brow r" style="--i:5;"><p class="name">v6, zero-shot</p><div class="bar gx" style="--i:5; width:135px; background:#7FA7D6;"></div><p class="val">18.0%</p><p class="small">2.2% on the bill</p></div>
+<div class="brow r" style="--i:6;"><p class="name" style="color:#C97A12;">Smart rule-based</p><div class="bar gx" style="--i:6; width:567px; background:#E0A04A;"></div><p class="val" style="color:#C97A12;">75.6%</p><p class="small">9.4% on the bill</p></div>
+<div class="brow r" style="--i:7;"><p class="name">Greedy cheapest</p><div class="bar gx" style="--i:7; width:1000px; background:#B9C0CC;"></div><p class="val">133%</p></div>
+</div>
+<div class="row" style="margin-top:36px; gap:24px;">
+<div class="card r" style="--i:8; width:800px;"><h3>Training at city scale does most of the work</h3><p class="t">The same training without physics inputs gets close; with tight windows v7 still leads (9.8% vs 12.1%).</p></div>
+<div class="card g" style="width:780px; border-color:#1F7F74;"><h3 style="color:#1F7F74;">Mixed maps generalise</h3><p class="t">v7 on random city maps: 9–13%. Trained on one map only: 14–21%.</p></div>
+</div>
+<aside>Run 5 on AWS: four models trained in parallel in 27 minutes. Every one of the 50 test routes is solved exactly. v7 is within 1 percent of the optimum on the whole bill. The honest finding is that the control, the same training without physics inputs, gets most of the way; the inputs add a small but consistent edge on long routes, especially with time windows. Next we retrain with one-day delivery windows, where the inputs should matter more.</aside>
+</section>

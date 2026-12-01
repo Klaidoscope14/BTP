@@ -1,0 +1,21 @@
+<section id="safety" data-transition="fade">
+<p class="eyebrow r">SAFETY AND GROUND TRUTH</p>
+<h2 class="r" style="--i:1; width:1600px;">The van can never run flat. And we always know the best answer.</h2>
+<svg aria-label="Battery level along a route stays above the minimum needed to finish, which is computed backwards from the depot" class="f" style="position:absolute; left:128px; top:420px; width:960px; height:460px; --i:2;" width="960" height="460" viewBox="0 0 960 460">
+<g stroke="#2A3858" stroke-width="2"><path d="M0 440H960M0 40H960"/></g>
+<g fill="#F2A541" fill-opacity="0.85">
+<rect x="40" y="200" width="70" height="240" rx="6"/><rect x="190" y="250" width="70" height="190" rx="6"/><rect x="340" y="170" width="70" height="270" rx="6"/><rect x="490" y="290" width="70" height="150" rx="6"/><rect x="640" y="330" width="70" height="110" rx="6"/><rect x="790" y="430" width="70" height="10" rx="4"/>
+</g>
+<polyline points="0,40 75,150 150,190 150,60 225,140 375,120 450,170 450,80 525,220 675,290 825,380 960,410" fill="none" stroke="#3FD0C0" stroke-width="6" stroke-linejoin="round" stroke-dasharray="2000" stroke-dashoffset="0"><animate attributeName="stroke-dashoffset" from="2000" to="0" dur="2.4s" begin="0.8s"/></polyline>
+<circle cx="150" cy="60" r="12" fill="#3FD0C0"/><circle cx="450" cy="80" r="12" fill="#3FD0C0"/>
+</svg>
+<p class="lbl b f" style="left:128px; top:890px; width:560px; --i:4;"><span class="voltc">battery</span> on arrival · <span class="amber">need[j]</span> = least battery to still finish</p>
+<p class="lbl f" style="left:280px; top:420px; width:220px; --i:5;">charge</p>
+<p class="lbl f" style="left:580px; top:440px; width:220px; --i:5;">charge</p>
+<div class="col" style="position:absolute; left:1150px; top:360px; width:642px; gap:18px;">
+<div class="card r" style="--i:3; padding:28px 36px;"><h3><span class="voltc">Mask</span> from a backward table</h3><p class="t">Only actions that arrive with at least need[j] are allowed.</p></div>
+<div class="card r" style="--i:4; padding:28px 36px;"><h3><span class="amber">Clamp</span></h3><p class="t">Never buy energy the route can’t use.</p></div>
+<div class="card r" style="--i:5; padding:28px 36px;"><h3>Exact solver, in Rust</h3><p class="t">Branch and bound, 100× faster than Python. 30 customers in ~4 s.</p></div>
+</div>
+<aside>Two guarantees. First, safety: the mask comes from a table worked out backwards from the depot, so following it can never strand the van; random play under the mask never died in thousands of test routes. Second, a referee: the exact solver uses the environment's own transition model, so its optimum is a true lower bound on what any policy can achieve.</aside>
+</section>

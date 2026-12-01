@@ -1,0 +1,22 @@
+<section id="physics" data-transition="fade">
+<p class="eyebrow r">TRACK 3 · REAL PHYSICS, REAL UNITS</p>
+<h2 class="r" style="--i:1; width:1600px;">A heavy van drinks more. Fast charging slows down.</h2>
+<svg aria-label="Left: charging power is flat at 50 kilowatts up to 80 percent state of charge, then falls to 15 kilowatts at full. Right: energy use per kilometre falls after every delivery as the van gets lighter" class="f" style="position:absolute; left:128px; top:400px; width:1000px; height:420px; --i:2;" width="1000" height="420" viewBox="0 0 1000 420">
+<g stroke="#2A3858" stroke-width="2"><path d="M0 400H440M560 400H1000"/></g>
+<rect x="0" y="60" width="352" height="340" fill="#3FD0C0" fill-opacity="0.14"/>
+<polyline points="0,60 352,60 440,298" fill="none" stroke="#3FD0C0" stroke-width="7" stroke-linejoin="round" stroke-dasharray="900" stroke-dashoffset="0"><animate attributeName="stroke-dashoffset" from="900" to="0" dur="1.8s" begin="0.5s"/></polyline>
+<line x1="352" y1="20" x2="352" y2="400" stroke="#F2A541" stroke-width="3" stroke-dasharray="10 8"/>
+<polyline points="560,80 640,80 640,130 720,130 720,170 800,170 800,230 880,230 880,300 960,300 960,340 1000,340" fill="none" stroke="#F2A541" stroke-width="7" stroke-linejoin="round" stroke-dasharray="1200" stroke-dashoffset="0"><animate attributeName="stroke-dashoffset" from="1200" to="0" dur="1.8s" begin="1s"/></polyline>
+<g fill="#E9EEF6"><circle cx="640" cy="105" r="8"/><circle cx="720" cy="150" r="8"/><circle cx="800" cy="200" r="8"/><circle cx="880" cy="265" r="8"/><circle cx="960" cy="320" r="8"/></g>
+</svg>
+<p class="lbl b f" style="left:128px; top:840px; width:460px; --i:3;">charging power vs state of charge</p>
+<p class="lbl f" style="left:440px; top:380px; width:220px; color:#F2A541; --i:4;">80% knee</p>
+<p class="lbl f" style="left:140px; top:470px; width:200px; color:#3FD0C0; --i:4;">50 kW</p>
+<p class="lbl b f" style="left:688px; top:840px; width:460px; --i:3;">kWh per km after each delivery</p>
+<div class="col" style="position:absolute; left:1220px; top:380px; width:572px; gap:18px;">
+<div class="card r" style="--i:5; gap:6px;"><p class="t">The city van</p><p style="font-size:28px;">40 kWh · 0.22 kWh/km · +25% when full · 800 kg</p></div>
+<div class="card r" style="--i:6; gap:6px;"><p class="t">The city</p><p style="font-size:28px;">±12 km · 35 km/h · 6 min per stop · 30 stops ≈ 400 km</p></div>
+<div class="card r" style="--i:7; gap:6px;"><p class="t">Exactness kept</p><p style="font-size:28px;">loads known in advance: the mask stays exact</p></div>
+</div>
+<aside>Track 3 replaces abstract units with a realistic small electric van in a city about 24 km across. Energy per kilometre now depends on the load still on board, and fast charging tapers above 80 percent, with the charging time computed in closed form. Because the visit order is fixed, every leg's load is known at the start, so the safety guarantees still hold. With the physics switched off, 724 recorded values come out bit for bit the same as before.</aside>
+</section>

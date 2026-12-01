@@ -1,0 +1,30 @@
+<section id="results" class="deep" data-transition="push">
+<p class="eyebrow r">RESULTS · HELD-OUT TEST ROUTES</p>
+<h2 class="r" style="--i:1;">v6 is the closest to the optimum on every test set.</h2>
+<div class="row" style="margin-top:40px; gap:28px; align-items:center;">
+<p class="pill r" style="--i:2;">v6 (ours)</p><p class="pill ghost r" style="--i:2; color:#9CC0EA;">v5</p><p class="pill amberbg r" style="--i:2;">Smart rule-based</p><p class="small r" style="--i:2;">extra cost over the exact optimum, every route proven optimal</p>
+</div>
+<div style="margin-top:28px; display:grid; grid-template-columns:repeat(4, 1fr); gap:40px; height:470px; align-items:end;">
+<div class="col" style="gap:14px;"><div class="row" style="gap:12px; align-items:flex-end; height:400px;">
+<div class="col" style="gap:6px; align-items:center;"><p style="font-size:26px; font-weight:700; color:#3FD0C0;">10.2</p><div class="gy" style="--i:3; width:96px; height:65px; background:#3FD0C0; border-radius:10px 10px 0 0;"></div></div>
+<div class="col" style="gap:6px; align-items:center;"><p style="font-size:26px; color:#9CC0EA;">16.0</p><div class="gy" style="--i:4; width:96px; height:102px; background:#5B87BF; border-radius:10px 10px 0 0;"></div></div>
+<div class="col" style="gap:6px; align-items:center;"><p style="font-size:26px; color:#F2A541;">35.4</p><div class="gy" style="--i:5; width:96px; height:227px; background:#F2A541; border-radius:10px 10px 0 0;"></div></div>
+</div><p style="font-size:28px; font-weight:600;">Short</p></div>
+<div class="col" style="gap:14px;"><div class="row" style="gap:12px; align-items:flex-end; height:400px;">
+<div class="col" style="gap:6px; align-items:center;"><p style="font-size:26px; font-weight:700; color:#3FD0C0;">20.8</p><div class="gy" style="--i:4; width:96px; height:133px; background:#3FD0C0; border-radius:10px 10px 0 0;"></div></div>
+<div class="col" style="gap:6px; align-items:center;"><p style="font-size:26px; color:#9CC0EA;">25.3</p><div class="gy" style="--i:5; width:96px; height:162px; background:#5B87BF; border-radius:10px 10px 0 0;"></div></div>
+<div class="col" style="gap:6px; align-items:center;"><p style="font-size:26px; color:#F2A541;">47.0</p><div class="gy" style="--i:6; width:96px; height:301px; background:#F2A541; border-radius:10px 10px 0 0;"></div></div>
+</div><p style="font-size:28px; font-weight:600;">Short + windows</p></div>
+<div class="col" style="gap:14px;"><div class="row" style="gap:12px; align-items:flex-end; height:400px;">
+<div class="col" style="gap:6px; align-items:center;"><p style="font-size:26px; font-weight:700; color:#3FD0C0;">21.4</p><div class="gy" style="--i:5; width:96px; height:137px; background:#3FD0C0; border-radius:10px 10px 0 0;"></div></div>
+<div class="col" style="gap:6px; align-items:center;"><p style="font-size:26px; color:#9CC0EA;">25.0</p><div class="gy" style="--i:6; width:96px; height:160px; background:#5B87BF; border-radius:10px 10px 0 0;"></div></div>
+<div class="col" style="gap:6px; align-items:center;"><p style="font-size:26px; color:#F2A541;">51.2</p><div class="gy" style="--i:7; width:96px; height:328px; background:#F2A541; border-radius:10px 10px 0 0;"></div></div>
+</div><p style="font-size:28px; font-weight:600;">Long</p></div>
+<div class="col" style="gap:14px;"><div class="row" style="gap:12px; align-items:flex-end; height:400px;">
+<div class="col" style="gap:6px; align-items:center;"><p style="font-size:26px; font-weight:700; color:#3FD0C0;">28.7</p><div class="gy" style="--i:6; width:96px; height:184px; background:#3FD0C0; border-radius:10px 10px 0 0;"></div></div>
+<div class="col" style="gap:6px; align-items:center;"><p style="font-size:26px; color:#9CC0EA;">30.9</p><div class="gy" style="--i:7; width:96px; height:198px; background:#5B87BF; border-radius:10px 10px 0 0;"></div></div>
+<div class="col" style="gap:6px; align-items:center;"><p style="font-size:26px; color:#F2A541;">48.1</p><div class="gy" style="--i:8; width:96px; height:308px; background:#F2A541; border-radius:10px 10px 0 0;"></div></div>
+</div><p style="font-size:28px; font-weight:600;">Long + windows</p></div>
+</div>
+<aside>100 short routes of 4 to 12 customers and 50 long ones of 25 to 30, never seen in training or model selection. Every one is solved to proven optimality by the Rust solver, so these are true gaps. v6 also had zero battery failures and was late at only 0.2% of windowed stops.</aside>
+</section>
