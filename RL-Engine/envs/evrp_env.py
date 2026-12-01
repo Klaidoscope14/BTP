@@ -84,6 +84,22 @@ DEFAULT_ROUTE_HORIZON = 5
 EPS = 1e-6
 
 
+def station_encoder_layout(price_lookahead: int = 4, route_horizon: int = DEFAULT_ROUTE_HORIZON,
+                           max_stations: int = 12) -> dict:
+    """Observation layout when station_encoder=True:
+        [ global (global_dim) | slot_0 (row_dim) | ... | slot_{slots-1} (row_dim) ]
+    global  = the 11 base values, vehicle (x, y), next `route_horizon` legs (2 each),
+              route-wide cheapest-price summary (4)
+    each row = current price, arrival price, next K hourly prices, detour,
+              "just enough" charge, valid, station (x, y), reach price, reach legs
+              ahead, reach detour, later price, present (1 = real station, 0 = padding)
+    """
+    global_dim = 11 + 2 + 2 * route_horizon + 4
+    row_dim = 11 + price_lookahead + 1
+    return {"global_dim": global_dim, "row_dim": row_dim, "slots": max_stations,
+            "obs_dim": global_dim + max_stations * row_dim}
+
+
 def env_kwargs_from_config(cfg: dict) -> dict:
     """EVRPEnv settings stored in a model's train_config.json. Models trained
     before the whole-graph observation existed have no "graph_obs" key; they
@@ -162,6 +178,9 @@ class EVRPEnv(gym.Env):
         route_horizon: int = DEFAULT_ROUTE_HORIZON,
         graph_version: int = 2,
         clamp_to_finish: bool = True,
+        max_stations: Optional[int] = None,
+        station_encoder: bool = False,
+        station_range: Optional[Tuple[int, int]] = None,
     ):
         super().__init__()
 
@@ -195,6 +214,22 @@ class EVRPEnv(gym.Env):
             raise ValueError("graph_version must be 1 or 2")
         self.graph_version = int(graph_version)
         self.clamp_to_finish = bool(clamp_to_finish)
+        # station slots: the action space and observation are sized for
+        # max_stations; maps with fewer stations leave the extra slots unused
+        # (their actions are always masked out)
+        self.station_encoder = bool(station_encoder)
+        self.station_range = tuple(station_range) if station_range else None
+        if self.station_range and not self.station_encoder:
+            raise ValueError("station_range (maps with varying station counts) needs station_encoder=True")
+        if self.station_encoder and not (self.graph_obs and graph_version == 2):
+            raise ValueError("station_encoder=True needs graph_obs=True and graph_version=2")
+        hi = self.station_range[1] if self.station_range else num_stations
+        self.max_stations = int(max_stations) if max_stations else max(num_stations, hi)
+        if self.max_stations < max(num_stations, hi):
+            raise ValueError(f"max_stations={self.max_stations} is below the {max(num_stations, hi)} "
+                             f"stations this env can produce")
+        if not self.station_encoder and self.max_stations != num_stations:
+            raise ValueError("padding station slots (max_stations > stations) needs station_encoder=True")
 
         levels = sorted(float(l) for l in charge_levels)
         if not levels or levels[0] < 0.0 or levels[-1] != 1.0:
@@ -202,11 +237,14 @@ class EVRPEnv(gym.Env):
         self.charge_levels = tuple(levels)
         self.num_levels = len(levels)
 
-        M = self.num_stations
+        M = self.max_stations
         K = self.price_lookahead
         self.action_space = spaces.Discrete(1 + M * self.num_levels)
         self.obs_dim = 11 + M * (5 + K)
-        if self.graph_obs:
+        if self.station_encoder:
+            self.layout = station_encoder_layout(K, self.route_horizon, M)
+            self.obs_dim = self.layout["obs_dim"]
+        elif self.graph_obs:
             # map layout (2 + 2M) + next H legs (2H) + whole-route station view (4M)
             self.obs_dim += 2 + 2 * M + 2 * self.route_horizon + 4 * M
             if self.graph_version == 2:
@@ -284,9 +322,12 @@ class EVRPEnv(gym.Env):
             world_seed = self.base_seed
             rng = np.random.default_rng(world_seed)
 
+        n_st = self.num_stations
+        if self.station_range:
+            n_st = int(rng.integers(self.station_range[0], self.station_range[1] + 1))
         world = generate_world(
             num_customers=self.num_customers,
-            num_stations=self.num_stations,
+            num_stations=n_st,
             grid_size=self.grid_size,
             num_visit=self._sample_num_visit(self.num_customers, rng),
             seed=world_seed,
@@ -300,6 +341,9 @@ class EVRPEnv(gym.Env):
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
         self.world, rng = self._next_world()
+        if self.world.num_stations > self.max_stations:
+            raise ValueError(f"map has {self.world.num_stations} stations but this env has "
+                             f"{self.max_stations} station slots")
 
         w = self.world
         self.current_node_idx = w.depot.index
@@ -388,12 +432,7 @@ class EVRPEnv(gym.Env):
         for s in range(M):
             layout.extend(self._xy(w.station_global_index(s)))
 
-        ahead = np.zeros(2 * H, dtype=np.float32)
-        for h in range(H):
-            j = j0 + 1 + h
-            if j < n_legs:
-                ahead[2 * h] = self.leg_len[j] / max_dist
-                ahead[2 * h + 1] = max(0.0, self.detour[j].min()) / max_dist
+        ahead = self._legs_ahead(max_dist)
 
         best = np.zeros(M, dtype=np.float32)
         until = np.zeros(M, dtype=np.float32)
@@ -417,6 +456,20 @@ class EVRPEnv(gym.Env):
                                    self._price_view(max_dist, pnorm)])
         return np.concatenate([np.array(layout, dtype=np.float32), ahead,
                                best, until, price, reach])
+
+    def _legs_ahead(self, max_dist: float) -> np.ndarray:
+        """The next H legs after the current one: length and cheapest station
+        detour on it (÷ max distance), zeros past the end of the route."""
+        H = self.route_horizon
+        j0 = self.leg_index
+        n_legs = len(self.mandatory_sequence)
+        ahead = np.zeros(2 * H, dtype=np.float32)
+        for h in range(H):
+            j = j0 + 1 + h
+            if j < n_legs:
+                ahead[2 * h] = self.leg_len[j] / max_dist
+                ahead[2 * h + 1] = max(0.0, self.detour[j].min()) / max_dist
+        return ahead
 
     def _price_view(self, max_dist: float, pnorm) -> np.ndarray:
         """graph_version=2: where along the WHOLE remaining route energy is
@@ -565,6 +618,8 @@ class EVRPEnv(gym.Env):
                                     0.0, 0.0, 0.0, time,
                                     battery - e, time + d / w.speed, time + d / w.speed), leg)
 
+        if station >= w.num_stations:
+            return None                 # padding slot: no such station on this map
         s_glob = w.station_global_index(station)
         d1, d2 = w.dist(node, s_glob), w.dist(s_glob, target)
         e1, e2 = w.energy_for_dist(d1), w.energy_for_dist(d2)
@@ -777,13 +832,34 @@ class EVRPEnv(gym.Env):
         return mask.copy()
 
     def station_mask(self, mask: Optional[np.ndarray] = None) -> np.ndarray:
-        """(M,) bool — stations with at least one valid charge level."""
+        """(M,) bool — stations with at least one valid charge level (M = this
+        map's stations; padding slots are left out)."""
         mask = self.action_masks() if mask is None else mask
-        return mask[1:].reshape(self.num_stations, self.num_levels).any(axis=1)
+        return mask[1:].reshape(self.max_stations, self.num_levels).any(axis=1)[
+            :self.world.num_stations]
 
     # ------------------------------------------------------------------ #
     # Observation
     # ------------------------------------------------------------------ #
+    def _encoder_obs(self, base, max_dist, pnorm, current_prices, arrival_prices,
+                     future_prices, detour_dists, min_charge, reachable) -> np.ndarray:
+        """station_encoder=True: global features, then one row of the same
+        features per station slot (see station_encoder_layout)."""
+        w = self.world
+        M, S, K = w.num_stations, self.max_stations, self.price_lookahead
+        pv = self._price_view(max_dist, pnorm)            # 4M per-station + 4 route-wide
+        glob = np.concatenate([base, np.array(self._xy(self.current_node_idx), dtype=np.float32),
+                               self._legs_ahead(max_dist), pv[4 * M:4 * M + 4]])
+        rows = np.zeros((S, self.layout["row_dim"]), dtype=np.float32)
+        for s in range(M):
+            x, y = self._xy(w.station_global_index(s))
+            rows[s] = np.concatenate([
+                [current_prices[s], arrival_prices[s]], future_prices[s * K:(s + 1) * K],
+                [detour_dists[s], min_charge[s], reachable[s], x, y,
+                 pv[s], pv[M + s], pv[2 * M + s], pv[3 * M + s], 1.0]])
+        obs = np.concatenate([glob, rows.ravel()])
+        return np.clip(obs, 0.0, 1.0).astype(np.float32)
+
     def _get_obs(self) -> np.ndarray:
         w = self.world
         M = w.num_stations
@@ -845,6 +921,23 @@ class EVRPEnv(gym.Env):
 
         reachable = (self.station_mask().astype(np.float32)
                      if has_next else np.zeros(M, dtype=np.float32))
+
+        base = np.array([
+            battery_soc,
+            progress,
+            dist_to_next / max_dist,
+            time_norm,
+            _squash(rem_energy, 2.0 * cap),
+            _squash(shortfall, cap),
+            following / max_dist,
+            _squash(legs_left, 10.0),
+            tw_active,
+            tw_slack,
+            tw_wait,
+        ], dtype=np.float32)
+        if self.station_encoder:
+            return self._encoder_obs(base, max_dist, pnorm, current_prices, arrival_prices,
+                                     future_prices, detour_dists, min_charge, reachable)
 
         parts = [
             np.array([

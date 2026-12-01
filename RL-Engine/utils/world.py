@@ -350,3 +350,14 @@ def world_to_dict(world: World) -> dict:
 def save_world(world: World, path: str) -> None:
     with open(path, "w") as f:
         json.dump(world_to_dict(world), f, indent=2)
+
+
+def permute_stations(world: World, order: Sequence[int]) -> World:
+    """Same map with its stations listed in a different order: station i of
+    the result is station order[i] of `world`. A station-order-independent
+    agent must make the same decisions (up to relabelling) on both."""
+    if sorted(order) != list(range(world.num_stations)):
+        raise ValueError("order must be a permutation of the station indices")
+    spec = world_to_dict(world)
+    spec["stations"] = [spec["stations"][i] for i in order]
+    return world_from_dict(spec)

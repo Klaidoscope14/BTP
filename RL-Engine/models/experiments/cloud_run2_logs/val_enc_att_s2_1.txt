@@ -1,0 +1,152 @@
+Loaded agent from models/experiments/enc_att_s2/ppo_evrp_final.zip (+ models/experiments/enc_att_s2/vec_normalize.pkl)
+
+========================================================================
+BENCHMARK: 100 episodes, random visit orders on examples/sample_map.json
+========================================================================
+  Method                Avg Cost     Std   $/kWh  Stops  Deaths  Feasible    Late
+  -----------------------------------------------------------------------------
+  PPO Agent            $   31.96 $ 18.38   0.145    3.8       0   100/100    1.3%
+  Charge When Forced   $   42.73 $ 23.51   0.237    2.2       0   100/100    0.2%
+  Greedy Nearest       $   43.21 $ 23.90   0.238    2.2       0   100/100    0.2%
+  Greedy Cheapest      $   37.30 $ 21.16   0.192    2.2       0   100/100    0.7%
+  Smart Rule-Based     $   35.66 $ 20.81   0.175    2.4       0   100/100    1.2%
+
+  Avg Cost includes lateness penalties; Late = share of time-windowed customers reached late
+
+========================================================================
+DETAIL OF FIRST TEST EPISODE
+========================================================================
+Visit order (11 of 15 customers): Depot -> C02 -> C12 -> C05 -> C10 -> C14 -> C06 -> C07 -> C11 -> C09 -> C13 -> C04 -> Depot
+
+--- PPO Agent ---
+  Total cost: $56.10 (distance $19.61, charging $36.48 for 292.3 kWh, 6 charge stops, 0.0 kWh left at the end)
+  Time windows: 0/11 customers late (0.0h, penalty $0.00), waited 14.8h -> objective $56.10
+    Depot -> C02: 36.3u, bat=78.2, t=30.2h  window [27.3, 32.9]
+    C02 -> C12: 24.0u, bat=63.8, t=46.2h  window [39.5, 51.3]
+    C12 -> C05: 66.7u, bat=23.8, t=90.7h  window [86.4, 91.3]
+    C05 -> S4: 18.8u, bat=12.5, t=103.2h
+      CHARGE S4: +62.5kWh @$0.162 = $10.12
+    S4 -> C10: 25.2u, bat=59.9, t=121.6h  window [110.6, 122.1]
+    C10 -> S6: 5.9u, bat=56.3, t=125.5h
+      CHARGE S6: +43.7kWh @$0.071 = $3.10
+    S6 -> C14: 45.5u, bat=72.7, t=157.0h  window [142.4, 157.1]
+    C14 -> S4: 28.2u, bat=55.8, t=175.8h
+      CHARGE S4: +44.2kWh @$0.162 = $7.16
+    S4 -> C06: 34.0u, bat=79.6, t=199.5h  window [203.6, 211.5]  early, waits 4.1h
+    C06 -> S5: 26.1u, bat=63.9, t=221.0h
+      CHARGE S5: +36.1kWh @$0.181 = $6.53
+    S5 -> C07: 43.7u, bat=73.8, t=251.1h  window [248.8, 254.2]
+    C07 -> C11: 76.4u, bat=27.9, t=302.0h  window [294.9, 307.7]
+    C11 -> S1: 43.5u, bat=1.8, t=331.0h
+      CHARGE S1: +98.2kWh @$0.068 = $6.68
+    S1 -> C09: 34.6u, bat=79.2, t=356.6h  window [363.4, 369.5]  early, waits 6.8h
+    C09 -> C13: 76.9u, bat=33.1, t=414.6h  window [404.6, 419.9]
+    C13 -> C04: 32.0u, bat=13.9, t=435.9h  window [439.9, 455.1]  early, waits 3.9h
+    C04 -> S4: 17.3u, bat=3.5, t=451.4h
+      CHARGE S4: +7.6kWh @$0.379 = $2.89
+    S4 -> Depot: 18.6u, bat=0.0, t=464.0h
+
+--- Charge When Forced ---
+  Total cost: $75.43 (distance $20.27, charging $55.16 for 305.3 kWh, 5 charge stops, -0.0 kWh left at the end)
+  Time windows: 0/11 customers late (0.0h, penalty $0.00), waited 7.1h -> objective $75.43
+    Depot -> C02: 36.3u, bat=78.2, t=30.2h  window [27.3, 32.9]
+    C02 -> C12: 24.0u, bat=63.8, t=46.2h  window [39.5, 51.3]
+    C12 -> C05: 66.7u, bat=23.8, t=90.7h  window [86.4, 91.3]
+    C05 -> S4: 18.8u, bat=12.5, t=103.2h
+      CHARGE S4: +62.5kWh @$0.162 = $10.12
+    S4 -> C10: 25.2u, bat=59.9, t=121.6h  window [110.6, 122.1]
+    C10 -> C14: 39.9u, bat=35.9, t=148.2h  window [142.4, 157.1]
+    C14 -> S3: 17.2u, bat=25.6, t=159.7h
+      CHARGE S3: +74.4kWh @$0.165 = $12.28
+    S3 -> C06: 56.5u, bat=66.1, t=199.2h  window [203.6, 211.5]  early, waits 4.4h
+    C06 -> C07: 65.3u, bat=26.9, t=247.1h  window [248.8, 254.2]  early, waits 1.6h
+    C07 -> S3: 12.7u, bat=19.3, t=257.2h
+      CHARGE S3: +80.7kWh @$0.140 = $11.30
+    S3 -> C11: 64.5u, bat=61.3, t=302.3h  window [294.9, 307.7]
+    C11 -> S6: 37.8u, bat=38.6, t=327.5h
+      CHARGE S6: +61.4kWh @$0.305 = $18.72
+    S6 -> C09: 50.0u, bat=70.0, t=362.3h  window [363.4, 369.5]  early, waits 1.1h
+    C09 -> C13: 76.9u, bat=23.9, t=414.6h  window [404.6, 419.9]
+    C13 -> S5: 20.2u, bat=11.8, t=428.1h
+      CHARGE S5: +26.3kWh @$0.104 = $2.74
+    S5 -> C04: 28.1u, bat=21.2, t=447.5h  window [439.9, 455.1]
+    C04 -> Depot: 35.4u, bat=-0.0, t=471.1h
+
+--- Greedy Nearest ---
+  Total cost: $75.43 (distance $20.27, charging $55.16 for 305.3 kWh, 5 charge stops, -0.0 kWh left at the end)
+  Time windows: 0/11 customers late (0.0h, penalty $0.00), waited 7.1h -> objective $75.43
+    Depot -> C02: 36.3u, bat=78.2, t=30.2h  window [27.3, 32.9]
+    C02 -> C12: 24.0u, bat=63.8, t=46.2h  window [39.5, 51.3]
+    C12 -> C05: 66.7u, bat=23.8, t=90.7h  window [86.4, 91.3]
+    C05 -> S4: 18.8u, bat=12.5, t=103.2h
+      CHARGE S4: +62.5kWh @$0.162 = $10.12
+    S4 -> C10: 25.2u, bat=59.9, t=121.6h  window [110.6, 122.1]
+    C10 -> C14: 39.9u, bat=35.9, t=148.2h  window [142.4, 157.1]
+    C14 -> S3: 17.2u, bat=25.6, t=159.7h
+      CHARGE S3: +74.4kWh @$0.165 = $12.28
+    S3 -> C06: 56.5u, bat=66.1, t=199.2h  window [203.6, 211.5]  early, waits 4.4h
+    C06 -> C07: 65.3u, bat=26.9, t=247.1h  window [248.8, 254.2]  early, waits 1.6h
+    C07 -> S3: 12.7u, bat=19.3, t=257.2h
+      CHARGE S3: +80.7kWh @$0.140 = $11.30
+    S3 -> C11: 64.5u, bat=61.3, t=302.3h  window [294.9, 307.7]
+    C11 -> S6: 37.8u, bat=38.6, t=327.5h
+      CHARGE S6: +61.4kWh @$0.305 = $18.72
+    S6 -> C09: 50.0u, bat=70.0, t=362.3h  window [363.4, 369.5]  early, waits 1.1h
+    C09 -> C13: 76.9u, bat=23.9, t=414.6h  window [404.6, 419.9]
+    C13 -> S5: 20.2u, bat=11.8, t=428.1h
+      CHARGE S5: +26.3kWh @$0.104 = $2.74
+    S5 -> C04: 28.1u, bat=21.2, t=447.5h  window [439.9, 455.1]
+    C04 -> Depot: 35.4u, bat=-0.0, t=471.1h
+
+--- Greedy Cheapest ---
+  Total cost: $88.24 (distance $20.14, charging $68.10 for 302.9 kWh, 5 charge stops, 0.0 kWh left at the end)
+  Time windows: 2/11 customers late (7.1h, penalty $24.29), waited 2.8h -> objective $112.53
+    Depot -> C02: 36.3u, bat=78.2, t=30.2h  window [27.3, 32.9]
+    C02 -> C12: 24.0u, bat=63.8, t=46.2h  window [39.5, 51.3]
+    C12 -> C05: 66.7u, bat=23.8, t=90.7h  window [86.4, 91.3]
+    C05 -> S4: 18.8u, bat=12.5, t=103.2h
+      CHARGE S4: +62.5kWh @$0.162 = $10.12
+    S4 -> C10: 25.2u, bat=59.9, t=121.6h  window [110.6, 122.1]
+    C10 -> C14: 39.9u, bat=35.9, t=148.2h  window [142.4, 157.1]
+    C14 -> S6: 45.5u, bat=8.6, t=178.5h
+      CHARGE S6: +41.4kWh @$0.117 = $4.84
+    S6 -> C06: 45.8u, bat=22.5, t=210.1h  window [203.6, 211.5]
+    C06 -> S5: 26.1u, bat=6.8, t=227.5h
+      CHARGE S5: +93.2kWh @$0.319 = $29.73
+    S5 -> C07: 43.7u, bat=73.8, t=259.0h  window [248.8, 254.2]  LATE by 4.9h (-$14.72)
+    C07 -> C11: 76.4u, bat=27.9, t=310.0h  window [294.9, 307.7]  LATE by 2.3h (-$9.57)
+    C11 -> S1: 43.5u, bat=1.8, t=339.0h
+      CHARGE S1: +98.2kWh @$0.209 = $20.52
+    S1 -> C09: 34.6u, bat=79.2, t=364.5h  window [363.4, 369.5]
+    C09 -> C13: 76.9u, bat=33.1, t=415.8h  window [404.6, 419.9]
+    C13 -> C04: 32.0u, bat=13.9, t=437.1h  window [439.9, 455.1]  early, waits 2.8h
+    C04 -> S4: 17.3u, bat=3.5, t=451.4h
+      CHARGE S4: +7.6kWh @$0.379 = $2.89
+    S4 -> Depot: 18.6u, bat=0.0, t=464.0h
+
+--- Smart Rule-Based ---
+  Total cost: $76.03 (distance $19.58, charging $56.45 for 291.6 kWh, 5 charge stops, 0.0 kWh left at the end)
+  Time windows: 0/11 customers late (0.0h, penalty $0.00), waited 15.6h -> objective $76.03
+    Depot -> C02: 36.3u, bat=78.2, t=30.2h  window [27.3, 32.9]
+    C02 -> C12: 24.0u, bat=63.8, t=46.2h  window [39.5, 51.3]
+    C12 -> C05: 66.7u, bat=23.8, t=90.7h  window [86.4, 91.3]
+    C05 -> S4: 18.8u, bat=12.5, t=103.2h
+      CHARGE S4: +62.5kWh @$0.162 = $10.12
+    S4 -> C10: 25.2u, bat=59.9, t=121.6h  window [110.6, 122.1]
+    C10 -> S6: 5.9u, bat=56.3, t=125.5h
+      CHARGE S6: +43.7kWh @$0.071 = $3.10
+    S6 -> C14: 45.5u, bat=72.7, t=157.0h  window [142.4, 157.1]
+    C14 -> C06: 61.1u, bat=36.0, t=197.7h  window [203.6, 211.5]  early, waits 5.9h
+    C06 -> S5: 26.1u, bat=20.4, t=221.0h
+      CHARGE S5: +79.6kWh @$0.181 = $14.41
+    S5 -> C07: 43.7u, bat=73.8, t=252.2h  window [248.8, 254.2]
+    C07 -> C11: 76.4u, bat=27.9, t=303.1h  window [294.9, 307.7]
+    C11 -> S1: 43.5u, bat=1.8, t=332.1h
+      CHARGE S1: +98.2kWh @$0.264 = $25.92
+    S1 -> C09: 34.6u, bat=79.2, t=357.7h  window [363.4, 369.5]  early, waits 5.7h
+    C09 -> C13: 76.9u, bat=33.1, t=414.6h  window [404.6, 419.9]
+    C13 -> C04: 32.0u, bat=13.9, t=435.9h  window [439.9, 455.1]  early, waits 3.9h
+    C04 -> S4: 17.3u, bat=3.5, t=451.4h
+      CHARGE S4: +7.6kWh @$0.379 = $2.89
+    S4 -> Depot: 18.6u, bat=0.0, t=464.0h
+

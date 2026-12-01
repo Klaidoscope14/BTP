@@ -307,3 +307,156 @@ def test_rust_solver_random_maps_and_mid_route():
             if env.leg_index < len(env.mandatory_sequence) - 1:
                 env.step(int(rng.choice(np.flatnonzero(env.action_masks()))))
         _rust_vs_python(env)
+
+
+# ── Track 2: station slots and the per-station observation ──────────────────
+def enc(ep=0, k=(4, 12), world=None, **kw):
+    kw.setdefault("max_stations", 12)
+    if world is None and "station_range" not in kw:
+        world = MAP
+    if world is not None:
+        return EVRPEnv(fixed_world=world, randomize_order=True, visit_range=k,
+                       world_seed_pool=[1000 + ep], station_encoder=True, **kw)
+    return EVRPEnv(num_customers=30, visit_range=k, world_seed_pool=[1000 + ep],
+                   station_encoder=True, **kw)
+
+
+def _rows(env, obs):
+    L = env.layout
+    return obs[L["global_dim"]:].reshape(L["slots"], L["row_dim"])
+
+
+def test_encoder_layout_and_padding():
+    from envs.evrp_env import station_encoder_layout
+    env = enc()
+    L = station_encoder_layout(4, 5, 12)
+    assert env.obs_dim == L["obs_dim"] == L["global_dim"] + 12 * L["row_dim"]
+    assert env.action_space.n == 1 + 12 * len(env.charge_levels)
+    obs = env.reset()[0]
+    rows = _rows(env, obs)
+    M = MAP.num_stations
+    assert (rows[:M, -1] == 1).all() and (rows[M:] == 0).all()      # present flag / padding
+    assert env.observation_space.contains(obs)
+    assert not env.action_masks()[1 + M * len(env.charge_levels):].any()
+
+
+def test_encoder_rows_match_the_classic_observation():
+    """Each row holds the same numbers the classic (graph_version=2) observation
+    has for that station."""
+    M, K = MAP.num_stations, 4
+    a, b = make(3), enc(3)
+    oa, ob = a.reset()[0], b.reset()[0]
+    rows = _rows(b, ob)
+    np.testing.assert_allclose(rows[:M, 0], oa[11:11 + M], atol=1e-6)               # price now
+    np.testing.assert_allclose(rows[:M, 1], oa[11 + M:11 + 2 * M], atol=1e-6)        # at arrival
+    np.testing.assert_allclose(rows[:M, 2:2 + K], oa[11 + 2 * M:11 + 2 * M + M * K]
+                               .reshape(M, K), atol=1e-6)                           # next hours
+    np.testing.assert_allclose(ob[:11], oa[:11], atol=1e-6)                          # base globals
+
+
+@pytest.mark.parametrize("tw", ["off", "random"])
+def test_varying_station_counts_never_die(tw):
+    rng = np.random.default_rng(4)
+    seen = set()
+    for ep in range(40):
+        env = enc(ep, (4, 20), station_range=(3, 10), time_windows=tw)
+        env.reset()
+        M = env.world.num_stations
+        seen.add(M)
+        done = False
+        while not done:
+            mask = env.action_masks()
+            assert not mask[1 + M * env.num_levels:].any()          # padded slots never allowed
+            obs, _, done, _, info = env.step(rng.choice(np.flatnonzero(mask)))
+            assert env.observation_space.contains(obs)
+        assert not info.get("dead")
+    assert len(seen) >= 5                                            # really varies
+
+
+def test_permuting_stations_permutes_the_observation():
+    from utils.world import permute_stations
+    order = [3, 0, 5, 1, 4, 2]
+    W2 = permute_stations(MAP, order)
+    for ep in range(5):
+        a, b = enc(ep), enc(ep, world=W2)
+        oa, ob = a.reset()[0], b.reset()[0]
+        done = False
+        rng = np.random.default_rng(ep)
+        while not done:
+            ra, rb = _rows(a, oa), _rows(b, ob)
+            np.testing.assert_allclose(ob[:a.layout["global_dim"]], oa[:a.layout["global_dim"]],
+                                       atol=1e-6)
+            np.testing.assert_allclose(rb[:6], ra[order], atol=1e-6)
+            ma, mb = a.station_mask(), b.station_mask()
+            assert (mb == ma[order]).all()
+            act = int(rng.choice(np.flatnonzero(a.action_masks())))
+            st, lv = a.decode(act)
+            act_b = act if st is None else b.encode(order.index(st), lv)
+            oa, _, done, _, _ = a.step(act)
+            ob, _, _, _, _ = b.step(act_b)
+
+
+def test_baselines_and_solvers_on_padded_envs():
+    for ep in range(8):
+        for kw in (dict(), dict(station_range=(3, 10), time_windows="random")):
+            env = enc(ep, (3, 9), **kw)
+            for policy in BASELINES.values():
+                assert not run_episode(enc(ep, (3, 9), **kw), policy).get("dead")
+            if "rust" in BACKENDS:
+                _rust_vs_python(env)
+
+
+def _encoder_model(encoder, seed=0):
+    from types import SimpleNamespace
+    from stable_baselines3.common.vec_env import DummyVecEnv
+    from train import make_model
+    args = SimpleNamespace(station_encoder=True, lookahead=4, route_horizon=5,
+                           max_stations=12, encoder=encoder)
+    return make_model(DummyVecEnv([lambda: enc(0)]), seed=seed, verbose=0, args=args)
+
+
+@pytest.mark.parametrize("encoder", ["deepsets", "attention"])
+def test_station_encoder_policy_ignores_station_order(encoder):
+    """Permuting the map's stations permutes the station action probabilities
+    the same way and leaves 'go direct' and the value unchanged."""
+    import torch
+    from utils.world import permute_stations
+    model = _encoder_model(encoder)
+    L = 5
+    order = [4, 2, 0, 5, 1, 3]
+    W2 = permute_stations(MAP, order)
+    for ep in range(6):
+        a, b = enc(ep), enc(ep, world=W2)
+        oa, ob = a.reset()[0], b.reset()[0]
+        with torch.no_grad():
+            da = model.policy.get_distribution(torch.as_tensor(oa[None]),
+                                               action_masks=a.action_masks()[None])
+            db = model.policy.get_distribution(torch.as_tensor(ob[None]),
+                                               action_masks=b.action_masks()[None])
+            va = model.policy.predict_values(torch.as_tensor(oa[None])).item()
+            vb = model.policy.predict_values(torch.as_tensor(ob[None])).item()
+        pa = da.distribution.probs[0].numpy()
+        pb = db.distribution.probs[0].numpy()
+        assert pb[0] == pytest.approx(pa[0], abs=1e-5)
+        for s_b, s_a in enumerate(order):
+            np.testing.assert_allclose(pb[1 + s_b * L:1 + (s_b + 1) * L],
+                                       pa[1 + s_a * L:1 + (s_a + 1) * L], atol=1e-5)
+        assert vb == pytest.approx(va, abs=1e-4)
+        assert pa[1 + 6 * L:].sum() == 0                           # padded slots never chosen
+
+
+def test_station_encoder_save_load_roundtrip(tmp_path):
+    from sb3_contrib import MaskablePPO
+    model = _encoder_model("attention", seed=3)
+    model.save(tmp_path / "m.zip")
+    loaded = MaskablePPO.load(tmp_path / "m.zip", device="cpu")
+    for ep in range(3):
+        env = enc(ep, station_range=(3, 10), world=None)
+        obs = env.reset()[0]
+        done = False
+        while not done:
+            m = env.action_masks()
+            a1, _ = model.predict(obs, action_masks=m, deterministic=True)
+            a2, _ = loaded.predict(obs, action_masks=m, deterministic=True)
+            assert int(a1) == int(a2)
+            obs, _, done, _, _ = env.step(int(a1))

@@ -1,0 +1,11 @@
+17:40:52 setup: installing python + packages
+17:42:30 tests: 29 passed, 6 skipped in 19.94s imports ok
+17:42:30 training 5 models
+18:51:05 trained enc_ds_s1
+18:51:05 trained enc_ds_s2
+18:51:06 trained enc_att_s2
+18:51:06 trained enc_att_s1
+18:51:07 trained enc_ds_known_s1
+18:51:07 validating
+18:51:15 uploading results
+18:51:18 DONE (ok)

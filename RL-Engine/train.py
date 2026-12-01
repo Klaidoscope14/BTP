@@ -64,6 +64,8 @@ def env_kwargs(args) -> dict:
         "route_horizon": args.route_horizon,
         "graph_version": args.graph_version,
         "clamp_to_finish": not args.no_clamp,
+        **({"station_encoder": True, "max_stations": args.max_stations}
+           if args.station_encoder else {}),
     }
 
 
@@ -74,11 +76,17 @@ def window_kwargs(args) -> dict:
     return {"time_windows": "random", "tw_prob": args.tw_prob}
 
 
-def make_env(args, base_map, seed, visit_range, world_seed_pool=None):
+def make_env(args, base_map, seed, visit_range, world_seed_pool=None, random_map=False):
+    """random_map=True (station encoder only): a fresh random map every
+    episode with a random number of stations in --station-range."""
     def _init():
         common = dict(visit_range=visit_range, world_seed_pool=world_seed_pool,
                       seed=seed, **env_kwargs(args), **window_kwargs(args))
-        if base_map is not None:
+        if random_map:
+            n_cust = base_map.num_customers if base_map is not None else args.nc
+            env = EVRPEnv(num_customers=n_cust, grid_size=args.grid, randomize_world=True,
+                          station_range=tuple(args.station_range), **common)
+        elif base_map is not None:
             env = EVRPEnv(fixed_world=base_map, randomize_order=True, **common)
         else:
             env = EVRPEnv(num_customers=args.nc, num_stations=args.ns,
@@ -109,10 +117,19 @@ def build_stages(args, n_total):
             for i, (size, st) in enumerate(zip(sizes, steps))]
 
 
-def make_model(train_env, seed, verbose=1):
-    """MaskablePPO with the hyperparameters every shipped model was trained with."""
+def make_model(train_env, seed, verbose=1, args=None):
+    """MaskablePPO with the hyperparameters every shipped model was trained with.
+    With args.station_encoder, the policy is policies.station_encoder."""
+    policy, policy_kwargs = "MlpPolicy", dict(net_arch=dict(pi=[256, 256], vf=[256, 256]))
+    if args is not None and getattr(args, "station_encoder", False):
+        from envs.evrp_env import station_encoder_layout
+        from policies.station_encoder import StationEncoderPolicy
+        lay = station_encoder_layout(args.lookahead, args.route_horizon, args.max_stations)
+        policy = StationEncoderPolicy
+        policy_kwargs = dict(global_dim=lay["global_dim"], row_dim=lay["row_dim"],
+                             slots=lay["slots"], encoder=args.encoder)
     return MaskablePPO(
-        "MlpPolicy",
+        policy,
         train_env,
         learning_rate=3e-4,
         n_steps=2048,
@@ -124,7 +141,7 @@ def make_model(train_env, seed, verbose=1):
         ent_coef=0.01,
         verbose=verbose,
         seed=seed,
-        policy_kwargs=dict(net_arch=dict(pi=[256, 256], vf=[256, 256])),
+        policy_kwargs=policy_kwargs,
     )
 
 
@@ -219,6 +236,18 @@ def main():
     parser.add_argument("--no-clamp", action="store_true",
                         help="Allow charging beyond the energy the rest of the route "
                              "needs (old behaviour; the extra is wasted at the depot)")
+    parser.add_argument("--station-encoder", action="store_true",
+                        help="Shared station encoder (policies/station_encoder.py): one model "
+                             "for any number/layout of stations up to --max-stations")
+    parser.add_argument("--encoder", default="deepsets", choices=("deepsets", "attention"),
+                        help="Station encoder variant (attention: stations can compare each other)")
+    parser.add_argument("--max-stations", type=int, default=12,
+                        help="Station slots of a --station-encoder model")
+    parser.add_argument("--station-range", default="3,10",
+                        help="Station counts of the random training maps (--station-encoder)")
+    parser.add_argument("--map-mix", type=float, default=0.5,
+                        help="With --map and --station-encoder: share of envs on random maps "
+                             "(the rest use the known map)")
     parser.add_argument("--no-graph-obs", action="store_true",
                         help="Old observation: only the next two legs, no map layout or "
                              "whole-route station view")
@@ -247,6 +276,9 @@ def main():
                              "so training begins exactly at that model's behaviour")
     args = parser.parse_args()
     args.charge_levels = [float(x) for x in args.charge_levels.split(",")]
+    args.station_range = [int(x) for x in args.station_range.split(",")]
+    if args.station_encoder and args.init_from:
+        sys.exit("--init-from can't be combined with --station-encoder (different network)")
 
     base_map = load_world(args.map) if args.map else None
     n_total = base_map.num_customers if base_map else args.nc
@@ -268,13 +300,24 @@ def main():
         print(f"  {name}: routes of {lo}-{hi} customers, {st} steps")
 
     vec_cls = SubprocVecEnv if args.subproc else DummyVecEnv
+    # station encoder: features are already in [0, 1]; per-slot normalisation
+    # would make the model depend on station order, so it is switched off
+    norm_obs = not args.station_encoder
+    n_random = round(args.envs * args.map_mix) if args.station_encoder else 0
+    if args.station_encoder and base_map is None:
+        n_random = args.envs
     train_env = VecNormalize(
-        vec_cls([make_env(args, base_map, args.seed + i, stages[0][1])
+        vec_cls([make_env(args, base_map, args.seed + i, stages[0][1],
+                          random_map=i < n_random)
                  for i in range(args.envs)]),
-        norm_obs=True, norm_reward=True, clip_obs=10.0,
+        norm_obs=norm_obs, norm_reward=True, clip_obs=10.0,
     )
 
-    model = make_model(train_env, args.seed)
+    if args.station_encoder:
+        print(f"Station encoder ({args.encoder}, {args.max_stations} slots): {n_random} of "
+              f"{args.envs} envs on random maps with {args.station_range[0]}-"
+              f"{args.station_range[1]} stations")
+    model = make_model(train_env, args.seed, args=args)
     if args.init_from:
         lo = min(r[0] for _, r, _ in stages)
         hi = max(r[1] for _, r, _ in stages)
@@ -294,10 +337,12 @@ def main():
         train_env.env_method("set_visit_range", vrange)
 
         eval_env = VecNormalize(
-            DummyVecEnv([make_env(args, base_map, 0, vrange, world_seed_pool=eval_pool)]),
-            norm_obs=True, norm_reward=False, clip_obs=10.0, training=False,
+            DummyVecEnv([make_env(args, base_map, 0, vrange, world_seed_pool=eval_pool,
+                                  random_map=base_map is None and args.station_encoder)]),
+            norm_obs=norm_obs, norm_reward=False, clip_obs=10.0, training=False,
         )
-        eval_env.obs_rms = train_env.obs_rms   # share running observation stats
+        if norm_obs:
+            eval_env.obs_rms = train_env.obs_rms   # share running observation stats
 
         callbacks = [
             CheckpointCallback(save_freq=freq, save_path=args.save_dir,

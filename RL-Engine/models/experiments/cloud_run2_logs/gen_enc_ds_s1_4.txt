@@ -1,0 +1,159 @@
+Loaded agent from models/experiments/enc_ds_s1/ppo_evrp_final.zip (+ models/experiments/enc_ds_s1/vec_normalize.pkl)
+
+========================================================================
+BENCHMARK: 50 episodes, random test maps (40 customers, 4 stations)
+========================================================================
+  Method                Avg Cost     Std   $/kWh  Stops  Deaths  Feasible
+  ---------------------------------------------------------------------
+  PPO Agent            $   51.33 $ 10.14   0.100    6.4       0    50/50
+  Charge When Forced   $   88.54 $ 20.40   0.238    4.0       0    50/50
+  Greedy Nearest       $   89.82 $ 20.68   0.240    4.1       0    50/50
+  Greedy Cheapest      $   73.82 $ 19.72   0.173    4.0       0    50/50
+  Smart Rule-Based     $   64.04 $ 14.40   0.120    5.3       0    50/50
+
+========================================================================
+DETAIL OF FIRST TEST EPISODE
+========================================================================
+Visit order (15 of 40 customers): Depot -> C22 -> C36 -> C12 -> C31 -> C02 -> C37 -> C15 -> C13 -> C32 -> C18 -> C40 -> C26 -> C25 -> C19 -> C21 -> Depot
+
+--- PPO Agent ---
+  Total cost: $41.42 (distance $17.65, charging $23.77 for 253.0 kWh, 6 charge stops, 0.0 kWh left at the end)
+    Depot -> S4: 21.8u, bat=86.9, t=20.6h
+      CHARGE S4: +13.1kWh @$0.213 = $2.79
+    S4 -> C22: 6.9u, bat=95.8, t=25.5h
+    C22 -> C36: 14.9u, bat=86.9, t=35.4h
+    C36 -> C12: 19.1u, bat=75.5, t=48.1h
+    C12 -> S1: 11.6u, bat=68.5, t=55.9h
+      CHARGE S1: +31.5kWh @$0.111 = $3.50
+    S1 -> C31: 58.4u, bat=65.0, t=95.6h
+    C31 -> C02: 14.0u, bat=56.6, t=104.9h
+    C02 -> S3: 20.7u, bat=44.2, t=118.7h
+      CHARGE S3: +55.8kWh @$0.061 = $3.41
+    S3 -> C37: 36.4u, bat=78.2, t=144.4h
+    C37 -> S2: 24.7u, bat=63.3, t=160.8h
+      CHARGE S2: +11.7kWh @$0.188 = $2.19
+    S2 -> C15: 25.4u, bat=59.8, t=178.1h
+    C15 -> C13: 19.6u, bat=48.0, t=191.2h
+    C13 -> S1: 11.9u, bat=40.9, t=199.1h
+      CHARGE S1: +59.1kWh @$0.111 = $6.56
+    S1 -> C32: 34.3u, bat=79.4, t=223.4h
+    C32 -> C18: 57.0u, bat=45.2, t=261.4h
+    C18 -> C40: 26.1u, bat=29.6, t=278.8h
+    C40 -> S2: 26.6u, bat=13.6, t=296.6h
+      CHARGE S2: +81.8kWh @$0.065 = $5.32
+    S2 -> C26: 40.5u, bat=71.1, t=325.6h
+    C26 -> C25: 33.1u, bat=51.2, t=347.7h
+    C25 -> C19: 11.5u, bat=44.3, t=355.3h
+    C19 -> C21: 30.0u, bat=26.3, t=375.3h
+    C21 -> Depot: 43.9u, bat=0.0, t=404.6h
+
+--- Charge When Forced ---
+  Total cost: $76.22 (distance $17.67, charging $58.55 for 253.4 kWh, 4 charge stops, 0.0 kWh left at the end)
+    Depot -> C22: 25.5u, bat=84.7, t=23.0h
+    C22 -> C36: 14.9u, bat=75.7, t=32.9h
+    C36 -> C12: 19.1u, bat=64.3, t=45.6h
+    C12 -> C31: 69.6u, bat=22.5, t=92.1h
+    C31 -> C02: 14.0u, bat=14.2, t=101.4h
+    C02 -> S3: 20.7u, bat=1.8, t=115.1h
+      CHARGE S3: +98.2kWh @$0.300 = $29.47
+    S3 -> C37: 36.4u, bat=78.2, t=141.8h
+    C37 -> C15: 34.5u, bat=57.5, t=164.8h
+    C15 -> C13: 19.6u, bat=45.7, t=177.9h
+    C13 -> C32: 24.0u, bat=31.3, t=193.9h
+    C32 -> S2: 31.7u, bat=12.3, t=215.0h
+      CHARGE S2: +87.7kWh @$0.087 = $7.63
+    S2 -> C18: 45.7u, bat=72.6, t=247.7h
+    C18 -> C40: 26.1u, bat=56.9, t=265.1h
+    C40 -> S4: 6.0u, bat=53.4, t=269.1h
+      CHARGE S4: +46.6kWh @$0.376 = $17.54
+    S4 -> C26: 65.7u, bat=60.6, t=314.0h
+    C26 -> C25: 33.1u, bat=40.8, t=336.1h
+    C25 -> C19: 11.5u, bat=33.9, t=343.7h
+    C19 -> S2: 13.1u, bat=26.0, t=352.4h
+      CHARGE S2: +20.8kWh @$0.188 = $3.92
+    S2 -> C21: 34.2u, bat=26.3, t=375.8h
+    C21 -> Depot: 43.9u, bat=0.0, t=405.0h
+
+--- Greedy Nearest ---
+  Total cost: $89.89 (distance $18.38, charging $71.51 for 267.6 kWh, 4 charge stops, 0.0 kWh left at the end)
+    Depot -> C22: 25.5u, bat=84.7, t=23.0h
+    C22 -> C36: 14.9u, bat=75.7, t=32.9h
+    C36 -> C12: 19.1u, bat=64.3, t=45.6h
+    C12 -> C31: 69.6u, bat=22.5, t=92.1h
+    C31 -> S3: 15.4u, bat=13.3, t=102.3h
+      CHARGE S3: +86.7kWh @$0.398 = $34.49
+    S3 -> C02: 20.7u, bat=87.6, t=118.2h
+    C02 -> C37: 57.0u, bat=53.4, t=156.2h
+    C37 -> C15: 34.5u, bat=32.7, t=179.2h
+    C15 -> C13: 19.6u, bat=21.0, t=192.3h
+    C13 -> S1: 11.9u, bat=13.9, t=200.2h
+      CHARGE S1: +86.1kWh @$0.231 = $19.90
+    S1 -> C32: 34.3u, bat=79.4, t=225.2h
+    C32 -> C18: 57.0u, bat=45.2, t=263.2h
+    C18 -> C40: 26.1u, bat=29.6, t=280.6h
+    C40 -> S4: 6.0u, bat=26.0, t=284.6h
+      CHARGE S4: +74.0kWh @$0.213 = $15.76
+    S4 -> C26: 65.7u, bat=60.6, t=330.2h
+    C26 -> C25: 33.1u, bat=40.8, t=352.2h
+    C25 -> C19: 11.5u, bat=33.9, t=359.9h
+    C19 -> S2: 13.1u, bat=26.0, t=368.6h
+      CHARGE S2: +20.8kWh @$0.065 = $1.35
+    S2 -> C21: 34.2u, bat=26.3, t=392.0h
+    C21 -> Depot: 43.9u, bat=0.0, t=421.2h
+
+--- Greedy Cheapest ---
+  Total cost: $87.97 (distance $20.28, charging $67.69 for 305.7 kWh, 4 charge stops, 0.0 kWh left at the end)
+    Depot -> C22: 25.5u, bat=84.7, t=23.0h
+    C22 -> C36: 14.9u, bat=75.7, t=32.9h
+    C36 -> C12: 19.1u, bat=64.3, t=45.6h
+    C12 -> C31: 69.6u, bat=22.5, t=92.1h
+    C31 -> S3: 15.4u, bat=13.3, t=102.3h
+      CHARGE S3: +86.7kWh @$0.398 = $34.49
+    S3 -> C02: 20.7u, bat=87.6, t=118.2h
+    C02 -> C37: 57.0u, bat=53.4, t=156.2h
+    C37 -> C15: 34.5u, bat=32.7, t=179.2h
+    C15 -> C13: 19.6u, bat=21.0, t=192.3h
+    C13 -> S2: 20.2u, bat=8.9, t=205.7h
+      CHARGE S2: +91.1kWh @$0.132 = $12.03
+    S2 -> C32: 31.7u, bat=81.0, t=229.1h
+    C32 -> C18: 57.0u, bat=46.8, t=267.2h
+    C18 -> C40: 26.1u, bat=31.1, t=284.6h
+    C40 -> S1: 25.1u, bat=16.0, t=301.3h
+      CHARGE S1: +84.0kWh @$0.183 = $15.37
+    S1 -> C26: 69.1u, bat=58.5, t=349.5h
+    C26 -> C25: 33.1u, bat=38.7, t=371.6h
+    C25 -> C19: 11.5u, bat=31.8, t=379.2h
+    C19 -> S3: 37.9u, bat=9.1, t=404.5h
+      CHARGE S3: +43.9kWh @$0.132 = $5.80
+    S3 -> C21: 44.4u, bat=26.3, t=435.2h
+    C21 -> Depot: 43.9u, bat=0.0, t=464.4h
+
+--- Smart Rule-Based ---
+  Total cost: $89.84 (distance $22.83, charging $67.01 for 356.6 kWh, 5 charge stops, 0.0 kWh left at the end)
+    Depot -> C22: 25.5u, bat=84.7, t=23.0h
+    C22 -> C36: 14.9u, bat=75.7, t=32.9h
+    C36 -> C12: 19.1u, bat=64.3, t=45.6h
+    C12 -> C31: 69.6u, bat=22.5, t=92.1h
+    C31 -> S3: 15.4u, bat=13.3, t=102.3h
+      CHARGE S3: +86.7kWh @$0.398 = $34.49
+    S3 -> C02: 20.7u, bat=87.6, t=118.2h
+    C02 -> C37: 57.0u, bat=53.4, t=156.2h
+    C37 -> S1: 52.2u, bat=22.1, t=191.0h
+      CHARGE S1: +77.9kWh @$0.158 = $12.31
+    S1 -> C15: 30.8u, bat=81.5, t=213.5h
+    C15 -> C13: 19.6u, bat=69.7, t=226.6h
+    C13 -> S2: 20.2u, bat=57.6, t=240.1h
+      CHARGE S2: +42.4kWh @$0.184 = $7.80
+    S2 -> C32: 31.7u, bat=81.0, t=262.3h
+    C32 -> C18: 57.0u, bat=46.8, t=300.3h
+    C18 -> S3: 51.2u, bat=16.0, t=334.4h
+      CHARGE S3: +84.0kWh @$0.061 = $5.12
+    S3 -> C40: 25.1u, bat=84.9, t=353.2h
+    C40 -> C26: 59.9u, bat=49.0, t=393.1h
+    C26 -> S1: 69.1u, bat=7.5, t=439.2h
+      CHARGE S1: +65.7kWh @$0.111 = $7.29
+    S1 -> C25: 36.7u, bat=51.2, t=465.3h
+    C25 -> C19: 11.5u, bat=44.3, t=473.0h
+    C19 -> C21: 30.0u, bat=26.3, t=493.0h
+    C21 -> Depot: 43.9u, bat=0.0, t=522.2h
+

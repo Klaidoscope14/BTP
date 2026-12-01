@@ -42,18 +42,17 @@ status "tests: $(tail -1 /opt/logs/pytest.txt | head -c 80) imports ok"
 ( while true; do aws s3 sync /opt/logs $S3/logs --quiet; aws s3 cp $LOG $S3/run.log --quiet; sleep 60; done ) &
 SYNC_PID=$!
 
-COMMON="--map examples/large_map.json --steps 2000000 --tw-prob 0.5 --envs 8 --subproc"
+# Track 2 batch (run 2): shared station encoder. Earlier batches: see git history
+# (run 1 = v5 seed check + warm starts).
+COMMON="--map examples/large_map.json --steps 4000000 --tw-prob 0.5 --envs 8 --subproc"
 CUR="--curriculum 5,15,30"
-WARM="--graph-version 2 --init-from models/experiments/v2_clamp"
+ENC="--station-encoder --max-stations 12 --station-range 3,10"
 declare -A JOBS=(
-  [v2c_s1]="$CUR --no-graph-obs --seed 1"
-  [v2c_s2]="$CUR --no-graph-obs --seed 2"
-  [v4c_s1]="$CUR --graph-version 2 --seed 1"
-  [v4c_s2]="$CUR --graph-version 2 --seed 2"
-  [warm_cur_s42]="$CUR $WARM --seed 42"
-  [warm_cur_s1]="$CUR $WARM --seed 1"
-  [warm_all_s42]="$WARM --min-visit 3 --max-visit 30 --seed 42"
-  [warm_all_s1]="$WARM --min-visit 3 --max-visit 30 --seed 1"
+  [enc_ds_s1]="$CUR $ENC --encoder deepsets --seed 1"
+  [enc_ds_s2]="$CUR $ENC --encoder deepsets --seed 2"
+  [enc_att_s1]="$CUR $ENC --encoder attention --seed 1"
+  [enc_att_s2]="$CUR $ENC --encoder attention --seed 2"
+  [enc_ds_known_s1]="$CUR $ENC --encoder deepsets --map-mix 0 --seed 1"
 )
 status "training ${#JOBS[@]} models"
 for name in "${!JOBS[@]}"; do
@@ -81,14 +80,31 @@ for name in "${!JOBS[@]}"; do
     VAL_PIDS="$VAL_PIDS $!"
   done
 done
+# unseen station counts: random 40-customer maps, routes of 15 customers
+GEN=(4 8 12)
+for name in "${!JOBS[@]}"; do
+  D=models/experiments/$name
+  [ -f $D/ppo_evrp_final.zip ] || continue
+  for ns in "${GEN[@]}"; do
+    OMP_NUM_THREADS=4 .venv/bin/python evaluate.py --validation --model $D/ppo_evrp_final.zip --norm $D/vec_normalize.pkl \
+        --nc 40 --ns $ns --nv 15 --episodes 50 > /opt/logs/gen_${name}_$ns.txt 2>&1 &
+    VAL_PIDS="$VAL_PIDS $!"
+  done
+done
 for p in $VAL_PIDS; do wait $p || true; done
 {
-  echo "model | short | short+TW | long | long+TW"
+  echo "model | short | short+TW | long | long+TW | 4 st | 8 st | 12 st"
   for name in $(echo "${!JOBS[@]}" | tr ' ' '\n' | sort); do
     row="$name |"
     for i in 0 1 2 3; do row="$row $(grep -m1 'PPO Agent' /opt/logs/val_${name}_$i.txt 2>/dev/null | awk '{print $4}')"; done
+    for ns in "${GEN[@]}"; do row="$row $(grep -m1 'PPO Agent' /opt/logs/gen_${name}_$ns.txt 2>/dev/null | awk '{print $4}')"; done
     echo "$row"
   done
+  any=$(echo "${!JOBS[@]}" | cut -d' ' -f1)
+  row="smart rule-based |"
+  for i in 0 1 2 3; do row="$row $(grep -m1 'Smart Rule' /opt/logs/val_${any}_$i.txt 2>/dev/null | awk '{print $4}')"; done
+  for ns in "${GEN[@]}"; do row="$row $(grep -m1 'Smart Rule' /opt/logs/gen_${any}_$ns.txt 2>/dev/null | awk '{print $4}')"; done
+  echo "$row"
 } > /opt/logs/validation_summary.txt
 cat /opt/logs/validation_summary.txt
 finish "ok"

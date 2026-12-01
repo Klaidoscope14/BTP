@@ -1,0 +1,19 @@
+model | short | short+TW | long | long+TW | 4 st | 6 st | 8 st | 12 st   (cost (gap to optimum))
+enc_att_s1 | 26.09 (14.0%) | 32.21 (22.4%) | 100.15 (22.0%) | 124.34 (36.6%) | 54.87 (22.2%) | 50.13 (16.8%) | 47.19 (15.0%) | 45.49 (12.0%) |
+enc_att_s2 | 25.54 (12.7%) | 31.88 (22.3%) | 99.59 (21.2%) | 117.81 (29.3%) | 54.03 (20.7%) | 51.66 (20.0%) | 46.69 (13.9%) | 46.01 (13.5%) |
+enc_ds_known_s1 | 25.16 (10.2%) | 31.49 (20.8%) | 99.77 (21.4%) | 117.16 (28.7%) | 53.58 (19.0%) | 50.48 (17.8%) | 47.39 (15.7%) | 44.99 (10.9%) |
+enc_ds_s1 | 25.38 (11.3%) | 32.39 (22.7%) | 97.67 (18.9%) | 117.49 (29.1%) | 54.17 (20.6%) | 49.24 (14.8%) | 47.56 (16.1%) | 44.76 (10.2%) |
+enc_ds_s2 | 25.35 (11.3%) | 32.28 (23.4%) | 98.87 (20.3%) | 118.34 (29.7%) | 54.54 (21.3%) | 50.30 (17.4%) | 46.83 (14.3%) | 45.05 (10.9%) |
+v5 | 26.24 (16.0%) | 32.75 (25.3%) | 102.49 (25.0%) | 119.81 (30.9%) |  | 55.22 (29.2%) |  |  |
+Optimal (exact) | 22.42 (0.0%) | 25.53 (0.0%) | 82.10 (0.0%) | 91.30 (0.0%) | 44.91 (0.0%) | 42.78 (0.0%) | 40.99 (0.0%) | 40.56 (0.0%) |
+Smart Rule-Based | 30.89 (35.4%) | 38.05 (47.0%) | 123.77 (51.2%) | 134.49 (48.1%) | 67.64 (50.2%) | 63.26 (47.8%) | 57.51 (41.3%) | 54.48 (35.1%) |
+
+solver proof status (episodes solved to proven optimality):
+test_enc_ds_s1_0.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_enc_ds_s1_1.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_enc_ds_s1_2.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_enc_ds_s1_3.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_enc_ds_s1_12.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_enc_ds_s1_4.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_enc_ds_s1_6.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_enc_ds_s1_8.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
