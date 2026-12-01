@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
-from envs.evrp_env import TEST_SEED_START, EVRPEnv, env_kwargs_from_config
+from envs.evrp_env import TEST_SEED_START, VAL_SEED_START, EVRPEnv, env_kwargs_from_config
 from utils.world import load_world
 
 DEFAULT_MODEL = "models/saved_weights/ppo_evrp_final.zip"
@@ -369,11 +369,15 @@ def main():
     p.add_argument("--plot", type=str, default=None, help="Directory to save route plots")
     p.add_argument("--optimal", action="store_true",
                    help="Also run the exact solver and report each method's gap to it")
+    p.add_argument("--validation", action="store_true",
+                   help="Use the validation seeds (4,000,000+) instead of the test seeds; "
+                        "for choosing between models without touching the test set")
     p.add_argument("--optimal-time", type=float, default=60.0,
                    help="Solver time limit per route, in seconds")
     args = p.parse_args()
 
     ek = env_settings(args)
+    seed0 = VAL_SEED_START if args.validation else TEST_SEED_START
     order = [s.strip() for s in args.order.split(",")] if args.order else None
     user_map = load_world(args.map, order) if args.map else None
 
@@ -385,11 +389,11 @@ def main():
             if ep is None or not args.random_orders:
                 return EVRPEnv(fixed_world=user_map, **ek)
             return EVRPEnv(fixed_world=user_map, randomize_order=True, visit_range=vr,
-                           world_seed_pool=[TEST_SEED_START + ep], **ek)
+                           world_seed_pool=[seed0 + ep], **ek)
     else:
         def env_factory(ep=0):
             return EVRPEnv(num_customers=args.nc, num_stations=args.ns, num_visit=args.nv,
-                           grid_size=args.grid, world_seed_pool=[TEST_SEED_START + ep],
+                           grid_size=args.grid, world_seed_pool=[seed0 + ep],
                            **ek)
 
     methods = dict(BASELINES)

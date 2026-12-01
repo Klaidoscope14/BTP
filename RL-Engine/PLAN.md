@@ -28,12 +28,14 @@ and deadlines the interactions between legs get stronger still.
 | Not all nodes are visited | `visit_order` is any subset of the map's customers |
 | Nodes provided by the user | JSON map (`examples/sample_map.json`) with a `visit_order`, or `evaluate.py --order C05,C12,...` |
 | Graph is known | Distance matrix and every station's 24-hour price schedule are fixed and given; training uses the same map with random visit orders |
-| Whole graph known **to the agent** | The observation includes the map layout (vehicle + station positions), the next 5 legs one by one, and per station a summary over the *entire* remaining route (best detour, how many legs ahead, price at that time, energy to reach it) — `graph_obs=True` |
+| Whole graph known **to the agent** | The observation includes the map layout (vehicle + station positions), the next 5 legs one by one, and a price-aware summary of the *entire* remaining route: for every station the cheapest price it can reach later on the current battery, and the cheapest price anywhere ahead (`graph_obs=True`, `graph_version=2`) |
+| Never buy energy the route can't use | `clamp_to_finish=True`: a charge target never exceeds the energy needed to drive from that station to the end of the route |
 | Return to the depot | The depot is always the last mandatory stop: an episode is depot → customers in order → depot, and the return leg is planned like any other (charging allowed on it) |
 | RL engine | MaskablePPO (sb3-contrib), `train.py` / `evaluate.py` |
 | Partial charging | Action = (station, charge level); level 0 = "just enough" |
 | Optimal comparison | Exact branch-and-bound solver, `utils/optimal_solver.py`, `evaluate.py --optimal` |
 | Bigger routes step by step | `train.py --curriculum 5,15,30` on `examples/large_map.json` |
+| Current model (v5) | Whole-graph agent warm-started from the short-view model (`train.py --init-from`), `models/saved_weights/` |
 | Delivery time windows | `"window": [earliest, latest]` per customer; waiting + lateness penalty + time-aware mask |
 
 ## Architecture
@@ -52,12 +54,14 @@ RL-Engine/
 │   ├── large_map.json       # 40-customer version (same stations) for the curriculum
 │   └── make_example_maps.py # Rebuilds the two derived maps
 ├── models/
-│   ├── saved_weights/       # Current PPO model, checkpoints, VecNormalize stats, config
+│   ├── saved_weights/       # Current model: v5 (+ VecNormalize stats, config, stage models)
 │   ├── archive/
 │   │   ├── v1_full_charge/      # Full-charge-only model (does not run on the current env)
-│   │   └── v2_partial_charge/   # Partial charging, short observation (runs with graph_obs=False)
-│   └── experiments/no_curriculum/  # Curriculum control run (short observation)
-├── tests/test_engine.py     # Sanity tests (mask safety, solver exactness, windows)
+│   │   ├── v2_partial_charge/   # Partial charging, next-two-legs view, no clamp
+│   │   └── v3_graph_detour/     # Whole-graph view organised by detour, no clamp
+│   └── experiments/         # Every other trained model (see "Model versions" below)
+├── cloud/                   # Scripts + guide for running many trainings on AWS spot
+├── tests/test_engine.py     # Sanity tests (mask safety, solver exactness, windows, clamp, warm start)
 ├── train.py                 # MaskablePPO training loop (+ curriculum)
 ├── evaluate.py              # Run trained agent + baselines + optimum, compare
 ├── learning_curve.py        # Cost / gap to optimum vs training steps
@@ -76,6 +80,13 @@ reach the next stop + `need` there (see the mask), so level 0 means "charge
 the minimum" and 1.0 "charge to full". Detours that would charge nothing are
 masked out. Charging takes `kWh / charge_rate` hours at the price of the hour
 the vehicle arrives at the station.
+
+**Clamp** (`clamp_to_finish=True`, default): energy left at the depot is worth
+nothing, so a target is also capped at the energy needed to drive from that
+station straight to the end of the route ("charge to full" becomes "charge as
+much as is still useful"). This can only lower the optimum (it did on 38 of
+40 test routes, by 2% on average) and stops policies paying for energy they
+carry home unused. Models trained before it run with `clamp_to_finish=False`.
 
 ### State S_t (flattened vector, every value in [0, 1])
 | Component             | Shape  | Description                                       |
@@ -97,21 +108,25 @@ the vehicle arrives at the station.
 | station_detour_dists  | (M,)   | Extra distance for each station detour            |
 | min_charge            | (M,)   | kWh a "just enough" charge at each station adds (÷cap) |
 | station_valid         | (M,)   | 1 if some charge level at station k is allowed    |
-| *Whole-graph view (`graph_obs=True`, default):* | | |
+| *Whole-graph view (`graph_obs=True`, `graph_version=2`, default):* | | |
 | vehicle_xy            | (2,)   | Vehicle position, scaled to the map's bounding box |
 | station_xy            | (2M,)  | Every station's position, same scaling            |
 | legs_ahead            | (2H,)  | For each of the next H legs after the current one: length, cheapest station detour on it (0 past the route end) |
-| best_detour           | (M,)   | Smallest extra distance to use station k on **any** remaining leg (incl. return to depot) |
-| legs_until_best       | (M,)   | How many legs ahead that best chance is, squashed x/(x+10) |
-| price_at_best         | (M,)   | Station k's price at the estimated time the vehicle would get there |
-| energy_to_reach       | (M,)   | Energy to get to station k on that leg from here, driving direct (÷cap) |
+| reach_price           | (M,)   | Cheapest price at station k on any remaining leg it can reach **on the current battery** (1 if none) |
+| reach_until           | (M,)   | How many legs ahead that is, squashed x/(x+10) |
+| reach_detour          | (M,)   | Detour of that leg (÷ max distance) |
+| later_price           | (M,)   | Cheapest price at station k on any later leg (any battery) |
+| route_summary         | (4,)   | Cheapest later price reachable now; cheapest later price at all; battery left on reaching the former (÷cap); energy still needed after the latter (÷cap) |
 
-Total: 11 + 5M + M·K + (2 + 2M + 2H + 4M) (M=6, K=4, H=5 → 113 dims; the
-old observation without the whole-graph view is the first 65). The
-per-station summaries cover the entire remaining route whatever its length,
-so the size depends only on M, K and H and one trained model handles visit
-orders of any length. Squashing (instead of clipping) keeps long routes
-distinguishable for the curriculum.
+Prices along the route use the arrival time estimated by driving direct from
+here (charging time and waits are ignored). Total: 11 + 5M + M·K + (2 + 2M +
+2H + 4M + 4) = 117 dims for M=6, K=4, H=5; the first 65 are the short view
+(`graph_obs=False`). `graph_version=1` (v3) has the same layout but its
+per-station summary picks each station's leg by **detour distance**
+(best_detour, legs_until_best, price_at_best, energy_to_reach; 113 dims).
+The summaries cover the whole remaining route whatever its length, so one
+model handles visit orders of any length. Squashing (instead of clipping)
+keeps long routes distinguishable for the curriculum.
 
 ### Action masking
 At reset the env computes, backwards from the depot, `need[j]` — the least
@@ -170,7 +185,8 @@ detours.
 ## Baselines (for comparison)
 All baselines follow the same action mask as the agent, so none of them ever
 runs out of battery, and they skip charging when the rest of the route can
-be finished on the current battery. They charge as full as the mask allows.
+be finished on the current battery. They charge as full as the mask allows
+(with the clamp: as full as is still useful).
 1. **Charge when forced:** go direct; charge at the nearest station only when the mask forbids going direct
 2. **Greedy nearest:** charge at nearest valid station when battery < 30%
 3. **Greedy cheapest:** charge at the valid station with the lowest price at arrival when battery < 30%
@@ -186,48 +202,119 @@ be finished on the current battery. They charge as full as the mask allows.
 - Time windows on a fraction of training routes (`--tw-prob 0.5`), so one
   model handles routes with and without windows
 - Random-map mode: a new synthetic map every episode
+- **Warm start** (`--init-from <model dir>`): copy a trained short-view model
+  into the bigger whole-graph network. Its weights are copied, first-layer
+  weights for the 52 extra inputs start at zero, observation statistics are
+  copied for the shared inputs (and estimated from a short rollout for the
+  new ones), so before any training the new model acts exactly like the
+  source (checked on every validation set, and by a unit test). Training
+  then only has to learn what the extra inputs add.
 - Seeds are split so training never sees evaluation or test episodes:
-  training maps use seeds 0–999,999, the EvalCallback uses 2,000,000+, and
-  `evaluate.py` / `learning_curve.py` use 3,000,000+
+  training maps use seeds 0–999,999, the EvalCallback uses 2,000,000+,
+  `evaluate.py` / `learning_curve.py` use 3,000,000+ (test), and
+  `evaluate.py --validation` uses 4,000,000+. Models are **chosen** on the
+  validation routes and **reported** on the test routes.
+- Many runs at once on AWS spot instances: see `cloud/README.md`.
 
-## Results (model in models/saved_weights/)
-Trained with `train.py --map examples/large_map.json --curriculum 5,15,30
---steps 2000000 --tw-prob 0.5 --envs 8 --subproc` (≈10 min on 8 cores).
-All numbers are on held-out test routes; "gap" = mean extra cost over the
-exact optimum of each route.
+## Results
 
-Short routes (sample map, 4–12 customers, 100 routes):
+### Model versions
+| Version | What it sees / does | Where |
+|---|---|---|
+| v1 | Full charge only | `models/archive/v1_full_charge/` |
+| v2 | Partial charging; next two legs only (65 inputs) | `models/archive/v2_partial_charge/` |
+| v3 | + whole graph, summarised by detour distance (113) | `models/archive/v3_graph_detour/` |
+| v4 | + whole graph, summarised by price (117) | `models/experiments/v4_*` |
+| v2 + clamp | v2 retrained with the clamp | `models/experiments/v2_clamp/` (+ `v2c_s1`, `v2c_s2`) |
+| v4 + clamp | v4 retrained with the clamp | `models/experiments/v4_clamp/` (+ `v4c_s1`, `v4c_s2`) |
+| **v5** (current) | v4 + clamp, **warm-started from v2 + clamp**, curriculum, seed 1 | `models/saved_weights/` (other seed: `experiments/warm_cur_s42`) |
+
+All were trained with `--map examples/large_map.json --curriculum 5,15,30
+--steps 2000000 --tw-prob 0.5 --envs 8`. v5 is built in two steps:
+```bash
+python train.py --map examples/large_map.json --curriculum 5,15,30 --steps 2000000 \
+    --tw-prob 0.5 --envs 8 --subproc --no-graph-obs --save-dir models/experiments/v2_clamp
+python train.py --map examples/large_map.json --curriculum 5,15,30 --steps 2000000 \
+    --tw-prob 0.5 --envs 8 --subproc --init-from models/experiments/v2_clamp --seed 1
+```
+
+### Test results (held-out routes, clamp on for every method)
+Short routes (sample map, 4–12 customers, 100 routes; gap = mean extra cost
+over the exact optimum of each route):
 
 | Method | Cost, no windows | Gap | Cost, windows | Gap | Late |
 |---|---|---|---|---|---|
-| Optimal (exact) | $22.80 | 0% | $26.00 | 0% | 0.1% |
-| **PPO agent** | **$29.07** | **27.2%** | **$35.25** | **33.4%** | 1.0% |
-| Smart rule-based | $35.33 | 54.8% | $45.63 | 88.5% | 1.0% |
-| Greedy cheapest | $40.74 | 83.5% | $49.86 | 98.4% | 1.0% |
-| Charge when forced | $54.00 | 136.9% | $55.79 | 118.3% | 0.5% |
+| Optimal (exact) | $22.42 | 0% | $25.53 | 0% | 0.1% |
+| **PPO v5** | **$26.24** | **16.0%** | **$32.75** | **25.3%** | 0.2% |
+| PPO v2 + clamp | $27.82 | 21.3% | $36.34 | 36.8% | 1.0% |
+| PPO v4 + clamp | $31.32 | 37.9% | $39.01 | 48.4% | 1.5% |
+| Smart rule-based | $30.89 | 35.4% | $38.05 | 47.0% | 1.0% |
+| Greedy cheapest | $34.01 | 48.1% | $40.33 | 50.4% | 1.0% |
+| Charge when forced | $43.96 | 84.3% | $45.49 | 67.9% | 0.5% |
 
 Long routes (large map, 25–30 customers, 50 routes; too long to solve exactly):
 
 | Method | Cost, no windows | Cost, windows |
 |---|---|---|
-| **PPO agent** | **$111.64** | **$124.43** |
-| Smart rule-based | $128.75 | $141.42 |
-| Greedy cheapest | $148.55 | $161.43 |
+| **PPO v5** | **$102.49** | **$119.81** |
+| PPO v4 + clamp | $103.76 | $121.41 |
+| PPO v2 + clamp | $110.02 | $122.50 |
+| Smart rule-based | $123.77 | $134.49 |
+| Greedy cheapest | $142.38 | $152.28 |
+| Charge when forced | $186.80 | $188.95 |
 
+(Before the clamp the baselines and optimum were higher — e.g. optimum $22.80,
+smart rule-based $35.33 on short routes — so these tables are not comparable
+with older numbers.)
+
+### Seed check (validation routes, cost; 3 seeds for v2/v4 + clamp, 2 for warm starts)
+| Model | Short | Short + windows | Long | Long + windows |
+|---|---|---|---|---|
+| v2 + clamp | 28.60 / 28.08 / 28.35 | 32.40 / 32.20 / 32.99 | 112.87 / 113.47 / 109.94 | 123.88 / 164.23 / 126.40 |
+| v4 + clamp | 31.58 / 29.14 / 29.69 | 36.18 / 37.41 / 36.32 | 103.48 / 103.51 / 103.81 | 121.20 / 122.18 / 121.99 |
+| warm start + curriculum (v5 = seed 1) | 26.12 / **26.59** | 33.31 / **33.49** | 104.14 / **103.94** | 124.46 / **123.70** |
+| warm start, mixed lengths 3–30 | 26.53 / 26.29 | 32.61 / 32.85 | 106.65 / 106.14 | 124.68 / 126.34 |
+
+v5 was chosen on these validation numbers (seed 1 has the lower total). It is
+the best model on short routes and close to the best on long ones; the one
+validation set where v2 + clamp stays ahead is short routes with windows
+(about 3%), though on the test routes v5 wins that set clearly. One v2 + clamp
+seed fails on long routes with windows ($164), which is why several seeds matter.
+
+### How we got from v2 to v5
+1. **v3 (whole graph by detour):** no gain at 2M steps (short-route gap 48% vs
+   v2's 27%); with 4M steps it roughly ties v2.
+2. **v4 (whole graph by price):** about 6% cheaper than v2 on long routes, but
+   worse on short ones. Diagnosis: it pays the lowest price per kWh of any
+   model but **overbuys** — 200 kWh per short route vs v2's 154, ending with
+   34 kWh unused vs 10 — and makes extra detours. Training longer (4M) or on
+   mixed route lengths did not fix it.
+3. **Clamp:** removes the waste for every method; v4 + clamp beats old v2 on 3
+   of 4 sets, but v2 + clamp improves too and stays better on short routes.
+4. **Warm start:** start v4 + clamp from v2 + clamp's weights so it begins with
+   v2's short-route behaviour and learns to use the whole-route view on top.
+   That model (v5) beats v2 + clamp on short routes and keeps v4's long-route
+   advantage.
+
+The eight runs of the seed check and warm starts ran together on one AWS
+spot instance (c8g.48xlarge) in about 16 minutes for about $0.60;
+see `cloud/README.md`.
+
+### Earlier results (before the clamp)
 Old full-charge model (v1, 300k steps) on its own benchmark (30 routes,
-7–15 customers): $42.37; the new model on the same routes: $40.07 (optimum
+7–15 customers): $42.37; v2 on the same routes: $40.07 (optimum
 $30.65).
 
-**Longer training** (`learning_curve.py`): on short routes the gap falls from
+**Longer training** (`learning_curve.py`, measured on v2): on short routes the gap falls from
 54% at 200k steps to ≈29% by 400k and then stays flat (28–36%) up to 2M —
 the last stage trains only on 15–30-customer routes, so short-route cost
 drifts slightly. On 25–30-customer routes cost falls from $159 (200k) to
 $109 (800k) and then barely moves without windows ($109 at 2M), while with
 windows it keeps improving slowly ($124 → $120). So 2M steps buys little over
 ~1M; the remaining ~30% gap needs something other than more steps (a bigger
-network / longer look-ahead, reward shaping, or the "wait" action).
+network / longer look-ahead, or reward shaping).
 
-**Curriculum vs none** (control: same 2M steps, routes 3–30 from the start,
+**Curriculum vs none** (measured on v2; control: same 2M steps, routes 3–30 from the start,
 `models/experiments/no_curriculum/`): small but consistent edge for the
 curriculum — short-route gap 27.2% vs 30.7% (no windows), 33.4% vs 34.9%
 (windows); 30-customer routes $109.8 vs $111.4 (no windows), $122.5 vs $122.8

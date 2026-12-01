@@ -62,6 +62,8 @@ def env_kwargs(args) -> dict:
         "late_penalty_per_hour": args.late_per_hour,
         "graph_obs": not args.no_graph_obs,
         "route_horizon": args.route_horizon,
+        "graph_version": args.graph_version,
+        "clamp_to_finish": not args.no_clamp,
     }
 
 
@@ -107,6 +109,60 @@ def build_stages(args, n_total):
             for i, (size, st) in enumerate(zip(sizes, steps))]
 
 
+def warm_start(model, train_env, src_dir, sample_env_fn, sample_steps=5000):
+    """Copy a smaller-observation model into `model` (net2net-style widening).
+
+    The source observation must be the first n_old values of the new one (true
+    for a --no-graph-obs model -> graph_obs model with the same lookahead,
+    charge levels and clamp). First-layer weights for the extra inputs are set
+    to zero, so the new policy and value function start out identical to the
+    source. Observation-normalisation stats are copied for the shared inputs;
+    for the extra inputs they are estimated from a short random rollout."""
+    import pickle
+
+    import numpy as np
+    import torch
+
+    src = MaskablePPO.load(os.path.join(src_dir, "ppo_evrp_final.zip"), device="cpu")
+    n_old = src.observation_space.shape[0]
+    n_new = model.observation_space.shape[0]
+    if src.action_space.n != model.action_space.n or n_old > n_new:
+        sys.exit(f"--init-from {src_dir}: incompatible model ({n_old} obs / "
+                 f"{src.action_space.n} actions vs {n_new} / {model.action_space.n})")
+    old_sd, new_sd = src.policy.state_dict(), model.policy.state_dict()
+    for k, v in new_sd.items():
+        o = old_sd[k]
+        if o.shape == v.shape:
+            new_sd[k] = o.clone()
+        elif o.dim() == 2 and o.shape[0] == v.shape[0] and o.shape[1] == n_old:
+            w = torch.zeros_like(v)
+            w[:, :n_old] = o
+            new_sd[k] = w
+        else:
+            sys.exit(f"--init-from: can't map parameter {k} {tuple(o.shape)} -> {tuple(v.shape)}")
+    model.policy.load_state_dict(new_sd)
+
+    with open(os.path.join(src_dir, "vec_normalize.pkl"), "rb") as f:
+        src_norm = pickle.load(f)
+    env = sample_env_fn()
+    rng = np.random.default_rng(0)
+    obs_list, (obs, _) = [], env.reset()
+    for _ in range(sample_steps):
+        obs_list.append(obs)
+        mask = env.unwrapped.action_masks()
+        obs, _, term, trunc, _ = env.step(int(rng.choice(np.flatnonzero(mask))))
+        if term or trunc:
+            obs, _ = env.reset()
+    sample = np.array(obs_list)
+    rms = train_env.obs_rms
+    rms.mean = np.concatenate([src_norm.obs_rms.mean, sample[:, n_old:].mean(axis=0)])
+    rms.var = np.concatenate([src_norm.obs_rms.var, sample[:, n_old:].var(axis=0) + 1e-4])
+    rms.count = src_norm.obs_rms.count
+    train_env.ret_rms = src_norm.ret_rms
+    print(f"Warm start from {src_dir}: {n_old} -> {n_new} observation values "
+          f"({n_new - n_old} new inputs start with zero weight)")
+
+
 def save_config(args, n_stations, stages, path):
     cfg = {**vars(args), "num_stations": n_stations,
            "env_kwargs": env_kwargs(args),
@@ -138,6 +194,12 @@ def main():
     parser.add_argument("--route-horizon", type=int, default=DEFAULT_ROUTE_HORIZON,
                         help="Upcoming legs described one by one in the observation "
                              "(the whole remaining route is always summarised per station)")
+    parser.add_argument("--graph-version", type=int, default=2, choices=(1, 2),
+                        help="Whole-route station view: 1 = best detour per station, "
+                             "2 = cheapest reachable price along the route")
+    parser.add_argument("--no-clamp", action="store_true",
+                        help="Allow charging beyond the energy the rest of the route "
+                             "needs (old behaviour; the extra is wasted at the depot)")
     parser.add_argument("--no-graph-obs", action="store_true",
                         help="Old observation: only the next two legs, no map layout or "
                              "whole-route station view")
@@ -159,6 +221,11 @@ def main():
     parser.add_argument("--eval-episodes", type=int, default=20)
     parser.add_argument("--seed", type=int, default=42, help="Base seed")
     parser.add_argument("--save-dir", type=str, default="models/saved_weights")
+    parser.add_argument("--init-from", type=str, default=None,
+                        help="Warm start from a trained model folder whose observation is "
+                             "a prefix of this one (e.g. a --no-graph-obs model): its "
+                             "weights are copied, the extra inputs start with zero weight, "
+                             "so training begins exactly at that model's behaviour")
     args = parser.parse_args()
     args.charge_levels = [float(x) for x in args.charge_levels.split(",")]
 
@@ -203,6 +270,11 @@ def main():
         seed=args.seed,
         policy_kwargs=dict(net_arch=dict(pi=[256, 256], vf=[256, 256])),
     )
+    if args.init_from:
+        lo = min(r[0] for _, r, _ in stages)
+        hi = max(r[1] for _, r, _ in stages)
+        warm_start(model, train_env, args.init_from,
+                   make_env(args, base_map, args.seed + 10_000, (lo, hi)))
 
     # Fixed eval episodes, disjoint from training and test seeds.
     eval_pool = list(range(EVAL_SEED_START, EVAL_SEED_START + args.eval_episodes))

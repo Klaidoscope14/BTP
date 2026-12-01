@@ -11,13 +11,15 @@ detour to a charging station first — and **how much to charge** there — so
 that total distance and charging cost are as low as possible, optionally
 while meeting each customer's **delivery time window**. An **exact solver**
 gives the true optimum on small routes, to measure how close the agent gets.
-See [PLAN.md](PLAN.md) for the full MDP.
+The shipped model (**v5**) is within 16% of the optimum on short routes and
+11–17% cheaper than the best rule-based baseline on long ones.
+See [PLAN.md](PLAN.md) for the full MDP and results.
 
 ## Setup
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt pytest
+pip install -r requirements-lock.txt pytest    # exact versions (requirements.txt = ranges)
 python -m pytest tests -q        # sanity tests, no training needed
 ```
 The scripts can be run from any directory (with the venv active).
@@ -46,20 +48,33 @@ A map is a JSON file — see [examples/sample_map.json](examples/sample_map.json
 derived maps are rebuilt with `python examples/make_example_maps.py`.
 
 ## 2. Train on the known map
+The shipped model (v5) is trained in two steps: a model with the short view
+(next two legs), then the whole-graph model warm-started from it.
 ```bash
-# the shipped model: curriculum 5 -> 15 -> 30 customers, windows on half the routes
+# step 1: short-view model (curriculum 5 -> 15 -> 30 customers, windows on half the routes)
 python train.py --map examples/large_map.json --curriculum 5,15,30 --steps 2000000 \
-                --tw-prob 0.5 --envs 8 --subproc
+                --tw-prob 0.5 --envs 8 --subproc --no-graph-obs \
+                --save-dir models/experiments/v2_clamp
 
-# simpler: one stage, no windows
+# step 2: whole-graph model starting from it -> models/saved_weights/
+python train.py --map examples/large_map.json --curriculum 5,15,30 --steps 2000000 \
+                --tw-prob 0.5 --envs 8 --subproc --seed 1 \
+                --init-from models/experiments/v2_clamp
+
+# quick experiment: one stage, no windows, from scratch
 python train.py --map examples/sample_map.json --min-visit 4 --max-visit 12 --steps 500000
 ```
+Each run takes about 11 minutes on an 8-core laptop. To run many at once
+(seeds, variants) on an AWS spot instance, see [cloud/README.md](cloud/README.md).
 Each training episode uses the same map with a random visit order, so the
 agent learns to handle whatever order a user gives it later. Useful options:
 `--charge-levels 0,0.25,0.5,0.75,1` (charge targets; `1` = full-only),
 `--stage-steps` (steps per curriculum stage), `--late-fixed` / `--late-per-hour`,
 `--route-horizon 5` (upcoming legs listed one by one in the observation),
-`--no-graph-obs` (old, shorter observation without the whole-graph view).
+`--no-graph-obs` (short view: next two legs only), `--graph-version 1`
+(v3's detour-based route summary instead of the default price-based one),
+`--no-clamp` (allow charging beyond what the route needs),
+`--init-from <model dir>` (warm start from a short-view model).
 Checkpoints, `vec_normalize.pkl` and `train_config.json` go to
 `models/saved_weights/` (each curriculum stage also gets a `stage<i>_<size>/` folder).
 
@@ -83,7 +98,9 @@ python evaluate.py --map examples/sample_map.json --random-orders --episodes 100
 python evaluate.py --map examples/large_map.json --random-orders --min-visit 25 --max-visit 30
 python learning_curve.py --plot outputs/learning_curve.png     # cost vs training steps
 ```
-Test episodes use seeds the training never sees. The exact solver is fast up
+Test episodes use seeds the training never sees. To compare or choose
+between models without touching the test set, add `--validation` (a separate
+set of routes). The exact solver is fast up
 to ~12 customers per route; longer routes may hit its time limit
 (`--optimal-time`), in which case the best route found is reported as such.
 
@@ -96,7 +113,9 @@ exactly 6 slots — a map with 7 stations doesn't fit, and on a different
 customers is fine because customers are not slots: they only enter through
 the route summaries. A new set of stations means retraining.
 
-Older models are kept in `models/archive/`: `v1_full_charge/` (does not run
-on the current env) and `v2_partial_charge/` (the previous model, without the
-whole-graph view; `evaluate.py --model models/archive/v2_partial_charge/ppo_evrp_final.zip
---norm models/archive/v2_partial_charge/vec_normalize.pkl` still runs it).
+Older models are kept in `models/archive/` (`v1_full_charge/` no longer runs;
+`v2_partial_charge/` and `v3_graph_detour/` do) and the other trained models in
+`models/experiments/` — PLAN.md lists what each one is. Any of them runs with
+`evaluate.py --model <dir>/ppo_evrp_final.zip --norm <dir>/vec_normalize.pkl`;
+its `train_config.json` tells the env which observation, charge levels and
+clamp setting it was trained with.

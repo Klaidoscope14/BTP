@@ -1,0 +1,4439 @@
+Training MaskablePPO on map examples/large_map.json, 6 stations, charge levels [0.0, 0.25, 0.5, 0.75, 1.0], time windows on 50% of routes
+  stage1_5: routes of 3-5 customers, 200000 steps
+  stage2_15: routes of 8-15 customers, 600000 steps
+  stage3_30: routes of 15-30 customers, 1200000 steps
+Using cpu device
+
+=== stage1_5: routes of 3-5 customers, 200000 steps ===
+Eval num_timesteps=10000, episode_reward=33.97 +/- 12.41
+Episode length: 4.85 +/- 0.85
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 4.85     |
+|    mean_reward     | 34       |
+| time/              |          |
+|    total_timesteps | 10000    |
+---------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 5.01     |
+|    ep_rew_mean     | 31.7     |
+| time/              |          |
+|    fps             | 3890     |
+|    iterations      | 1        |
+|    time_elapsed    | 4        |
+|    total_timesteps | 16384    |
+---------------------------------
+Eval num_timesteps=20000, episode_reward=34.73 +/- 13.11
+Episode length: 4.85 +/- 0.85
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 4.85        |
+|    mean_reward          | 34.7        |
+| time/                   |             |
+|    total_timesteps      | 20000       |
+| train/                  |             |
+|    approx_kl            | 0.016790144 |
+|    clip_fraction        | 0.183       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -1.66       |
+|    explained_variance   | -0.252      |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0275     |
+|    n_updates            | 10          |
+|    policy_gradient_loss | -0.0321     |
+|    value_loss           | 0.291       |
+-----------------------------------------
+New best mean reward!
+Eval num_timesteps=30000, episode_reward=34.73 +/- 13.11
+Episode length: 4.85 +/- 0.85
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 4.85     |
+|    mean_reward     | 34.7     |
+| time/              |          |
+|    total_timesteps | 30000    |
+---------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 4.99     |
+|    ep_rew_mean     | 34.6     |
+| time/              |          |
+|    fps             | 2795     |
+|    iterations      | 2        |
+|    time_elapsed    | 11       |
+|    total_timesteps | 32768    |
+---------------------------------
+Eval num_timesteps=40000, episode_reward=39.01 +/- 7.76
+Episode length: 4.85 +/- 0.85
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 4.85        |
+|    mean_reward          | 39          |
+| time/                   |             |
+|    total_timesteps      | 40000       |
+| train/                  |             |
+|    approx_kl            | 0.020625973 |
+|    clip_fraction        | 0.243       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -1.61       |
+|    explained_variance   | 0.706       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.073      |
+|    n_updates            | 20          |
+|    policy_gradient_loss | -0.0479     |
+|    value_loss           | 0.0559      |
+-----------------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 5        |
+|    ep_rew_mean     | 35.1     |
+| time/              |          |
+|    fps             | 2591     |
+|    iterations      | 3        |
+|    time_elapsed    | 18       |
+|    total_timesteps | 49152    |
+---------------------------------
+Eval num_timesteps=50000, episode_reward=40.49 +/- 6.12
+Episode length: 4.85 +/- 0.85
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 4.85        |
+|    mean_reward          | 40.5        |
+| time/                   |             |
+|    total_timesteps      | 50000       |
+| train/                  |             |
+|    approx_kl            | 0.020324355 |
+|    clip_fraction        | 0.257       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -1.57       |
+|    explained_variance   | 0.744       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0718     |
+|    n_updates            | 30          |
+|    policy_gradient_loss | -0.0504     |
+|    value_loss           | 0.0574      |
+-----------------------------------------
+New best mean reward!
+Eval num_timesteps=60000, episode_reward=40.49 +/- 6.12
+Episode length: 4.85 +/- 0.85
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 4.85     |
+|    mean_reward     | 40.5     |
+| time/              |          |
+|    total_timesteps | 60000    |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 4.98     |
+|    ep_rew_mean     | 35.3     |
+| time/              |          |
+|    fps             | 2487     |
+|    iterations      | 4        |
+|    time_elapsed    | 26       |
+|    total_timesteps | 65536    |
+---------------------------------
+Eval num_timesteps=70000, episode_reward=40.38 +/- 6.08
+Episode length: 4.85 +/- 0.85
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 4.85       |
+|    mean_reward          | 40.4       |
+| time/                   |            |
+|    total_timesteps      | 70000      |
+| train/                  |            |
+|    approx_kl            | 0.02216446 |
+|    clip_fraction        | 0.272      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -1.53      |
+|    explained_variance   | 0.777      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.072     |
+|    n_updates            | 40         |
+|    policy_gradient_loss | -0.0541    |
+|    value_loss           | 0.0441     |
+----------------------------------------
+Eval num_timesteps=80000, episode_reward=40.38 +/- 6.08
+Episode length: 4.85 +/- 0.85
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 4.85     |
+|    mean_reward     | 40.4     |
+| time/              |          |
+|    total_timesteps | 80000    |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 4.92     |
+|    ep_rew_mean     | 35.3     |
+| time/              |          |
+|    fps             | 2433     |
+|    iterations      | 5        |
+|    time_elapsed    | 33       |
+|    total_timesteps | 81920    |
+---------------------------------
+Eval num_timesteps=90000, episode_reward=41.09 +/- 5.66
+Episode length: 4.85 +/- 0.85
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 4.85        |
+|    mean_reward          | 41.1        |
+| time/                   |             |
+|    total_timesteps      | 90000       |
+| train/                  |             |
+|    approx_kl            | 0.023169156 |
+|    clip_fraction        | 0.277       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -1.44       |
+|    explained_variance   | 0.762       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0766     |
+|    n_updates            | 50          |
+|    policy_gradient_loss | -0.0506     |
+|    value_loss           | 0.0485      |
+-----------------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 5.02     |
+|    ep_rew_mean     | 36.1     |
+| time/              |          |
+|    fps             | 2401     |
+|    iterations      | 6        |
+|    time_elapsed    | 40       |
+|    total_timesteps | 98304    |
+---------------------------------
+Eval num_timesteps=100000, episode_reward=41.59 +/- 5.36
+Episode length: 4.85 +/- 0.85
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 4.85        |
+|    mean_reward          | 41.6        |
+| time/                   |             |
+|    total_timesteps      | 100000      |
+| train/                  |             |
+|    approx_kl            | 0.023406181 |
+|    clip_fraction        | 0.278       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -1.36       |
+|    explained_variance   | 0.769       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0551     |
+|    n_updates            | 60          |
+|    policy_gradient_loss | -0.053      |
+|    value_loss           | 0.0406      |
+-----------------------------------------
+New best mean reward!
+Eval num_timesteps=110000, episode_reward=41.59 +/- 5.36
+Episode length: 4.85 +/- 0.85
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 4.85     |
+|    mean_reward     | 41.6     |
+| time/              |          |
+|    total_timesteps | 110000   |
+---------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 4.88     |
+|    ep_rew_mean     | 37.9     |
+| time/              |          |
+|    fps             | 2372     |
+|    iterations      | 7        |
+|    time_elapsed    | 48       |
+|    total_timesteps | 114688   |
+---------------------------------
+Eval num_timesteps=120000, episode_reward=41.58 +/- 5.45
+Episode length: 4.85 +/- 0.85
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 4.85        |
+|    mean_reward          | 41.6        |
+| time/                   |             |
+|    total_timesteps      | 120000      |
+| train/                  |             |
+|    approx_kl            | 0.022726325 |
+|    clip_fraction        | 0.273       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -1.25       |
+|    explained_variance   | 0.824       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0613     |
+|    n_updates            | 70          |
+|    policy_gradient_loss | -0.0544     |
+|    value_loss           | 0.0242      |
+-----------------------------------------
+Eval num_timesteps=130000, episode_reward=41.58 +/- 5.45
+Episode length: 4.85 +/- 0.85
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 4.85     |
+|    mean_reward     | 41.6     |
+| time/              |          |
+|    total_timesteps | 130000   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 5.08     |
+|    ep_rew_mean     | 38.2     |
+| time/              |          |
+|    fps             | 2350     |
+|    iterations      | 8        |
+|    time_elapsed    | 55       |
+|    total_timesteps | 131072   |
+---------------------------------
+Eval num_timesteps=140000, episode_reward=41.85 +/- 5.01
+Episode length: 4.85 +/- 0.85
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 4.85       |
+|    mean_reward          | 41.8       |
+| time/                   |            |
+|    total_timesteps      | 140000     |
+| train/                  |            |
+|    approx_kl            | 0.02453247 |
+|    clip_fraction        | 0.273      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -1.13      |
+|    explained_variance   | 0.818      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0828    |
+|    n_updates            | 80         |
+|    policy_gradient_loss | -0.052     |
+|    value_loss           | 0.0226     |
+----------------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 5.01     |
+|    ep_rew_mean     | 39.3     |
+| time/              |          |
+|    fps             | 2336     |
+|    iterations      | 9        |
+|    time_elapsed    | 63       |
+|    total_timesteps | 147456   |
+---------------------------------
+Eval num_timesteps=150000, episode_reward=41.73 +/- 5.41
+Episode length: 4.85 +/- 0.85
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 4.85       |
+|    mean_reward          | 41.7       |
+| time/                   |            |
+|    total_timesteps      | 150000     |
+| train/                  |            |
+|    approx_kl            | 0.02379011 |
+|    clip_fraction        | 0.257      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -1.05      |
+|    explained_variance   | 0.841      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0667    |
+|    n_updates            | 90         |
+|    policy_gradient_loss | -0.0509    |
+|    value_loss           | 0.0186     |
+----------------------------------------
+Eval num_timesteps=160000, episode_reward=41.73 +/- 5.41
+Episode length: 4.85 +/- 0.85
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 4.85     |
+|    mean_reward     | 41.7     |
+| time/              |          |
+|    total_timesteps | 160000   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 4.97     |
+|    ep_rew_mean     | 39.4     |
+| time/              |          |
+|    fps             | 2314     |
+|    iterations      | 10       |
+|    time_elapsed    | 70       |
+|    total_timesteps | 163840   |
+---------------------------------
+Eval num_timesteps=170000, episode_reward=41.73 +/- 5.44
+Episode length: 4.85 +/- 0.85
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 4.85        |
+|    mean_reward          | 41.7        |
+| time/                   |             |
+|    total_timesteps      | 170000      |
+| train/                  |             |
+|    approx_kl            | 0.024469998 |
+|    clip_fraction        | 0.246       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.936      |
+|    explained_variance   | 0.838       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.057      |
+|    n_updates            | 100         |
+|    policy_gradient_loss | -0.0485     |
+|    value_loss           | 0.0149      |
+-----------------------------------------
+Eval num_timesteps=180000, episode_reward=41.73 +/- 5.44
+Episode length: 4.85 +/- 0.85
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 4.85     |
+|    mean_reward     | 41.7     |
+| time/              |          |
+|    total_timesteps | 180000   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 5.04     |
+|    ep_rew_mean     | 38.9     |
+| time/              |          |
+|    fps             | 2307     |
+|    iterations      | 11       |
+|    time_elapsed    | 78       |
+|    total_timesteps | 180224   |
+---------------------------------
+Eval num_timesteps=190000, episode_reward=41.93 +/- 5.03
+Episode length: 4.85 +/- 0.85
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 4.85       |
+|    mean_reward          | 41.9       |
+| time/                   |            |
+|    total_timesteps      | 190000     |
+| train/                  |            |
+|    approx_kl            | 0.02419602 |
+|    clip_fraction        | 0.241      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.867     |
+|    explained_variance   | 0.862      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0648    |
+|    n_updates            | 110        |
+|    policy_gradient_loss | -0.0453    |
+|    value_loss           | 0.0134     |
+----------------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 5.14     |
+|    ep_rew_mean     | 38.6     |
+| time/              |          |
+|    fps             | 2297     |
+|    iterations      | 12       |
+|    time_elapsed    | 85       |
+|    total_timesteps | 196608   |
+---------------------------------
+Eval num_timesteps=200000, episode_reward=42.07 +/- 4.97
+Episode length: 4.85 +/- 0.85
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 4.85        |
+|    mean_reward          | 42.1        |
+| time/                   |             |
+|    total_timesteps      | 200000      |
+| train/                  |             |
+|    approx_kl            | 0.022587042 |
+|    clip_fraction        | 0.216       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.793      |
+|    explained_variance   | 0.852       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0412     |
+|    n_updates            | 120         |
+|    policy_gradient_loss | -0.0397     |
+|    value_loss           | 0.0133      |
+-----------------------------------------
+New best mean reward!
+Eval num_timesteps=210000, episode_reward=42.07 +/- 4.97
+Episode length: 4.85 +/- 0.85
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 4.85     |
+|    mean_reward     | 42.1     |
+| time/              |          |
+|    total_timesteps | 210000   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 5.07     |
+|    ep_rew_mean     | 39.6     |
+| time/              |          |
+|    fps             | 2292     |
+|    iterations      | 13       |
+|    time_elapsed    | 92       |
+|    total_timesteps | 212992   |
+---------------------------------
+ 100% ━━━━━━━━━━━━━━━━━━━━━━ 212,992/200,000  [ 0:01:29 < 0:00:00 , 2,445 it/s ]
+
+=== stage2_15: routes of 8-15 customers, 600000 steps ===
+Eval num_timesteps=222992, episode_reward=5.75 +/- 17.45
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 5.75     |
+| time/              |          |
+|    total_timesteps | 222992   |
+---------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.2     |
+|    ep_rew_mean     | -3.24    |
+| time/              |          |
+|    fps             | 3660     |
+|    iterations      | 1        |
+|    time_elapsed    | 4        |
+|    total_timesteps | 229376   |
+---------------------------------
+Eval num_timesteps=232992, episode_reward=7.69 +/- 17.72
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 7.69        |
+| time/                   |             |
+|    total_timesteps      | 232992      |
+| train/                  |             |
+|    approx_kl            | 0.021876283 |
+|    clip_fraction        | 0.202       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.994      |
+|    explained_variance   | 0.472       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0142     |
+|    n_updates            | 140         |
+|    policy_gradient_loss | -0.0319     |
+|    value_loss           | 0.402       |
+-----------------------------------------
+New best mean reward!
+Eval num_timesteps=242992, episode_reward=7.60 +/- 18.07
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 7.6      |
+| time/              |          |
+|    total_timesteps | 242992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.7     |
+|    ep_rew_mean     | -5.72    |
+| time/              |          |
+|    fps             | 2788     |
+|    iterations      | 2        |
+|    time_elapsed    | 11       |
+|    total_timesteps | 245760   |
+---------------------------------
+Eval num_timesteps=252992, episode_reward=7.34 +/- 17.70
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 7.34        |
+| time/                   |             |
+|    total_timesteps      | 252992      |
+| train/                  |             |
+|    approx_kl            | 0.026925508 |
+|    clip_fraction        | 0.239       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.943      |
+|    explained_variance   | 0.865       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.021      |
+|    n_updates            | 150         |
+|    policy_gradient_loss | -0.0442     |
+|    value_loss           | 0.0874      |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.5     |
+|    ep_rew_mean     | -2.05    |
+| time/              |          |
+|    fps             | 2592     |
+|    iterations      | 3        |
+|    time_elapsed    | 18       |
+|    total_timesteps | 262144   |
+---------------------------------
+Eval num_timesteps=262992, episode_reward=8.36 +/- 17.16
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 8.36        |
+| time/                   |             |
+|    total_timesteps      | 262992      |
+| train/                  |             |
+|    approx_kl            | 0.025064632 |
+|    clip_fraction        | 0.222       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.873      |
+|    explained_variance   | 0.742       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0351     |
+|    n_updates            | 160         |
+|    policy_gradient_loss | -0.0369     |
+|    value_loss           | 0.243       |
+-----------------------------------------
+New best mean reward!
+Eval num_timesteps=272992, episode_reward=7.85 +/- 17.03
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 7.85     |
+| time/              |          |
+|    total_timesteps | 272992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.6     |
+|    ep_rew_mean     | -2.68    |
+| time/              |          |
+|    fps             | 2472     |
+|    iterations      | 4        |
+|    time_elapsed    | 26       |
+|    total_timesteps | 278528   |
+---------------------------------
+Eval num_timesteps=282992, episode_reward=8.94 +/- 16.30
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 8.94        |
+| time/                   |             |
+|    total_timesteps      | 282992      |
+| train/                  |             |
+|    approx_kl            | 0.024165656 |
+|    clip_fraction        | 0.211       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.835      |
+|    explained_variance   | 0.818       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0447     |
+|    n_updates            | 170         |
+|    policy_gradient_loss | -0.0354     |
+|    value_loss           | 0.143       |
+-----------------------------------------
+New best mean reward!
+Eval num_timesteps=292992, episode_reward=8.74 +/- 16.30
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 8.74     |
+| time/              |          |
+|    total_timesteps | 292992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.4     |
+|    ep_rew_mean     | -1.13    |
+| time/              |          |
+|    fps             | 2418     |
+|    iterations      | 5        |
+|    time_elapsed    | 33       |
+|    total_timesteps | 294912   |
+---------------------------------
+Eval num_timesteps=302992, episode_reward=9.97 +/- 15.80
+Episode length: 11.85 +/- 2.54
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 11.8       |
+|    mean_reward          | 9.97       |
+| time/                   |            |
+|    total_timesteps      | 302992     |
+| train/                  |            |
+|    approx_kl            | 0.02711657 |
+|    clip_fraction        | 0.226      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.776     |
+|    explained_variance   | 0.887      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0511    |
+|    n_updates            | 180        |
+|    policy_gradient_loss | -0.0396    |
+|    value_loss           | 0.0669     |
+----------------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.7     |
+|    ep_rew_mean     | -0.247   |
+| time/              |          |
+|    fps             | 2402     |
+|    iterations      | 6        |
+|    time_elapsed    | 40       |
+|    total_timesteps | 311296   |
+---------------------------------
+Eval num_timesteps=312992, episode_reward=11.00 +/- 18.95
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 11          |
+| time/                   |             |
+|    total_timesteps      | 312992      |
+| train/                  |             |
+|    approx_kl            | 0.025922209 |
+|    clip_fraction        | 0.215       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.742      |
+|    explained_variance   | 0.889       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0103     |
+|    n_updates            | 190         |
+|    policy_gradient_loss | -0.0381     |
+|    value_loss           | 0.0684      |
+-----------------------------------------
+New best mean reward!
+Eval num_timesteps=322992, episode_reward=11.00 +/- 18.95
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 11       |
+| time/              |          |
+|    total_timesteps | 322992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.6     |
+|    ep_rew_mean     | 2.39     |
+| time/              |          |
+|    fps             | 2381     |
+|    iterations      | 7        |
+|    time_elapsed    | 48       |
+|    total_timesteps | 327680   |
+---------------------------------
+Eval num_timesteps=332992, episode_reward=10.86 +/- 18.43
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 10.9        |
+| time/                   |             |
+|    total_timesteps      | 332992      |
+| train/                  |             |
+|    approx_kl            | 0.021363018 |
+|    clip_fraction        | 0.181       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.697      |
+|    explained_variance   | 0.582       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.237       |
+|    n_updates            | 200         |
+|    policy_gradient_loss | -0.0234     |
+|    value_loss           | 0.441       |
+-----------------------------------------
+Eval num_timesteps=342992, episode_reward=10.86 +/- 18.43
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 10.9     |
+| time/              |          |
+|    total_timesteps | 342992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.2     |
+|    ep_rew_mean     | 5.02     |
+| time/              |          |
+|    fps             | 2362     |
+|    iterations      | 8        |
+|    time_elapsed    | 55       |
+|    total_timesteps | 344064   |
+---------------------------------
+Eval num_timesteps=352992, episode_reward=12.87 +/- 15.81
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 12.9        |
+| time/                   |             |
+|    total_timesteps      | 352992      |
+| train/                  |             |
+|    approx_kl            | 0.027010597 |
+|    clip_fraction        | 0.208       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.666      |
+|    explained_variance   | 0.838       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.131       |
+|    n_updates            | 210         |
+|    policy_gradient_loss | -0.0348     |
+|    value_loss           | 0.0794      |
+-----------------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.4     |
+|    ep_rew_mean     | 1.3      |
+| time/              |          |
+|    fps             | 2359     |
+|    iterations      | 9        |
+|    time_elapsed    | 62       |
+|    total_timesteps | 360448   |
+---------------------------------
+Eval num_timesteps=362992, episode_reward=12.95 +/- 17.36
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 12.9        |
+| time/                   |             |
+|    total_timesteps      | 362992      |
+| train/                  |             |
+|    approx_kl            | 0.025316924 |
+|    clip_fraction        | 0.192       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.664      |
+|    explained_variance   | 0.786       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0158     |
+|    n_updates            | 220         |
+|    policy_gradient_loss | -0.0284     |
+|    value_loss           | 0.152       |
+-----------------------------------------
+New best mean reward!
+Eval num_timesteps=372992, episode_reward=12.95 +/- 17.36
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 12.9     |
+| time/              |          |
+|    total_timesteps | 372992   |
+---------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.1     |
+|    ep_rew_mean     | -2.01    |
+| time/              |          |
+|    fps             | 2349     |
+|    iterations      | 10       |
+|    time_elapsed    | 69       |
+|    total_timesteps | 376832   |
+---------------------------------
+Eval num_timesteps=382992, episode_reward=12.73 +/- 17.40
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 12.7        |
+| time/                   |             |
+|    total_timesteps      | 382992      |
+| train/                  |             |
+|    approx_kl            | 0.028464701 |
+|    clip_fraction        | 0.2         |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.637      |
+|    explained_variance   | 0.763       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0397     |
+|    n_updates            | 230         |
+|    policy_gradient_loss | -0.0321     |
+|    value_loss           | 0.171       |
+-----------------------------------------
+Eval num_timesteps=392992, episode_reward=12.73 +/- 17.40
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 12.7     |
+| time/              |          |
+|    total_timesteps | 392992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.3     |
+|    ep_rew_mean     | 5.33     |
+| time/              |          |
+|    fps             | 2338     |
+|    iterations      | 11       |
+|    time_elapsed    | 77       |
+|    total_timesteps | 393216   |
+---------------------------------
+Eval num_timesteps=402992, episode_reward=11.81 +/- 17.65
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 11.8        |
+| time/                   |             |
+|    total_timesteps      | 402992      |
+| train/                  |             |
+|    approx_kl            | 0.023313718 |
+|    clip_fraction        | 0.186       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.623      |
+|    explained_variance   | 0.688       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.861       |
+|    n_updates            | 240         |
+|    policy_gradient_loss | -0.0247     |
+|    value_loss           | 0.295       |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.3     |
+|    ep_rew_mean     | 4.8      |
+| time/              |          |
+|    fps             | 2333     |
+|    iterations      | 12       |
+|    time_elapsed    | 84       |
+|    total_timesteps | 409600   |
+---------------------------------
+Eval num_timesteps=412992, episode_reward=13.05 +/- 17.34
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 13          |
+| time/                   |             |
+|    total_timesteps      | 412992      |
+| train/                  |             |
+|    approx_kl            | 0.026150335 |
+|    clip_fraction        | 0.193       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.617      |
+|    explained_variance   | 0.761       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0182     |
+|    n_updates            | 250         |
+|    policy_gradient_loss | -0.0289     |
+|    value_loss           | 0.171       |
+-----------------------------------------
+New best mean reward!
+Eval num_timesteps=422992, episode_reward=13.05 +/- 17.34
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 13       |
+| time/              |          |
+|    total_timesteps | 422992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.7     |
+|    ep_rew_mean     | 3.5      |
+| time/              |          |
+|    fps             | 2325     |
+|    iterations      | 13       |
+|    time_elapsed    | 91       |
+|    total_timesteps | 425984   |
+---------------------------------
+Eval num_timesteps=432992, episode_reward=13.35 +/- 15.11
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 13.4        |
+| time/                   |             |
+|    total_timesteps      | 432992      |
+| train/                  |             |
+|    approx_kl            | 0.026010016 |
+|    clip_fraction        | 0.191       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.597      |
+|    explained_variance   | 0.759       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0371     |
+|    n_updates            | 260         |
+|    policy_gradient_loss | -0.0286     |
+|    value_loss           | 0.139       |
+-----------------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.8     |
+|    ep_rew_mean     | 3.52     |
+| time/              |          |
+|    fps             | 2319     |
+|    iterations      | 14       |
+|    time_elapsed    | 98       |
+|    total_timesteps | 442368   |
+---------------------------------
+Eval num_timesteps=442992, episode_reward=12.55 +/- 16.08
+Episode length: 11.85 +/- 2.54
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 11.8       |
+|    mean_reward          | 12.6       |
+| time/                   |            |
+|    total_timesteps      | 442992     |
+| train/                  |            |
+|    approx_kl            | 0.02797509 |
+|    clip_fraction        | 0.198      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.587     |
+|    explained_variance   | 0.75       |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0317    |
+|    n_updates            | 270        |
+|    policy_gradient_loss | -0.0302    |
+|    value_loss           | 0.172      |
+----------------------------------------
+Eval num_timesteps=452992, episode_reward=12.55 +/- 16.08
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 12.6     |
+| time/              |          |
+|    total_timesteps | 452992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.4     |
+|    ep_rew_mean     | -4.16    |
+| time/              |          |
+|    fps             | 2314     |
+|    iterations      | 15       |
+|    time_elapsed    | 106      |
+|    total_timesteps | 458752   |
+---------------------------------
+Eval num_timesteps=462992, episode_reward=12.38 +/- 16.15
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 12.4        |
+| time/                   |             |
+|    total_timesteps      | 462992      |
+| train/                  |             |
+|    approx_kl            | 0.027973738 |
+|    clip_fraction        | 0.192       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.575      |
+|    explained_variance   | 0.679       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0369     |
+|    n_updates            | 280         |
+|    policy_gradient_loss | -0.0299     |
+|    value_loss           | 0.279       |
+-----------------------------------------
+Eval num_timesteps=472992, episode_reward=12.38 +/- 16.15
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 12.4     |
+| time/              |          |
+|    total_timesteps | 472992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.7     |
+|    ep_rew_mean     | 6.54     |
+| time/              |          |
+|    fps             | 2309     |
+|    iterations      | 16       |
+|    time_elapsed    | 113      |
+|    total_timesteps | 475136   |
+---------------------------------
+Eval num_timesteps=482992, episode_reward=12.80 +/- 15.51
+Episode length: 11.85 +/- 2.54
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 11.8       |
+|    mean_reward          | 12.8       |
+| time/                   |            |
+|    total_timesteps      | 482992     |
+| train/                  |            |
+|    approx_kl            | 0.02586061 |
+|    clip_fraction        | 0.189      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.549     |
+|    explained_variance   | 0.84       |
+|    learning_rate        | 0.0003     |
+|    loss                 | 0.00201    |
+|    n_updates            | 290        |
+|    policy_gradient_loss | -0.0301    |
+|    value_loss           | 0.0644     |
+----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.3     |
+|    ep_rew_mean     | 8.13     |
+| time/              |          |
+|    fps             | 2309     |
+|    iterations      | 17       |
+|    time_elapsed    | 120      |
+|    total_timesteps | 491520   |
+---------------------------------
+Eval num_timesteps=492992, episode_reward=13.20 +/- 14.59
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 13.2        |
+| time/                   |             |
+|    total_timesteps      | 492992      |
+| train/                  |             |
+|    approx_kl            | 0.029193446 |
+|    clip_fraction        | 0.193       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.524      |
+|    explained_variance   | 0.895       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0302     |
+|    n_updates            | 300         |
+|    policy_gradient_loss | -0.0336     |
+|    value_loss           | 0.0453      |
+-----------------------------------------
+Eval num_timesteps=502992, episode_reward=13.47 +/- 14.49
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 13.5     |
+| time/              |          |
+|    total_timesteps | 502992   |
+---------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.7     |
+|    ep_rew_mean     | 4.49     |
+| time/              |          |
+|    fps             | 2306     |
+|    iterations      | 18       |
+|    time_elapsed    | 127      |
+|    total_timesteps | 507904   |
+---------------------------------
+Eval num_timesteps=512992, episode_reward=13.92 +/- 14.77
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 13.9        |
+| time/                   |             |
+|    total_timesteps      | 512992      |
+| train/                  |             |
+|    approx_kl            | 0.028098062 |
+|    clip_fraction        | 0.18        |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.525      |
+|    explained_variance   | 0.795       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0176     |
+|    n_updates            | 310         |
+|    policy_gradient_loss | -0.0264     |
+|    value_loss           | 0.111       |
+-----------------------------------------
+New best mean reward!
+Eval num_timesteps=522992, episode_reward=14.27 +/- 13.80
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 14.3     |
+| time/              |          |
+|    total_timesteps | 522992   |
+---------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.4     |
+|    ep_rew_mean     | 4.55     |
+| time/              |          |
+|    fps             | 2304     |
+|    iterations      | 19       |
+|    time_elapsed    | 135      |
+|    total_timesteps | 524288   |
+---------------------------------
+Eval num_timesteps=532992, episode_reward=13.80 +/- 14.28
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 13.8        |
+| time/                   |             |
+|    total_timesteps      | 532992      |
+| train/                  |             |
+|    approx_kl            | 0.028637836 |
+|    clip_fraction        | 0.18        |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.528      |
+|    explained_variance   | 0.692       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.0391      |
+|    n_updates            | 320         |
+|    policy_gradient_loss | -0.0255     |
+|    value_loss           | 0.258       |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.6     |
+|    ep_rew_mean     | 5.54     |
+| time/              |          |
+|    fps             | 2307     |
+|    iterations      | 20       |
+|    time_elapsed    | 141      |
+|    total_timesteps | 540672   |
+---------------------------------
+Eval num_timesteps=542992, episode_reward=12.93 +/- 14.39
+Episode length: 11.85 +/- 2.54
+---------------------------------------
+| eval/                   |           |
+|    mean_ep_length       | 11.8      |
+|    mean_reward          | 12.9      |
+| time/                   |           |
+|    total_timesteps      | 542992    |
+| train/                  |           |
+|    approx_kl            | 0.0271315 |
+|    clip_fraction        | 0.175     |
+|    clip_range           | 0.2       |
+|    entropy_loss         | -0.539    |
+|    explained_variance   | 0.578     |
+|    learning_rate        | 0.0003    |
+|    loss                 | -0.0261   |
+|    n_updates            | 330       |
+|    policy_gradient_loss | -0.0212   |
+|    value_loss           | 0.607     |
+---------------------------------------
+Eval num_timesteps=552992, episode_reward=12.93 +/- 14.39
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 12.9     |
+| time/              |          |
+|    total_timesteps | 552992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.5     |
+|    ep_rew_mean     | 6.74     |
+| time/              |          |
+|    fps             | 2308     |
+|    iterations      | 21       |
+|    time_elapsed    | 149      |
+|    total_timesteps | 557056   |
+---------------------------------
+Eval num_timesteps=562992, episode_reward=13.14 +/- 14.39
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 13.1        |
+| time/                   |             |
+|    total_timesteps      | 562992      |
+| train/                  |             |
+|    approx_kl            | 0.028874375 |
+|    clip_fraction        | 0.186       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.52       |
+|    explained_variance   | 0.773       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0307     |
+|    n_updates            | 340         |
+|    policy_gradient_loss | -0.0278     |
+|    value_loss           | 0.0653      |
+-----------------------------------------
+Eval num_timesteps=572992, episode_reward=13.04 +/- 14.39
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 13       |
+| time/              |          |
+|    total_timesteps | 572992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.9     |
+|    ep_rew_mean     | 3.91     |
+| time/              |          |
+|    fps             | 2308     |
+|    iterations      | 22       |
+|    time_elapsed    | 156      |
+|    total_timesteps | 573440   |
+---------------------------------
+Eval num_timesteps=582992, episode_reward=13.43 +/- 13.72
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 13.4        |
+| time/                   |             |
+|    total_timesteps      | 582992      |
+| train/                  |             |
+|    approx_kl            | 0.028447643 |
+|    clip_fraction        | 0.182       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.522      |
+|    explained_variance   | 0.801       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0294     |
+|    n_updates            | 350         |
+|    policy_gradient_loss | -0.0279     |
+|    value_loss           | 0.1         |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.7     |
+|    ep_rew_mean     | 5.52     |
+| time/              |          |
+|    fps             | 2311     |
+|    iterations      | 23       |
+|    time_elapsed    | 163      |
+|    total_timesteps | 589824   |
+---------------------------------
+Eval num_timesteps=592992, episode_reward=12.50 +/- 15.16
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 12.5        |
+| time/                   |             |
+|    total_timesteps      | 592992      |
+| train/                  |             |
+|    approx_kl            | 0.032250434 |
+|    clip_fraction        | 0.189       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.511      |
+|    explained_variance   | 0.865       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0281     |
+|    n_updates            | 360         |
+|    policy_gradient_loss | -0.0301     |
+|    value_loss           | 0.0638      |
+-----------------------------------------
+Eval num_timesteps=602992, episode_reward=12.50 +/- 15.16
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 12.5     |
+| time/              |          |
+|    total_timesteps | 602992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.1     |
+|    ep_rew_mean     | 7.48     |
+| time/              |          |
+|    fps             | 2310     |
+|    iterations      | 24       |
+|    time_elapsed    | 170      |
+|    total_timesteps | 606208   |
+---------------------------------
+Eval num_timesteps=612992, episode_reward=12.20 +/- 16.67
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 12.2        |
+| time/                   |             |
+|    total_timesteps      | 612992      |
+| train/                  |             |
+|    approx_kl            | 0.029191121 |
+|    clip_fraction        | 0.182       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.508      |
+|    explained_variance   | 0.861       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0297     |
+|    n_updates            | 370         |
+|    policy_gradient_loss | -0.0292     |
+|    value_loss           | 0.0656      |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.6     |
+|    ep_rew_mean     | 4.09     |
+| time/              |          |
+|    fps             | 2310     |
+|    iterations      | 25       |
+|    time_elapsed    | 177      |
+|    total_timesteps | 622592   |
+---------------------------------
+Eval num_timesteps=622992, episode_reward=10.71 +/- 17.01
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 10.7        |
+| time/                   |             |
+|    total_timesteps      | 622992      |
+| train/                  |             |
+|    approx_kl            | 0.026649894 |
+|    clip_fraction        | 0.171       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.501      |
+|    explained_variance   | 0.47        |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0136     |
+|    n_updates            | 380         |
+|    policy_gradient_loss | -0.0222     |
+|    value_loss           | 0.56        |
+-----------------------------------------
+Eval num_timesteps=632992, episode_reward=10.71 +/- 17.01
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 10.7     |
+| time/              |          |
+|    total_timesteps | 632992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.3     |
+|    ep_rew_mean     | 7.3      |
+| time/              |          |
+|    fps             | 2306     |
+|    iterations      | 26       |
+|    time_elapsed    | 184      |
+|    total_timesteps | 638976   |
+---------------------------------
+Eval num_timesteps=642992, episode_reward=11.56 +/- 17.02
+Episode length: 11.85 +/- 2.54
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 11.8       |
+|    mean_reward          | 11.6       |
+| time/                   |            |
+|    total_timesteps      | 642992     |
+| train/                  |            |
+|    approx_kl            | 0.03082003 |
+|    clip_fraction        | 0.187      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.469     |
+|    explained_variance   | 0.847      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0261    |
+|    n_updates            | 390        |
+|    policy_gradient_loss | -0.0304    |
+|    value_loss           | 0.0547     |
+----------------------------------------
+Eval num_timesteps=652992, episode_reward=11.56 +/- 17.02
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 11.6     |
+| time/              |          |
+|    total_timesteps | 652992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.4     |
+|    ep_rew_mean     | 6.16     |
+| time/              |          |
+|    fps             | 2304     |
+|    iterations      | 27       |
+|    time_elapsed    | 191      |
+|    total_timesteps | 655360   |
+---------------------------------
+Eval num_timesteps=662992, episode_reward=12.85 +/- 16.34
+Episode length: 11.85 +/- 2.54
+---------------------------------------
+| eval/                   |           |
+|    mean_ep_length       | 11.8      |
+|    mean_reward          | 12.9      |
+| time/                   |           |
+|    total_timesteps      | 662992    |
+| train/                  |           |
+|    approx_kl            | 0.0287603 |
+|    clip_fraction        | 0.173     |
+|    clip_range           | 0.2       |
+|    entropy_loss         | -0.473    |
+|    explained_variance   | 0.813     |
+|    learning_rate        | 0.0003    |
+|    loss                 | -0.021    |
+|    n_updates            | 400       |
+|    policy_gradient_loss | -0.0261   |
+|    value_loss           | 0.0938    |
+---------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.1     |
+|    ep_rew_mean     | 7.4      |
+| time/              |          |
+|    fps             | 2305     |
+|    iterations      | 28       |
+|    time_elapsed    | 198      |
+|    total_timesteps | 671744   |
+---------------------------------
+Eval num_timesteps=672992, episode_reward=13.31 +/- 16.62
+Episode length: 11.85 +/- 2.54
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 11.8       |
+|    mean_reward          | 13.3       |
+| time/                   |            |
+|    total_timesteps      | 672992     |
+| train/                  |            |
+|    approx_kl            | 0.03118131 |
+|    clip_fraction        | 0.177      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.475     |
+|    explained_variance   | 0.737      |
+|    learning_rate        | 0.0003     |
+|    loss                 | 0.0121     |
+|    n_updates            | 410        |
+|    policy_gradient_loss | -0.0246    |
+|    value_loss           | 0.183      |
+----------------------------------------
+Eval num_timesteps=682992, episode_reward=13.31 +/- 16.62
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 13.3     |
+| time/              |          |
+|    total_timesteps | 682992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.2     |
+|    ep_rew_mean     | 8.58     |
+| time/              |          |
+|    fps             | 2304     |
+|    iterations      | 29       |
+|    time_elapsed    | 206      |
+|    total_timesteps | 688128   |
+---------------------------------
+Eval num_timesteps=692992, episode_reward=12.74 +/- 16.32
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 12.7        |
+| time/                   |             |
+|    total_timesteps      | 692992      |
+| train/                  |             |
+|    approx_kl            | 0.030889818 |
+|    clip_fraction        | 0.183       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.472      |
+|    explained_variance   | 0.795       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0289     |
+|    n_updates            | 420         |
+|    policy_gradient_loss | -0.0273     |
+|    value_loss           | 0.0983      |
+-----------------------------------------
+Eval num_timesteps=702992, episode_reward=12.74 +/- 16.32
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 12.7     |
+| time/              |          |
+|    total_timesteps | 702992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.1     |
+|    ep_rew_mean     | 9.27     |
+| time/              |          |
+|    fps             | 2302     |
+|    iterations      | 30       |
+|    time_elapsed    | 213      |
+|    total_timesteps | 704512   |
+---------------------------------
+Eval num_timesteps=712992, episode_reward=13.94 +/- 14.41
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 13.9        |
+| time/                   |             |
+|    total_timesteps      | 712992      |
+| train/                  |             |
+|    approx_kl            | 0.032821193 |
+|    clip_fraction        | 0.194       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.462      |
+|    explained_variance   | 0.885       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0357     |
+|    n_updates            | 430         |
+|    policy_gradient_loss | -0.032      |
+|    value_loss           | 0.0448      |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.1     |
+|    ep_rew_mean     | 0.235    |
+| time/              |          |
+|    fps             | 2303     |
+|    iterations      | 31       |
+|    time_elapsed    | 220      |
+|    total_timesteps | 720896   |
+---------------------------------
+Eval num_timesteps=722992, episode_reward=13.38 +/- 15.39
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 13.4        |
+| time/                   |             |
+|    total_timesteps      | 722992      |
+| train/                  |             |
+|    approx_kl            | 0.032832116 |
+|    clip_fraction        | 0.184       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.48       |
+|    explained_variance   | 0.72        |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.028      |
+|    n_updates            | 440         |
+|    policy_gradient_loss | -0.0258     |
+|    value_loss           | 0.147       |
+-----------------------------------------
+Eval num_timesteps=732992, episode_reward=13.38 +/- 15.39
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 13.4     |
+| time/              |          |
+|    total_timesteps | 732992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.4     |
+|    ep_rew_mean     | 5.71     |
+| time/              |          |
+|    fps             | 2301     |
+|    iterations      | 32       |
+|    time_elapsed    | 227      |
+|    total_timesteps | 737280   |
+---------------------------------
+Eval num_timesteps=742992, episode_reward=13.31 +/- 15.56
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 13.3        |
+| time/                   |             |
+|    total_timesteps      | 742992      |
+| train/                  |             |
+|    approx_kl            | 0.030753912 |
+|    clip_fraction        | 0.187       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.478      |
+|    explained_variance   | 0.879       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0378     |
+|    n_updates            | 450         |
+|    policy_gradient_loss | -0.0302     |
+|    value_loss           | 0.0508      |
+-----------------------------------------
+Eval num_timesteps=752992, episode_reward=13.31 +/- 15.56
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 13.3     |
+| time/              |          |
+|    total_timesteps | 752992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.7     |
+|    ep_rew_mean     | 5.54     |
+| time/              |          |
+|    fps             | 2300     |
+|    iterations      | 33       |
+|    time_elapsed    | 234      |
+|    total_timesteps | 753664   |
+---------------------------------
+Eval num_timesteps=762992, episode_reward=13.43 +/- 16.19
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 13.4        |
+| time/                   |             |
+|    total_timesteps      | 762992      |
+| train/                  |             |
+|    approx_kl            | 0.029614152 |
+|    clip_fraction        | 0.178       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.48       |
+|    explained_variance   | 0.738       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0246     |
+|    n_updates            | 460         |
+|    policy_gradient_loss | -0.024      |
+|    value_loss           | 0.16        |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.5     |
+|    ep_rew_mean     | 7.58     |
+| time/              |          |
+|    fps             | 2301     |
+|    iterations      | 34       |
+|    time_elapsed    | 242      |
+|    total_timesteps | 770048   |
+---------------------------------
+Eval num_timesteps=772992, episode_reward=13.44 +/- 15.76
+Episode length: 11.85 +/- 2.54
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 11.8       |
+|    mean_reward          | 13.4       |
+| time/                   |            |
+|    total_timesteps      | 772992     |
+| train/                  |            |
+|    approx_kl            | 0.03214545 |
+|    clip_fraction        | 0.186      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.47      |
+|    explained_variance   | 0.834      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0302    |
+|    n_updates            | 470        |
+|    policy_gradient_loss | -0.0281    |
+|    value_loss           | 0.0888     |
+----------------------------------------
+Eval num_timesteps=782992, episode_reward=13.44 +/- 15.76
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 13.4     |
+| time/              |          |
+|    total_timesteps | 782992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.7     |
+|    ep_rew_mean     | 6.5      |
+| time/              |          |
+|    fps             | 2301     |
+|    iterations      | 35       |
+|    time_elapsed    | 249      |
+|    total_timesteps | 786432   |
+---------------------------------
+Eval num_timesteps=792992, episode_reward=13.12 +/- 15.38
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 13.1        |
+| time/                   |             |
+|    total_timesteps      | 792992      |
+| train/                  |             |
+|    approx_kl            | 0.034401357 |
+|    clip_fraction        | 0.188       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.487      |
+|    explained_variance   | 0.685       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0352     |
+|    n_updates            | 480         |
+|    policy_gradient_loss | -0.0248     |
+|    value_loss           | 0.248       |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.4     |
+|    ep_rew_mean     | 7.31     |
+| time/              |          |
+|    fps             | 2302     |
+|    iterations      | 36       |
+|    time_elapsed    | 256      |
+|    total_timesteps | 802816   |
+---------------------------------
+Eval num_timesteps=802992, episode_reward=12.93 +/- 15.88
+Episode length: 11.85 +/- 2.54
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 11.8        |
+|    mean_reward          | 12.9        |
+| time/                   |             |
+|    total_timesteps      | 802992      |
+| train/                  |             |
+|    approx_kl            | 0.033459384 |
+|    clip_fraction        | 0.2         |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.503      |
+|    explained_variance   | 0.881       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0509     |
+|    n_updates            | 490         |
+|    policy_gradient_loss | -0.0311     |
+|    value_loss           | 0.0389      |
+-----------------------------------------
+Eval num_timesteps=812992, episode_reward=12.93 +/- 15.88
+Episode length: 11.85 +/- 2.54
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 11.8     |
+|    mean_reward     | 12.9     |
+| time/              |          |
+|    total_timesteps | 812992   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 12.6     |
+|    ep_rew_mean     | 5.07     |
+| time/              |          |
+|    fps             | 2301     |
+|    iterations      | 37       |
+|    time_elapsed    | 263      |
+|    total_timesteps | 819200   |
+---------------------------------
+ 100% ━━━━━━━━━━━━━━━━━━━━━━ 606,208/600,000  [ 0:04:21 < 0:00:00 , 2,542 it/s ]
+
+=== stage3_30: routes of 15-30 customers, 1200000 steps ===
+Eval num_timesteps=829200, episode_reward=-34.95 +/- 26.62
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -34.9    |
+| time/              |          |
+|    total_timesteps | 829200   |
+---------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 24.2     |
+|    ep_rew_mean     | -46.6    |
+| time/              |          |
+|    fps             | 3554     |
+|    iterations      | 1        |
+|    time_elapsed    | 4        |
+|    total_timesteps | 835584   |
+---------------------------------
+Eval num_timesteps=839200, episode_reward=-34.08 +/- 25.67
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -34.1       |
+| time/                   |             |
+|    total_timesteps      | 839200      |
+| train/                  |             |
+|    approx_kl            | 0.034383975 |
+|    clip_fraction        | 0.197       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.489      |
+|    explained_variance   | 0.902       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.035      |
+|    n_updates            | 510         |
+|    policy_gradient_loss | -0.031      |
+|    value_loss           | 0.0924      |
+-----------------------------------------
+New best mean reward!
+Eval num_timesteps=849200, episode_reward=-34.08 +/- 25.67
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -34.1    |
+| time/              |          |
+|    total_timesteps | 849200   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.8     |
+|    ep_rew_mean     | -45.8    |
+| time/              |          |
+|    fps             | 2704     |
+|    iterations      | 2        |
+|    time_elapsed    | 12       |
+|    total_timesteps | 851968   |
+---------------------------------
+Eval num_timesteps=859200, episode_reward=-32.60 +/- 28.47
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -32.6       |
+| time/                   |             |
+|    total_timesteps      | 859200      |
+| train/                  |             |
+|    approx_kl            | 0.034754097 |
+|    clip_fraction        | 0.197       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.492      |
+|    explained_variance   | 0.947       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0286     |
+|    n_updates            | 520         |
+|    policy_gradient_loss | -0.0327     |
+|    value_loss           | 0.0754      |
+-----------------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.4     |
+|    ep_rew_mean     | -44.6    |
+| time/              |          |
+|    fps             | 2563     |
+|    iterations      | 3        |
+|    time_elapsed    | 19       |
+|    total_timesteps | 868352   |
+---------------------------------
+Eval num_timesteps=869200, episode_reward=-32.83 +/- 26.63
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -32.8       |
+| time/                   |             |
+|    total_timesteps      | 869200      |
+| train/                  |             |
+|    approx_kl            | 0.037874512 |
+|    clip_fraction        | 0.202       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.469      |
+|    explained_variance   | 0.964       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0459     |
+|    n_updates            | 530         |
+|    policy_gradient_loss | -0.0368     |
+|    value_loss           | 0.0473      |
+-----------------------------------------
+Eval num_timesteps=879200, episode_reward=-32.83 +/- 26.63
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -32.8    |
+| time/              |          |
+|    total_timesteps | 879200   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.4     |
+|    ep_rew_mean     | -41.6    |
+| time/              |          |
+|    fps             | 2459     |
+|    iterations      | 4        |
+|    time_elapsed    | 26       |
+|    total_timesteps | 884736   |
+---------------------------------
+Eval num_timesteps=889200, episode_reward=-32.05 +/- 25.59
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -32         |
+| time/                   |             |
+|    total_timesteps      | 889200      |
+| train/                  |             |
+|    approx_kl            | 0.031093527 |
+|    clip_fraction        | 0.168       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.462      |
+|    explained_variance   | 0.774       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.016      |
+|    n_updates            | 540         |
+|    policy_gradient_loss | -0.0233     |
+|    value_loss           | 0.321       |
+-----------------------------------------
+New best mean reward!
+Eval num_timesteps=899200, episode_reward=-32.05 +/- 25.59
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -32      |
+| time/              |          |
+|    total_timesteps | 899200   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 24.1     |
+|    ep_rew_mean     | -51      |
+| time/              |          |
+|    fps             | 2401     |
+|    iterations      | 5        |
+|    time_elapsed    | 34       |
+|    total_timesteps | 901120   |
+---------------------------------
+Eval num_timesteps=909200, episode_reward=-32.53 +/- 27.90
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -32.5      |
+| time/                   |            |
+|    total_timesteps      | 909200     |
+| train/                  |            |
+|    approx_kl            | 0.02694741 |
+|    clip_fraction        | 0.153      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.463     |
+|    explained_variance   | 0.661      |
+|    learning_rate        | 0.0003     |
+|    loss                 | 0.746      |
+|    n_updates            | 550        |
+|    policy_gradient_loss | -0.0167    |
+|    value_loss           | 1.06       |
+----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 24.4     |
+|    ep_rew_mean     | -52.9    |
+| time/              |          |
+|    fps             | 2387     |
+|    iterations      | 6        |
+|    time_elapsed    | 41       |
+|    total_timesteps | 917504   |
+---------------------------------
+Eval num_timesteps=919200, episode_reward=-33.04 +/- 28.00
+Episode length: 22.10 +/- 5.12
+---------------------------------------
+| eval/                   |           |
+|    mean_ep_length       | 22.1      |
+|    mean_reward          | -33       |
+| time/                   |           |
+|    total_timesteps      | 919200    |
+| train/                  |           |
+|    approx_kl            | 0.0464728 |
+|    clip_fraction        | 0.194     |
+|    clip_range           | 0.2       |
+|    entropy_loss         | -0.475    |
+|    explained_variance   | 0.792     |
+|    learning_rate        | 0.0003    |
+|    loss                 | -0.0315   |
+|    n_updates            | 560       |
+|    policy_gradient_loss | -0.0252   |
+|    value_loss           | 0.255     |
+---------------------------------------
+Eval num_timesteps=929200, episode_reward=-32.91 +/- 27.83
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -32.9    |
+| time/              |          |
+|    total_timesteps | 929200   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.1     |
+|    ep_rew_mean     | -43.7    |
+| time/              |          |
+|    fps             | 2357     |
+|    iterations      | 7        |
+|    time_elapsed    | 48       |
+|    total_timesteps | 933888   |
+---------------------------------
+Eval num_timesteps=939200, episode_reward=-32.83 +/- 28.96
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -32.8      |
+| time/                   |            |
+|    total_timesteps      | 939200     |
+| train/                  |            |
+|    approx_kl            | 0.03566482 |
+|    clip_fraction        | 0.187      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.48      |
+|    explained_variance   | 0.831      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.000258  |
+|    n_updates            | 570        |
+|    policy_gradient_loss | -0.0256    |
+|    value_loss           | 0.173      |
+----------------------------------------
+Eval num_timesteps=949200, episode_reward=-32.83 +/- 28.96
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -32.8    |
+| time/              |          |
+|    total_timesteps | 949200   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 24.1     |
+|    ep_rew_mean     | -47.2    |
+| time/              |          |
+|    fps             | 2333     |
+|    iterations      | 8        |
+|    time_elapsed    | 56       |
+|    total_timesteps | 950272   |
+---------------------------------
+Eval num_timesteps=959200, episode_reward=-32.49 +/- 27.68
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -32.5       |
+| time/                   |             |
+|    total_timesteps      | 959200      |
+| train/                  |             |
+|    approx_kl            | 0.038365457 |
+|    clip_fraction        | 0.197       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.48       |
+|    explained_variance   | 0.832       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0398     |
+|    n_updates            | 580         |
+|    policy_gradient_loss | -0.0276     |
+|    value_loss           | 0.159       |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.4     |
+|    ep_rew_mean     | -44.3    |
+| time/              |          |
+|    fps             | 2320     |
+|    iterations      | 9        |
+|    time_elapsed    | 63       |
+|    total_timesteps | 966656   |
+---------------------------------
+Eval num_timesteps=969200, episode_reward=-32.89 +/- 27.96
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -32.9       |
+| time/                   |             |
+|    total_timesteps      | 969200      |
+| train/                  |             |
+|    approx_kl            | 0.035160746 |
+|    clip_fraction        | 0.194       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.484      |
+|    explained_variance   | 0.829       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0029     |
+|    n_updates            | 590         |
+|    policy_gradient_loss | -0.0281     |
+|    value_loss           | 0.192       |
+-----------------------------------------
+Eval num_timesteps=979200, episode_reward=-33.43 +/- 28.80
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33.4    |
+| time/              |          |
+|    total_timesteps | 979200   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.4     |
+|    ep_rew_mean     | -42.2    |
+| time/              |          |
+|    fps             | 2308     |
+|    iterations      | 10       |
+|    time_elapsed    | 70       |
+|    total_timesteps | 983040   |
+---------------------------------
+Eval num_timesteps=989200, episode_reward=-34.47 +/- 27.01
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -34.5       |
+| time/                   |             |
+|    total_timesteps      | 989200      |
+| train/                  |             |
+|    approx_kl            | 0.038162895 |
+|    clip_fraction        | 0.203       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.488      |
+|    explained_variance   | 0.915       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0402     |
+|    n_updates            | 600         |
+|    policy_gradient_loss | -0.0326     |
+|    value_loss           | 0.0796      |
+-----------------------------------------
+Eval num_timesteps=999200, episode_reward=-34.47 +/- 27.01
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -34.5    |
+| time/              |          |
+|    total_timesteps | 999200   |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 22.8     |
+|    ep_rew_mean     | -42.5    |
+| time/              |          |
+|    fps             | 2300     |
+|    iterations      | 11       |
+|    time_elapsed    | 78       |
+|    total_timesteps | 999424   |
+---------------------------------
+Eval num_timesteps=1009200, episode_reward=-33.36 +/- 27.42
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -33.4       |
+| time/                   |             |
+|    total_timesteps      | 1009200     |
+| train/                  |             |
+|    approx_kl            | 0.028486297 |
+|    clip_fraction        | 0.166       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.479      |
+|    explained_variance   | 0.703       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0188     |
+|    n_updates            | 610         |
+|    policy_gradient_loss | -0.0187     |
+|    value_loss           | 0.508       |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 22.5     |
+|    ep_rew_mean     | -37.4    |
+| time/              |          |
+|    fps             | 2296     |
+|    iterations      | 12       |
+|    time_elapsed    | 85       |
+|    total_timesteps | 1015808  |
+---------------------------------
+Eval num_timesteps=1019200, episode_reward=-32.99 +/- 26.89
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -33         |
+| time/                   |             |
+|    total_timesteps      | 1019200     |
+| train/                  |             |
+|    approx_kl            | 0.039881654 |
+|    clip_fraction        | 0.209       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.469      |
+|    explained_variance   | 0.929       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0423     |
+|    n_updates            | 620         |
+|    policy_gradient_loss | -0.0323     |
+|    value_loss           | 0.0566      |
+-----------------------------------------
+Eval num_timesteps=1029200, episode_reward=-32.99 +/- 26.89
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33      |
+| time/              |          |
+|    total_timesteps | 1029200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.4     |
+|    ep_rew_mean     | -47.5    |
+| time/              |          |
+|    fps             | 2285     |
+|    iterations      | 13       |
+|    time_elapsed    | 93       |
+|    total_timesteps | 1032192  |
+---------------------------------
+Eval num_timesteps=1039200, episode_reward=-33.02 +/- 27.51
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -33        |
+| time/                   |            |
+|    total_timesteps      | 1039200    |
+| train/                  |            |
+|    approx_kl            | 0.03269107 |
+|    clip_fraction        | 0.185      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.477     |
+|    explained_variance   | 0.844      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0313    |
+|    n_updates            | 630        |
+|    policy_gradient_loss | -0.0263    |
+|    value_loss           | 0.173      |
+----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23       |
+|    ep_rew_mean     | -39.5    |
+| time/              |          |
+|    fps             | 2286     |
+|    iterations      | 14       |
+|    time_elapsed    | 100      |
+|    total_timesteps | 1048576  |
+---------------------------------
+Eval num_timesteps=1049200, episode_reward=-34.11 +/- 29.12
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -34.1       |
+| time/                   |             |
+|    total_timesteps      | 1049200     |
+| train/                  |             |
+|    approx_kl            | 0.038227353 |
+|    clip_fraction        | 0.195       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.478      |
+|    explained_variance   | 0.926       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.00134    |
+|    n_updates            | 640         |
+|    policy_gradient_loss | -0.0307     |
+|    value_loss           | 0.0694      |
+-----------------------------------------
+Eval num_timesteps=1059200, episode_reward=-34.24 +/- 29.31
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -34.2    |
+| time/              |          |
+|    total_timesteps | 1059200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.8     |
+|    ep_rew_mean     | -46      |
+| time/              |          |
+|    fps             | 2278     |
+|    iterations      | 15       |
+|    time_elapsed    | 107      |
+|    total_timesteps | 1064960  |
+---------------------------------
+Eval num_timesteps=1069200, episode_reward=-33.37 +/- 28.94
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -33.4       |
+| time/                   |             |
+|    total_timesteps      | 1069200     |
+| train/                  |             |
+|    approx_kl            | 0.036974743 |
+|    clip_fraction        | 0.196       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.466      |
+|    explained_variance   | 0.911       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0323     |
+|    n_updates            | 650         |
+|    policy_gradient_loss | -0.0319     |
+|    value_loss           | 0.0821      |
+-----------------------------------------
+Eval num_timesteps=1079200, episode_reward=-33.37 +/- 28.94
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33.4    |
+| time/              |          |
+|    total_timesteps | 1079200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 24       |
+|    ep_rew_mean     | -46.5    |
+| time/              |          |
+|    fps             | 2273     |
+|    iterations      | 16       |
+|    time_elapsed    | 115      |
+|    total_timesteps | 1081344  |
+---------------------------------
+Eval num_timesteps=1089200, episode_reward=-34.26 +/- 30.05
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -34.3       |
+| time/                   |             |
+|    total_timesteps      | 1089200     |
+| train/                  |             |
+|    approx_kl            | 0.037165925 |
+|    clip_fraction        | 0.2         |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.471      |
+|    explained_variance   | 0.947       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0549     |
+|    n_updates            | 660         |
+|    policy_gradient_loss | -0.0338     |
+|    value_loss           | 0.0532      |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 22.9     |
+|    ep_rew_mean     | -42.2    |
+| time/              |          |
+|    fps             | 2276     |
+|    iterations      | 17       |
+|    time_elapsed    | 122      |
+|    total_timesteps | 1097728  |
+---------------------------------
+Eval num_timesteps=1099200, episode_reward=-32.10 +/- 25.50
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -32.1      |
+| time/                   |            |
+|    total_timesteps      | 1099200    |
+| train/                  |            |
+|    approx_kl            | 0.03697508 |
+|    clip_fraction        | 0.194      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.462     |
+|    explained_variance   | 0.951      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0367    |
+|    n_updates            | 670        |
+|    policy_gradient_loss | -0.0334    |
+|    value_loss           | 0.0467     |
+----------------------------------------
+Eval num_timesteps=1109200, episode_reward=-32.06 +/- 25.44
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -32.1    |
+| time/              |          |
+|    total_timesteps | 1109200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.7     |
+|    ep_rew_mean     | -42.9    |
+| time/              |          |
+|    fps             | 2272     |
+|    iterations      | 18       |
+|    time_elapsed    | 129      |
+|    total_timesteps | 1114112  |
+---------------------------------
+Eval num_timesteps=1119200, episode_reward=-33.00 +/- 27.89
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -33        |
+| time/                   |            |
+|    total_timesteps      | 1119200    |
+| train/                  |            |
+|    approx_kl            | 0.03478889 |
+|    clip_fraction        | 0.188      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.458     |
+|    explained_variance   | 0.957      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0473    |
+|    n_updates            | 680        |
+|    policy_gradient_loss | -0.0338    |
+|    value_loss           | 0.0419     |
+----------------------------------------
+Eval num_timesteps=1129200, episode_reward=-33.00 +/- 27.89
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33      |
+| time/              |          |
+|    total_timesteps | 1129200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 24.1     |
+|    ep_rew_mean     | -46.4    |
+| time/              |          |
+|    fps             | 2268     |
+|    iterations      | 19       |
+|    time_elapsed    | 137      |
+|    total_timesteps | 1130496  |
+---------------------------------
+Eval num_timesteps=1139200, episode_reward=-32.99 +/- 28.27
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -33         |
+| time/                   |             |
+|    total_timesteps      | 1139200     |
+| train/                  |             |
+|    approx_kl            | 0.030385643 |
+|    clip_fraction        | 0.177       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.462      |
+|    explained_variance   | 0.895       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0406     |
+|    n_updates            | 690         |
+|    policy_gradient_loss | -0.0276     |
+|    value_loss           | 0.109       |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.8     |
+|    ep_rew_mean     | -44.7    |
+| time/              |          |
+|    fps             | 2269     |
+|    iterations      | 20       |
+|    time_elapsed    | 144      |
+|    total_timesteps | 1146880  |
+---------------------------------
+Eval num_timesteps=1149200, episode_reward=-31.75 +/- 28.84
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -31.7       |
+| time/                   |             |
+|    total_timesteps      | 1149200     |
+| train/                  |             |
+|    approx_kl            | 0.038261715 |
+|    clip_fraction        | 0.203       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.45       |
+|    explained_variance   | 0.954       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0428     |
+|    n_updates            | 700         |
+|    policy_gradient_loss | -0.036      |
+|    value_loss           | 0.0339      |
+-----------------------------------------
+New best mean reward!
+Eval num_timesteps=1159200, episode_reward=-31.75 +/- 28.84
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -31.7    |
+| time/              |          |
+|    total_timesteps | 1159200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.2     |
+|    ep_rew_mean     | -44.7    |
+| time/              |          |
+|    fps             | 2266     |
+|    iterations      | 21       |
+|    time_elapsed    | 151      |
+|    total_timesteps | 1163264  |
+---------------------------------
+Eval num_timesteps=1169200, episode_reward=-33.46 +/- 29.47
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -33.5       |
+| time/                   |             |
+|    total_timesteps      | 1169200     |
+| train/                  |             |
+|    approx_kl            | 0.036371898 |
+|    clip_fraction        | 0.195       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.455      |
+|    explained_variance   | 0.94        |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0436     |
+|    n_updates            | 710         |
+|    policy_gradient_loss | -0.0336     |
+|    value_loss           | 0.0576      |
+-----------------------------------------
+Eval num_timesteps=1179200, episode_reward=-33.46 +/- 29.47
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33.5    |
+| time/              |          |
+|    total_timesteps | 1179200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.1     |
+|    ep_rew_mean     | -41.8    |
+| time/              |          |
+|    fps             | 2264     |
+|    iterations      | 22       |
+|    time_elapsed    | 159      |
+|    total_timesteps | 1179648  |
+---------------------------------
+Eval num_timesteps=1189200, episode_reward=-32.06 +/- 26.34
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -32.1       |
+| time/                   |             |
+|    total_timesteps      | 1189200     |
+| train/                  |             |
+|    approx_kl            | 0.035286568 |
+|    clip_fraction        | 0.195       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.448      |
+|    explained_variance   | 0.958       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0136     |
+|    n_updates            | 720         |
+|    policy_gradient_loss | -0.0344     |
+|    value_loss           | 0.0365      |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.4     |
+|    ep_rew_mean     | -46.3    |
+| time/              |          |
+|    fps             | 2266     |
+|    iterations      | 23       |
+|    time_elapsed    | 166      |
+|    total_timesteps | 1196032  |
+---------------------------------
+Eval num_timesteps=1199200, episode_reward=-32.81 +/- 29.48
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -32.8       |
+| time/                   |             |
+|    total_timesteps      | 1199200     |
+| train/                  |             |
+|    approx_kl            | 0.037941508 |
+|    clip_fraction        | 0.196       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.44       |
+|    explained_variance   | 0.957       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.00246     |
+|    n_updates            | 730         |
+|    policy_gradient_loss | -0.0347     |
+|    value_loss           | 0.0384      |
+-----------------------------------------
+Eval num_timesteps=1209200, episode_reward=-33.04 +/- 29.36
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33      |
+| time/              |          |
+|    total_timesteps | 1209200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.6     |
+|    ep_rew_mean     | -44      |
+| time/              |          |
+|    fps             | 2265     |
+|    iterations      | 24       |
+|    time_elapsed    | 173      |
+|    total_timesteps | 1212416  |
+---------------------------------
+Eval num_timesteps=1219200, episode_reward=-32.92 +/- 29.86
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -32.9       |
+| time/                   |             |
+|    total_timesteps      | 1219200     |
+| train/                  |             |
+|    approx_kl            | 0.035349093 |
+|    clip_fraction        | 0.177       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.436      |
+|    explained_variance   | 0.886       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.03       |
+|    n_updates            | 740         |
+|    policy_gradient_loss | -0.026      |
+|    value_loss           | 0.0955      |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.3     |
+|    ep_rew_mean     | -45.3    |
+| time/              |          |
+|    fps             | 2268     |
+|    iterations      | 25       |
+|    time_elapsed    | 180      |
+|    total_timesteps | 1228800  |
+---------------------------------
+Eval num_timesteps=1229200, episode_reward=-32.97 +/- 28.19
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -33         |
+| time/                   |             |
+|    total_timesteps      | 1229200     |
+| train/                  |             |
+|    approx_kl            | 0.035095952 |
+|    clip_fraction        | 0.181       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.434      |
+|    explained_variance   | 0.845       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.0182      |
+|    n_updates            | 750         |
+|    policy_gradient_loss | -0.0254     |
+|    value_loss           | 0.167       |
+-----------------------------------------
+Eval num_timesteps=1239200, episode_reward=-32.97 +/- 28.19
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33      |
+| time/              |          |
+|    total_timesteps | 1239200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 24.1     |
+|    ep_rew_mean     | -44.4    |
+| time/              |          |
+|    fps             | 2266     |
+|    iterations      | 26       |
+|    time_elapsed    | 187      |
+|    total_timesteps | 1245184  |
+---------------------------------
+Eval num_timesteps=1249200, episode_reward=-31.74 +/- 29.96
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -31.7       |
+| time/                   |             |
+|    total_timesteps      | 1249200     |
+| train/                  |             |
+|    approx_kl            | 0.040477514 |
+|    clip_fraction        | 0.196       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.444      |
+|    explained_variance   | 0.931       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0422     |
+|    n_updates            | 760         |
+|    policy_gradient_loss | -0.0305     |
+|    value_loss           | 0.0404      |
+-----------------------------------------
+New best mean reward!
+Eval num_timesteps=1259200, episode_reward=-31.74 +/- 29.96
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -31.7    |
+| time/              |          |
+|    total_timesteps | 1259200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23       |
+|    ep_rew_mean     | -40.4    |
+| time/              |          |
+|    fps             | 2263     |
+|    iterations      | 27       |
+|    time_elapsed    | 195      |
+|    total_timesteps | 1261568  |
+---------------------------------
+Eval num_timesteps=1269200, episode_reward=-33.81 +/- 31.63
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -33.8      |
+| time/                   |            |
+|    total_timesteps      | 1269200    |
+| train/                  |            |
+|    approx_kl            | 0.03678362 |
+|    clip_fraction        | 0.19       |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.45      |
+|    explained_variance   | 0.919      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0406    |
+|    n_updates            | 770        |
+|    policy_gradient_loss | -0.0295    |
+|    value_loss           | 0.0672     |
+----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 24.2     |
+|    ep_rew_mean     | -45.7    |
+| time/              |          |
+|    fps             | 2266     |
+|    iterations      | 28       |
+|    time_elapsed    | 202      |
+|    total_timesteps | 1277952  |
+---------------------------------
+Eval num_timesteps=1279200, episode_reward=-32.78 +/- 31.95
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -32.8       |
+| time/                   |             |
+|    total_timesteps      | 1279200     |
+| train/                  |             |
+|    approx_kl            | 0.040527057 |
+|    clip_fraction        | 0.202       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.438      |
+|    explained_variance   | 0.951       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0425     |
+|    n_updates            | 780         |
+|    policy_gradient_loss | -0.0346     |
+|    value_loss           | 0.0404      |
+-----------------------------------------
+Eval num_timesteps=1289200, episode_reward=-32.78 +/- 31.95
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -32.8    |
+| time/              |          |
+|    total_timesteps | 1289200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 22.9     |
+|    ep_rew_mean     | -40.3    |
+| time/              |          |
+|    fps             | 2263     |
+|    iterations      | 29       |
+|    time_elapsed    | 209      |
+|    total_timesteps | 1294336  |
+---------------------------------
+Eval num_timesteps=1299200, episode_reward=-33.52 +/- 31.44
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -33.5      |
+| time/                   |            |
+|    total_timesteps      | 1299200    |
+| train/                  |            |
+|    approx_kl            | 0.03457135 |
+|    clip_fraction        | 0.177      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.434     |
+|    explained_variance   | 0.773      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.029     |
+|    n_updates            | 790        |
+|    policy_gradient_loss | -0.0232    |
+|    value_loss           | 0.216      |
+----------------------------------------
+Eval num_timesteps=1309200, episode_reward=-33.51 +/- 31.44
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33.5    |
+| time/              |          |
+|    total_timesteps | 1309200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.1     |
+|    ep_rew_mean     | -43.2    |
+| time/              |          |
+|    fps             | 2260     |
+|    iterations      | 30       |
+|    time_elapsed    | 217      |
+|    total_timesteps | 1310720  |
+---------------------------------
+Eval num_timesteps=1319200, episode_reward=-32.27 +/- 29.27
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -32.3      |
+| time/                   |            |
+|    total_timesteps      | 1319200    |
+| train/                  |            |
+|    approx_kl            | 0.03832468 |
+|    clip_fraction        | 0.195      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.432     |
+|    explained_variance   | 0.94       |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0438    |
+|    n_updates            | 800        |
+|    policy_gradient_loss | -0.0323    |
+|    value_loss           | 0.0374     |
+----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.6     |
+|    ep_rew_mean     | -42.3    |
+| time/              |          |
+|    fps             | 2264     |
+|    iterations      | 31       |
+|    time_elapsed    | 224      |
+|    total_timesteps | 1327104  |
+---------------------------------
+Eval num_timesteps=1329200, episode_reward=-32.23 +/- 29.10
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -32.2       |
+| time/                   |             |
+|    total_timesteps      | 1329200     |
+| train/                  |             |
+|    approx_kl            | 0.042966638 |
+|    clip_fraction        | 0.207       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.435      |
+|    explained_variance   | 0.969       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0419     |
+|    n_updates            | 810         |
+|    policy_gradient_loss | -0.037      |
+|    value_loss           | 0.0279      |
+-----------------------------------------
+Eval num_timesteps=1339200, episode_reward=-32.23 +/- 29.10
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -32.2    |
+| time/              |          |
+|    total_timesteps | 1339200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 24.2     |
+|    ep_rew_mean     | -43.9    |
+| time/              |          |
+|    fps             | 2262     |
+|    iterations      | 32       |
+|    time_elapsed    | 231      |
+|    total_timesteps | 1343488  |
+---------------------------------
+Eval num_timesteps=1349200, episode_reward=-32.13 +/- 31.29
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -32.1       |
+| time/                   |             |
+|    total_timesteps      | 1349200     |
+| train/                  |             |
+|    approx_kl            | 0.037906535 |
+|    clip_fraction        | 0.188       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.436      |
+|    explained_variance   | 0.78        |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0309     |
+|    n_updates            | 820         |
+|    policy_gradient_loss | -0.0284     |
+|    value_loss           | 0.162       |
+-----------------------------------------
+Eval num_timesteps=1359200, episode_reward=-32.13 +/- 31.29
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -32.1    |
+| time/              |          |
+|    total_timesteps | 1359200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 22.9     |
+|    ep_rew_mean     | -41.5    |
+| time/              |          |
+|    fps             | 2262     |
+|    iterations      | 33       |
+|    time_elapsed    | 238      |
+|    total_timesteps | 1359872  |
+---------------------------------
+Eval num_timesteps=1369200, episode_reward=-33.82 +/- 31.57
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -33.8       |
+| time/                   |             |
+|    total_timesteps      | 1369200     |
+| train/                  |             |
+|    approx_kl            | 0.032374214 |
+|    clip_fraction        | 0.173       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.431      |
+|    explained_variance   | 0.769       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.502       |
+|    n_updates            | 830         |
+|    policy_gradient_loss | -0.0229     |
+|    value_loss           | 0.181       |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.6     |
+|    ep_rew_mean     | -45.3    |
+| time/              |          |
+|    fps             | 2264     |
+|    iterations      | 34       |
+|    time_elapsed    | 245      |
+|    total_timesteps | 1376256  |
+---------------------------------
+Eval num_timesteps=1379200, episode_reward=-31.87 +/- 29.83
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -31.9       |
+| time/                   |             |
+|    total_timesteps      | 1379200     |
+| train/                  |             |
+|    approx_kl            | 0.035640303 |
+|    clip_fraction        | 0.189       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.438      |
+|    explained_variance   | 0.908       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0341     |
+|    n_updates            | 840         |
+|    policy_gradient_loss | -0.0286     |
+|    value_loss           | 0.0762      |
+-----------------------------------------
+Eval num_timesteps=1389200, episode_reward=-31.70 +/- 29.92
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -31.7    |
+| time/              |          |
+|    total_timesteps | 1389200  |
+---------------------------------
+New best mean reward!
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.5     |
+|    ep_rew_mean     | -42.7    |
+| time/              |          |
+|    fps             | 2264     |
+|    iterations      | 35       |
+|    time_elapsed    | 253      |
+|    total_timesteps | 1392640  |
+---------------------------------
+Eval num_timesteps=1399200, episode_reward=-32.95 +/- 31.08
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -33         |
+| time/                   |             |
+|    total_timesteps      | 1399200     |
+| train/                  |             |
+|    approx_kl            | 0.040380668 |
+|    clip_fraction        | 0.195       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.423      |
+|    explained_variance   | 0.942       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0413     |
+|    n_updates            | 850         |
+|    policy_gradient_loss | -0.0309     |
+|    value_loss           | 0.0492      |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23       |
+|    ep_rew_mean     | -37.5    |
+| time/              |          |
+|    fps             | 2266     |
+|    iterations      | 36       |
+|    time_elapsed    | 260      |
+|    total_timesteps | 1409024  |
+---------------------------------
+Eval num_timesteps=1409200, episode_reward=-32.68 +/- 29.04
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -32.7       |
+| time/                   |             |
+|    total_timesteps      | 1409200     |
+| train/                  |             |
+|    approx_kl            | 0.044558376 |
+|    clip_fraction        | 0.202       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.436      |
+|    explained_variance   | 0.965       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0546     |
+|    n_updates            | 860         |
+|    policy_gradient_loss | -0.0366     |
+|    value_loss           | 0.0296      |
+-----------------------------------------
+Eval num_timesteps=1419200, episode_reward=-32.68 +/- 29.04
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -32.7    |
+| time/              |          |
+|    total_timesteps | 1419200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 22.6     |
+|    ep_rew_mean     | -40.5    |
+| time/              |          |
+|    fps             | 2262     |
+|    iterations      | 37       |
+|    time_elapsed    | 267      |
+|    total_timesteps | 1425408  |
+---------------------------------
+Eval num_timesteps=1429200, episode_reward=-36.81 +/- 32.09
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -36.8       |
+| time/                   |             |
+|    total_timesteps      | 1429200     |
+| train/                  |             |
+|    approx_kl            | 0.039830424 |
+|    clip_fraction        | 0.192       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.433      |
+|    explained_variance   | 0.941       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0505     |
+|    n_updates            | 870         |
+|    policy_gradient_loss | -0.0319     |
+|    value_loss           | 0.0452      |
+-----------------------------------------
+Eval num_timesteps=1439200, episode_reward=-36.81 +/- 32.09
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -36.8    |
+| time/              |          |
+|    total_timesteps | 1439200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.1     |
+|    ep_rew_mean     | -41.7    |
+| time/              |          |
+|    fps             | 2261     |
+|    iterations      | 38       |
+|    time_elapsed    | 275      |
+|    total_timesteps | 1441792  |
+---------------------------------
+Eval num_timesteps=1449200, episode_reward=-33.07 +/- 29.55
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -33.1      |
+| time/                   |            |
+|    total_timesteps      | 1449200    |
+| train/                  |            |
+|    approx_kl            | 0.03889693 |
+|    clip_fraction        | 0.193      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.427     |
+|    explained_variance   | 0.956      |
+|    learning_rate        | 0.0003     |
+|    loss                 | 0.00274    |
+|    n_updates            | 880        |
+|    policy_gradient_loss | -0.0346    |
+|    value_loss           | 0.0358     |
+----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.1     |
+|    ep_rew_mean     | -43      |
+| time/              |          |
+|    fps             | 2262     |
+|    iterations      | 39       |
+|    time_elapsed    | 282      |
+|    total_timesteps | 1458176  |
+---------------------------------
+Eval num_timesteps=1459200, episode_reward=-34.80 +/- 31.72
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -34.8      |
+| time/                   |            |
+|    total_timesteps      | 1459200    |
+| train/                  |            |
+|    approx_kl            | 0.03819453 |
+|    clip_fraction        | 0.189      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.43      |
+|    explained_variance   | 0.902      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0393    |
+|    n_updates            | 890        |
+|    policy_gradient_loss | -0.0297    |
+|    value_loss           | 0.0723     |
+----------------------------------------
+Eval num_timesteps=1469200, episode_reward=-34.80 +/- 31.72
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -34.8    |
+| time/              |          |
+|    total_timesteps | 1469200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.2     |
+|    ep_rew_mean     | -41.1    |
+| time/              |          |
+|    fps             | 2259     |
+|    iterations      | 40       |
+|    time_elapsed    | 290      |
+|    total_timesteps | 1474560  |
+---------------------------------
+Eval num_timesteps=1479200, episode_reward=-34.04 +/- 29.08
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -34        |
+| time/                   |            |
+|    total_timesteps      | 1479200    |
+| train/                  |            |
+|    approx_kl            | 0.03611785 |
+|    clip_fraction        | 0.183      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.421     |
+|    explained_variance   | 0.912      |
+|    learning_rate        | 0.0003     |
+|    loss                 | 0.062      |
+|    n_updates            | 900        |
+|    policy_gradient_loss | -0.0292    |
+|    value_loss           | 0.0759     |
+----------------------------------------
+Eval num_timesteps=1489200, episode_reward=-34.04 +/- 29.08
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -34      |
+| time/              |          |
+|    total_timesteps | 1489200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.4     |
+|    ep_rew_mean     | -42.7    |
+| time/              |          |
+|    fps             | 2257     |
+|    iterations      | 41       |
+|    time_elapsed    | 297      |
+|    total_timesteps | 1490944  |
+---------------------------------
+Eval num_timesteps=1499200, episode_reward=-33.73 +/- 29.78
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -33.7      |
+| time/                   |            |
+|    total_timesteps      | 1499200    |
+| train/                  |            |
+|    approx_kl            | 0.03059488 |
+|    clip_fraction        | 0.162      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.431     |
+|    explained_variance   | 0.599      |
+|    learning_rate        | 0.0003     |
+|    loss                 | 2.43       |
+|    n_updates            | 910        |
+|    policy_gradient_loss | -0.0174    |
+|    value_loss           | 0.608      |
+----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.7     |
+|    ep_rew_mean     | -41.6    |
+| time/              |          |
+|    fps             | 2258     |
+|    iterations      | 42       |
+|    time_elapsed    | 304      |
+|    total_timesteps | 1507328  |
+---------------------------------
+Eval num_timesteps=1509200, episode_reward=-34.28 +/- 31.31
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -34.3      |
+| time/                   |            |
+|    total_timesteps      | 1509200    |
+| train/                  |            |
+|    approx_kl            | 0.04300012 |
+|    clip_fraction        | 0.205      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.434     |
+|    explained_variance   | 0.899      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0116    |
+|    n_updates            | 920        |
+|    policy_gradient_loss | -0.0322    |
+|    value_loss           | 0.0395     |
+----------------------------------------
+Eval num_timesteps=1519200, episode_reward=-34.28 +/- 31.31
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -34.3    |
+| time/              |          |
+|    total_timesteps | 1519200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 22.3     |
+|    ep_rew_mean     | -39.3    |
+| time/              |          |
+|    fps             | 2256     |
+|    iterations      | 43       |
+|    time_elapsed    | 312      |
+|    total_timesteps | 1523712  |
+---------------------------------
+Eval num_timesteps=1529200, episode_reward=-34.18 +/- 31.40
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -34.2      |
+| time/                   |            |
+|    total_timesteps      | 1529200    |
+| train/                  |            |
+|    approx_kl            | 0.04330279 |
+|    clip_fraction        | 0.207      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.44      |
+|    explained_variance   | 0.957      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0601    |
+|    n_updates            | 930        |
+|    policy_gradient_loss | -0.0354    |
+|    value_loss           | 0.0354     |
+----------------------------------------
+Eval num_timesteps=1539200, episode_reward=-34.66 +/- 32.09
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -34.7    |
+| time/              |          |
+|    total_timesteps | 1539200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.7     |
+|    ep_rew_mean     | -45.5    |
+| time/              |          |
+|    fps             | 2254     |
+|    iterations      | 44       |
+|    time_elapsed    | 319      |
+|    total_timesteps | 1540096  |
+---------------------------------
+Eval num_timesteps=1549200, episode_reward=-34.61 +/- 32.36
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -34.6      |
+| time/                   |            |
+|    total_timesteps      | 1549200    |
+| train/                  |            |
+|    approx_kl            | 0.04327654 |
+|    clip_fraction        | 0.206      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.424     |
+|    explained_variance   | 0.963      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0536    |
+|    n_updates            | 940        |
+|    policy_gradient_loss | -0.0369    |
+|    value_loss           | 0.0316     |
+----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.5     |
+|    ep_rew_mean     | -40.4    |
+| time/              |          |
+|    fps             | 2256     |
+|    iterations      | 45       |
+|    time_elapsed    | 326      |
+|    total_timesteps | 1556480  |
+---------------------------------
+Eval num_timesteps=1559200, episode_reward=-33.91 +/- 31.76
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -33.9      |
+| time/                   |            |
+|    total_timesteps      | 1559200    |
+| train/                  |            |
+|    approx_kl            | 0.04057476 |
+|    clip_fraction        | 0.197      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.428     |
+|    explained_variance   | 0.953      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0439    |
+|    n_updates            | 950        |
+|    policy_gradient_loss | -0.0337    |
+|    value_loss           | 0.0373     |
+----------------------------------------
+Eval num_timesteps=1569200, episode_reward=-33.91 +/- 31.76
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33.9    |
+| time/              |          |
+|    total_timesteps | 1569200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.6     |
+|    ep_rew_mean     | -42.8    |
+| time/              |          |
+|    fps             | 2255     |
+|    iterations      | 46       |
+|    time_elapsed    | 334      |
+|    total_timesteps | 1572864  |
+---------------------------------
+Eval num_timesteps=1579200, episode_reward=-33.23 +/- 30.93
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -33.2      |
+| time/                   |            |
+|    total_timesteps      | 1579200    |
+| train/                  |            |
+|    approx_kl            | 0.03964836 |
+|    clip_fraction        | 0.193      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.427     |
+|    explained_variance   | 0.952      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0458    |
+|    n_updates            | 960        |
+|    policy_gradient_loss | -0.0337    |
+|    value_loss           | 0.0395     |
+----------------------------------------
+Eval num_timesteps=1589200, episode_reward=-33.23 +/- 30.93
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33.2    |
+| time/              |          |
+|    total_timesteps | 1589200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.5     |
+|    ep_rew_mean     | -42.6    |
+| time/              |          |
+|    fps             | 2254     |
+|    iterations      | 47       |
+|    time_elapsed    | 341      |
+|    total_timesteps | 1589248  |
+---------------------------------
+Eval num_timesteps=1599200, episode_reward=-32.91 +/- 30.90
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -32.9       |
+| time/                   |             |
+|    total_timesteps      | 1599200     |
+| train/                  |             |
+|    approx_kl            | 0.042603776 |
+|    clip_fraction        | 0.196       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.424      |
+|    explained_variance   | 0.688       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.00608     |
+|    n_updates            | 970         |
+|    policy_gradient_loss | -0.0291     |
+|    value_loss           | 0.232       |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.6     |
+|    ep_rew_mean     | -43.3    |
+| time/              |          |
+|    fps             | 2255     |
+|    iterations      | 48       |
+|    time_elapsed    | 348      |
+|    total_timesteps | 1605632  |
+---------------------------------
+Eval num_timesteps=1609200, episode_reward=-33.13 +/- 31.32
+Episode length: 22.10 +/- 5.12
+---------------------------------------
+| eval/                   |           |
+|    mean_ep_length       | 22.1      |
+|    mean_reward          | -33.1     |
+| time/                   |           |
+|    total_timesteps      | 1609200   |
+| train/                  |           |
+|    approx_kl            | 0.0439024 |
+|    clip_fraction        | 0.202     |
+|    clip_range           | 0.2       |
+|    entropy_loss         | -0.425    |
+|    explained_variance   | 0.971     |
+|    learning_rate        | 0.0003    |
+|    loss                 | -0.0502   |
+|    n_updates            | 980       |
+|    policy_gradient_loss | -0.0388   |
+|    value_loss           | 0.0235    |
+---------------------------------------
+Eval num_timesteps=1619200, episode_reward=-33.13 +/- 31.32
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33.1    |
+| time/              |          |
+|    total_timesteps | 1619200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.3     |
+|    ep_rew_mean     | -44      |
+| time/              |          |
+|    fps             | 2254     |
+|    iterations      | 49       |
+|    time_elapsed    | 356      |
+|    total_timesteps | 1622016  |
+---------------------------------
+Eval num_timesteps=1629200, episode_reward=-34.34 +/- 32.04
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -34.3      |
+| time/                   |            |
+|    total_timesteps      | 1629200    |
+| train/                  |            |
+|    approx_kl            | 0.04136216 |
+|    clip_fraction        | 0.199      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.421     |
+|    explained_variance   | 0.967      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0452    |
+|    n_updates            | 990        |
+|    policy_gradient_loss | -0.0358    |
+|    value_loss           | 0.027      |
+----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 22.9     |
+|    ep_rew_mean     | -49.9    |
+| time/              |          |
+|    fps             | 2255     |
+|    iterations      | 50       |
+|    time_elapsed    | 363      |
+|    total_timesteps | 1638400  |
+---------------------------------
+Eval num_timesteps=1639200, episode_reward=-30.66 +/- 28.67
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -30.7      |
+| time/                   |            |
+|    total_timesteps      | 1639200    |
+| train/                  |            |
+|    approx_kl            | 0.03651461 |
+|    clip_fraction        | 0.173      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.412     |
+|    explained_variance   | 0.771      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0183    |
+|    n_updates            | 1000       |
+|    policy_gradient_loss | -0.0231    |
+|    value_loss           | 0.179      |
+----------------------------------------
+New best mean reward!
+Eval num_timesteps=1649200, episode_reward=-30.66 +/- 28.67
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -30.7    |
+| time/              |          |
+|    total_timesteps | 1649200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.7     |
+|    ep_rew_mean     | -44.5    |
+| time/              |          |
+|    fps             | 2251     |
+|    iterations      | 51       |
+|    time_elapsed    | 371      |
+|    total_timesteps | 1654784  |
+---------------------------------
+Eval num_timesteps=1659200, episode_reward=-31.31 +/- 29.56
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -31.3      |
+| time/                   |            |
+|    total_timesteps      | 1659200    |
+| train/                  |            |
+|    approx_kl            | 0.03761708 |
+|    clip_fraction        | 0.169      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.421     |
+|    explained_variance   | 0.587      |
+|    learning_rate        | 0.0003     |
+|    loss                 | 0.235      |
+|    n_updates            | 1010       |
+|    policy_gradient_loss | -0.0183    |
+|    value_loss           | 0.746      |
+----------------------------------------
+Eval num_timesteps=1669200, episode_reward=-31.31 +/- 29.56
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -31.3    |
+| time/              |          |
+|    total_timesteps | 1669200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 22.9     |
+|    ep_rew_mean     | -39.7    |
+| time/              |          |
+|    fps             | 2251     |
+|    iterations      | 52       |
+|    time_elapsed    | 378      |
+|    total_timesteps | 1671168  |
+---------------------------------
+Eval num_timesteps=1679200, episode_reward=-33.09 +/- 30.50
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -33.1       |
+| time/                   |             |
+|    total_timesteps      | 1679200     |
+| train/                  |             |
+|    approx_kl            | 0.040437214 |
+|    clip_fraction        | 0.183       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.427      |
+|    explained_variance   | 0.668       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0143     |
+|    n_updates            | 1020        |
+|    policy_gradient_loss | -0.0206     |
+|    value_loss           | 0.537       |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.9     |
+|    ep_rew_mean     | -43.1    |
+| time/              |          |
+|    fps             | 2253     |
+|    iterations      | 53       |
+|    time_elapsed    | 385      |
+|    total_timesteps | 1687552  |
+---------------------------------
+Eval num_timesteps=1689200, episode_reward=-32.34 +/- 29.66
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -32.3       |
+| time/                   |             |
+|    total_timesteps      | 1689200     |
+| train/                  |             |
+|    approx_kl            | 0.041507617 |
+|    clip_fraction        | 0.197       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.428      |
+|    explained_variance   | 0.822       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0441     |
+|    n_updates            | 1030        |
+|    policy_gradient_loss | -0.028      |
+|    value_loss           | 0.0659      |
+-----------------------------------------
+Eval num_timesteps=1699200, episode_reward=-32.34 +/- 29.66
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -32.3    |
+| time/              |          |
+|    total_timesteps | 1699200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 24.5     |
+|    ep_rew_mean     | -45      |
+| time/              |          |
+|    fps             | 2252     |
+|    iterations      | 54       |
+|    time_elapsed    | 392      |
+|    total_timesteps | 1703936  |
+---------------------------------
+Eval num_timesteps=1709200, episode_reward=-33.35 +/- 31.01
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -33.3      |
+| time/                   |            |
+|    total_timesteps      | 1709200    |
+| train/                  |            |
+|    approx_kl            | 0.04729975 |
+|    clip_fraction        | 0.206      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.421     |
+|    explained_variance   | 0.953      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0536    |
+|    n_updates            | 1040       |
+|    policy_gradient_loss | -0.0351    |
+|    value_loss           | 0.0352     |
+----------------------------------------
+Eval num_timesteps=1719200, episode_reward=-33.35 +/- 31.01
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33.3    |
+| time/              |          |
+|    total_timesteps | 1719200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 22.7     |
+|    ep_rew_mean     | -39.1    |
+| time/              |          |
+|    fps             | 2252     |
+|    iterations      | 55       |
+|    time_elapsed    | 400      |
+|    total_timesteps | 1720320  |
+---------------------------------
+Eval num_timesteps=1729200, episode_reward=-32.01 +/- 30.82
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -32         |
+| time/                   |             |
+|    total_timesteps      | 1729200     |
+| train/                  |             |
+|    approx_kl            | 0.042491786 |
+|    clip_fraction        | 0.195       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.418      |
+|    explained_variance   | 0.918       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0375     |
+|    n_updates            | 1050        |
+|    policy_gradient_loss | -0.032      |
+|    value_loss           | 0.0421      |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 22.9     |
+|    ep_rew_mean     | -37.9    |
+| time/              |          |
+|    fps             | 2254     |
+|    iterations      | 56       |
+|    time_elapsed    | 406      |
+|    total_timesteps | 1736704  |
+---------------------------------
+Eval num_timesteps=1739200, episode_reward=-33.97 +/- 30.65
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -34         |
+| time/                   |             |
+|    total_timesteps      | 1739200     |
+| train/                  |             |
+|    approx_kl            | 0.044453382 |
+|    clip_fraction        | 0.199       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.408      |
+|    explained_variance   | 0.962       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0423     |
+|    n_updates            | 1060        |
+|    policy_gradient_loss | -0.0354     |
+|    value_loss           | 0.0274      |
+-----------------------------------------
+Eval num_timesteps=1749200, episode_reward=-33.97 +/- 30.65
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -34      |
+| time/              |          |
+|    total_timesteps | 1749200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 22.6     |
+|    ep_rew_mean     | -37.1    |
+| time/              |          |
+|    fps             | 2254     |
+|    iterations      | 57       |
+|    time_elapsed    | 414      |
+|    total_timesteps | 1753088  |
+---------------------------------
+Eval num_timesteps=1759200, episode_reward=-30.46 +/- 27.22
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -30.5       |
+| time/                   |             |
+|    total_timesteps      | 1759200     |
+| train/                  |             |
+|    approx_kl            | 0.042725857 |
+|    clip_fraction        | 0.191       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.418      |
+|    explained_variance   | 0.862       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0461     |
+|    n_updates            | 1070        |
+|    policy_gradient_loss | -0.0303     |
+|    value_loss           | 0.118       |
+-----------------------------------------
+New best mean reward!
+Eval num_timesteps=1769200, episode_reward=-30.46 +/- 27.22
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -30.5    |
+| time/              |          |
+|    total_timesteps | 1769200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.1     |
+|    ep_rew_mean     | -40.7    |
+| time/              |          |
+|    fps             | 2253     |
+|    iterations      | 58       |
+|    time_elapsed    | 421      |
+|    total_timesteps | 1769472  |
+---------------------------------
+Eval num_timesteps=1779200, episode_reward=-32.69 +/- 29.91
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -32.7      |
+| time/                   |            |
+|    total_timesteps      | 1779200    |
+| train/                  |            |
+|    approx_kl            | 0.04363332 |
+|    clip_fraction        | 0.199      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.412     |
+|    explained_variance   | 0.961      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0471    |
+|    n_updates            | 1080       |
+|    policy_gradient_loss | -0.0344    |
+|    value_loss           | 0.0273     |
+----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.5     |
+|    ep_rew_mean     | -48.5    |
+| time/              |          |
+|    fps             | 2255     |
+|    iterations      | 59       |
+|    time_elapsed    | 428      |
+|    total_timesteps | 1785856  |
+---------------------------------
+Eval num_timesteps=1789200, episode_reward=-32.98 +/- 30.22
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -33        |
+| time/                   |            |
+|    total_timesteps      | 1789200    |
+| train/                  |            |
+|    approx_kl            | 0.04008303 |
+|    clip_fraction        | 0.185      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.419     |
+|    explained_variance   | 0.864      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0411    |
+|    n_updates            | 1090       |
+|    policy_gradient_loss | -0.0294    |
+|    value_loss           | 0.126      |
+----------------------------------------
+Eval num_timesteps=1799200, episode_reward=-32.98 +/- 30.22
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33      |
+| time/              |          |
+|    total_timesteps | 1799200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.3     |
+|    ep_rew_mean     | -41.5    |
+| time/              |          |
+|    fps             | 2254     |
+|    iterations      | 60       |
+|    time_elapsed    | 435      |
+|    total_timesteps | 1802240  |
+---------------------------------
+Eval num_timesteps=1809200, episode_reward=-33.26 +/- 30.53
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -33.3       |
+| time/                   |             |
+|    total_timesteps      | 1809200     |
+| train/                  |             |
+|    approx_kl            | 0.044697218 |
+|    clip_fraction        | 0.205       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.422      |
+|    explained_variance   | 0.952       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0215     |
+|    n_updates            | 1100        |
+|    policy_gradient_loss | -0.0354     |
+|    value_loss           | 0.0307      |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.7     |
+|    ep_rew_mean     | -44.3    |
+| time/              |          |
+|    fps             | 2256     |
+|    iterations      | 61       |
+|    time_elapsed    | 442      |
+|    total_timesteps | 1818624  |
+---------------------------------
+Eval num_timesteps=1819200, episode_reward=-32.99 +/- 31.29
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -33        |
+| time/                   |            |
+|    total_timesteps      | 1819200    |
+| train/                  |            |
+|    approx_kl            | 0.04186631 |
+|    clip_fraction        | 0.202      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.425     |
+|    explained_variance   | 0.951      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0505    |
+|    n_updates            | 1110       |
+|    policy_gradient_loss | -0.0344    |
+|    value_loss           | 0.0379     |
+----------------------------------------
+Eval num_timesteps=1829200, episode_reward=-33.04 +/- 31.34
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33      |
+| time/              |          |
+|    total_timesteps | 1829200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.8     |
+|    ep_rew_mean     | -44.3    |
+| time/              |          |
+|    fps             | 2256     |
+|    iterations      | 62       |
+|    time_elapsed    | 450      |
+|    total_timesteps | 1835008  |
+---------------------------------
+Eval num_timesteps=1839200, episode_reward=-35.02 +/- 29.55
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -35         |
+| time/                   |             |
+|    total_timesteps      | 1839200     |
+| train/                  |             |
+|    approx_kl            | 0.041487187 |
+|    clip_fraction        | 0.199       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.426      |
+|    explained_variance   | 0.905       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0497     |
+|    n_updates            | 1120        |
+|    policy_gradient_loss | -0.0333     |
+|    value_loss           | 0.0818      |
+-----------------------------------------
+Eval num_timesteps=1849200, episode_reward=-35.02 +/- 29.55
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -35      |
+| time/              |          |
+|    total_timesteps | 1849200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.3     |
+|    ep_rew_mean     | -41.5    |
+| time/              |          |
+|    fps             | 2256     |
+|    iterations      | 63       |
+|    time_elapsed    | 457      |
+|    total_timesteps | 1851392  |
+---------------------------------
+Eval num_timesteps=1859200, episode_reward=-32.60 +/- 28.38
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -32.6       |
+| time/                   |             |
+|    total_timesteps      | 1859200     |
+| train/                  |             |
+|    approx_kl            | 0.042595394 |
+|    clip_fraction        | 0.188       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.429      |
+|    explained_variance   | 0.571       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0431     |
+|    n_updates            | 1130        |
+|    policy_gradient_loss | -0.0238     |
+|    value_loss           | 0.385       |
+-----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.7     |
+|    ep_rew_mean     | -39.4    |
+| time/              |          |
+|    fps             | 2258     |
+|    iterations      | 64       |
+|    time_elapsed    | 464      |
+|    total_timesteps | 1867776  |
+---------------------------------
+Eval num_timesteps=1869200, episode_reward=-33.58 +/- 30.26
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -33.6       |
+| time/                   |             |
+|    total_timesteps      | 1869200     |
+| train/                  |             |
+|    approx_kl            | 0.044993795 |
+|    clip_fraction        | 0.199       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.415      |
+|    explained_variance   | 0.93        |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0528     |
+|    n_updates            | 1140        |
+|    policy_gradient_loss | -0.0323     |
+|    value_loss           | 0.0287      |
+-----------------------------------------
+Eval num_timesteps=1879200, episode_reward=-33.58 +/- 30.26
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33.6    |
+| time/              |          |
+|    total_timesteps | 1879200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.6     |
+|    ep_rew_mean     | -42.8    |
+| time/              |          |
+|    fps             | 2258     |
+|    iterations      | 65       |
+|    time_elapsed    | 471      |
+|    total_timesteps | 1884160  |
+---------------------------------
+Eval num_timesteps=1889200, episode_reward=-33.68 +/- 28.45
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -33.7       |
+| time/                   |             |
+|    total_timesteps      | 1889200     |
+| train/                  |             |
+|    approx_kl            | 0.040395923 |
+|    clip_fraction        | 0.191       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.422      |
+|    explained_variance   | 0.681       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0302     |
+|    n_updates            | 1150        |
+|    policy_gradient_loss | -0.026      |
+|    value_loss           | 0.117       |
+-----------------------------------------
+Eval num_timesteps=1899200, episode_reward=-33.68 +/- 28.45
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33.7    |
+| time/              |          |
+|    total_timesteps | 1899200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.8     |
+|    ep_rew_mean     | -39.5    |
+| time/              |          |
+|    fps             | 2258     |
+|    iterations      | 66       |
+|    time_elapsed    | 478      |
+|    total_timesteps | 1900544  |
+---------------------------------
+Eval num_timesteps=1909200, episode_reward=-33.36 +/- 28.77
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -33.4      |
+| time/                   |            |
+|    total_timesteps      | 1909200    |
+| train/                  |            |
+|    approx_kl            | 0.04499253 |
+|    clip_fraction        | 0.196      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.424     |
+|    explained_variance   | 0.881      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0492    |
+|    n_updates            | 1160       |
+|    policy_gradient_loss | -0.028     |
+|    value_loss           | 0.091      |
+----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.7     |
+|    ep_rew_mean     | -40.9    |
+| time/              |          |
+|    fps             | 2260     |
+|    iterations      | 67       |
+|    time_elapsed    | 485      |
+|    total_timesteps | 1916928  |
+---------------------------------
+Eval num_timesteps=1919200, episode_reward=-34.64 +/- 32.20
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -34.6       |
+| time/                   |             |
+|    total_timesteps      | 1919200     |
+| train/                  |             |
+|    approx_kl            | 0.043408066 |
+|    clip_fraction        | 0.199       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.416      |
+|    explained_variance   | 0.931       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.013       |
+|    n_updates            | 1170        |
+|    policy_gradient_loss | -0.0309     |
+|    value_loss           | 0.037       |
+-----------------------------------------
+Eval num_timesteps=1929200, episode_reward=-34.64 +/- 32.20
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -34.6    |
+| time/              |          |
+|    total_timesteps | 1929200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.7     |
+|    ep_rew_mean     | -40.8    |
+| time/              |          |
+|    fps             | 2260     |
+|    iterations      | 68       |
+|    time_elapsed    | 492      |
+|    total_timesteps | 1933312  |
+---------------------------------
+Eval num_timesteps=1939200, episode_reward=-32.32 +/- 28.00
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -32.3      |
+| time/                   |            |
+|    total_timesteps      | 1939200    |
+| train/                  |            |
+|    approx_kl            | 0.04612562 |
+|    clip_fraction        | 0.204      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.425     |
+|    explained_variance   | 0.948      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0443    |
+|    n_updates            | 1180       |
+|    policy_gradient_loss | -0.0324    |
+|    value_loss           | 0.0387     |
+----------------------------------------
+Eval num_timesteps=1949200, episode_reward=-32.94 +/- 27.89
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -32.9    |
+| time/              |          |
+|    total_timesteps | 1949200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.4     |
+|    ep_rew_mean     | -42.1    |
+| time/              |          |
+|    fps             | 2260     |
+|    iterations      | 69       |
+|    time_elapsed    | 500      |
+|    total_timesteps | 1949696  |
+---------------------------------
+Eval num_timesteps=1959200, episode_reward=-32.01 +/- 30.06
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -32        |
+| time/                   |            |
+|    total_timesteps      | 1959200    |
+| train/                  |            |
+|    approx_kl            | 0.04196102 |
+|    clip_fraction        | 0.185      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.418     |
+|    explained_variance   | 0.822      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0358    |
+|    n_updates            | 1190       |
+|    policy_gradient_loss | -0.0255    |
+|    value_loss           | 0.132      |
+----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.4     |
+|    ep_rew_mean     | -38.5    |
+| time/              |          |
+|    fps             | 2263     |
+|    iterations      | 70       |
+|    time_elapsed    | 506      |
+|    total_timesteps | 1966080  |
+---------------------------------
+Eval num_timesteps=1969200, episode_reward=-33.29 +/- 31.94
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -33.3      |
+| time/                   |            |
+|    total_timesteps      | 1969200    |
+| train/                  |            |
+|    approx_kl            | 0.04627535 |
+|    clip_fraction        | 0.206      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.41      |
+|    explained_variance   | 0.946      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0224    |
+|    n_updates            | 1200       |
+|    policy_gradient_loss | -0.0331    |
+|    value_loss           | 0.0267     |
+----------------------------------------
+Eval num_timesteps=1979200, episode_reward=-33.29 +/- 31.94
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33.3    |
+| time/              |          |
+|    total_timesteps | 1979200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 22.9     |
+|    ep_rew_mean     | -36      |
+| time/              |          |
+|    fps             | 2263     |
+|    iterations      | 71       |
+|    time_elapsed    | 513      |
+|    total_timesteps | 1982464  |
+---------------------------------
+Eval num_timesteps=1989200, episode_reward=-33.92 +/- 30.96
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -33.9      |
+| time/                   |            |
+|    total_timesteps      | 1989200    |
+| train/                  |            |
+|    approx_kl            | 0.04707765 |
+|    clip_fraction        | 0.207      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.409     |
+|    explained_variance   | 0.972      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0484    |
+|    n_updates            | 1210       |
+|    policy_gradient_loss | -0.038     |
+|    value_loss           | 0.0211     |
+----------------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.7     |
+|    ep_rew_mean     | -40.8    |
+| time/              |          |
+|    fps             | 2265     |
+|    iterations      | 72       |
+|    time_elapsed    | 520      |
+|    total_timesteps | 1998848  |
+---------------------------------
+Eval num_timesteps=1999200, episode_reward=-33.23 +/- 30.94
+Episode length: 22.10 +/- 5.12
+-----------------------------------------
+| eval/                   |             |
+|    mean_ep_length       | 22.1        |
+|    mean_reward          | -33.2       |
+| time/                   |             |
+|    total_timesteps      | 1999200     |
+| train/                  |             |
+|    approx_kl            | 0.045862675 |
+|    clip_fraction        | 0.195       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.417      |
+|    explained_variance   | 0.919       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0385     |
+|    n_updates            | 1220        |
+|    policy_gradient_loss | -0.0304     |
+|    value_loss           | 0.052       |
+-----------------------------------------
+Eval num_timesteps=2009200, episode_reward=-33.23 +/- 30.94
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -33.2    |
+| time/              |          |
+|    total_timesteps | 2009200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 23.6     |
+|    ep_rew_mean     | -40.4    |
+| time/              |          |
+|    fps             | 2265     |
+|    iterations      | 73       |
+|    time_elapsed    | 528      |
+|    total_timesteps | 2015232  |
+---------------------------------
+Eval num_timesteps=2019200, episode_reward=-32.39 +/- 28.37
+Episode length: 22.10 +/- 5.12
+----------------------------------------
+| eval/                   |            |
+|    mean_ep_length       | 22.1       |
+|    mean_reward          | -32.4      |
+| time/                   |            |
+|    total_timesteps      | 2019200    |
+| train/                  |            |
+|    approx_kl            | 0.04240688 |
+|    clip_fraction        | 0.198      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -0.417     |
+|    explained_variance   | 0.964      |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.039     |
+|    n_updates            | 1230       |
+|    policy_gradient_loss | -0.0348    |
+|    value_loss           | 0.023      |
+----------------------------------------
+Eval num_timesteps=2029200, episode_reward=-32.39 +/- 28.37
+Episode length: 22.10 +/- 5.12
+---------------------------------
+| eval/              |          |
+|    mean_ep_length  | 22.1     |
+|    mean_reward     | -32.4    |
+| time/              |          |
+|    total_timesteps | 2029200  |
+---------------------------------
+---------------------------------
+| rollout/           |          |
+|    ep_len_mean     | 24       |
+|    ep_rew_mean     | -44.6    |
+| time/              |          |
+|    fps             | 2263     |
+|    iterations      | 74       |
+|    time_elapsed    | 535      |
+|    total_timesteps | 2031616  |
+---------------------------------
+ 100% ━━━━━━━━━━━━━━━━━━━ 1,212,416/1,200,000 [ 0:08:52 < 0:00:00 , 2,493 it/s ]
+
+Training complete. Model saved to models/experiments/v4c_s1/ppo_evrp_final.zip

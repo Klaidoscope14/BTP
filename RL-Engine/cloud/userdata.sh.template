@@ -1,0 +1,6 @@
+#!/bin/bash
+# EC2 user-data. Replace BUCKET and RUN, e.g. with
+#   sed "s/BUCKET/my-bucket/; s/RUN/run2/" cloud/userdata.sh.template > userdata.sh
+shutdown -h +180 "hard time limit"
+for i in $(seq 1 30); do aws s3 cp s3://BUCKET/RUN/cloud_jobs.sh /opt/cloud_jobs.sh && break; sleep 10; done
+bash /opt/cloud_jobs.sh BUCKET RUN

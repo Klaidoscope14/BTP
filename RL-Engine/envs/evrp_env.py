@@ -77,6 +77,7 @@ from utils.world import World, generate_world, with_visit_order
 TRAIN_SEED_RANGE = (0, 1_000_000)
 EVAL_SEED_START = 2_000_000    # EvalCallback during training
 TEST_SEED_START = 3_000_000    # evaluate.py
+VAL_SEED_START = 4_000_000     # evaluate.py --validation (model selection)
 
 DEFAULT_CHARGE_LEVELS = (0.0, 0.25, 0.5, 0.75, 1.0)
 DEFAULT_ROUTE_HORIZON = 5
@@ -92,6 +93,9 @@ def env_kwargs_from_config(cfg: dict) -> dict:
     ek.setdefault("charge_levels", cfg.get("charge_levels", list(DEFAULT_CHARGE_LEVELS)))
     if cfg:
         ek.setdefault("graph_obs", False)
+        ek.setdefault("clamp_to_finish", False)    # older models charged up to full
+        if ek["graph_obs"]:
+            ek.setdefault("graph_version", 1)      # v3 models predate version 2
     return ek
 
 
@@ -156,6 +160,8 @@ class EVRPEnv(gym.Env):
         late_penalty_per_hour: float = 2.0,
         graph_obs: bool = True,
         route_horizon: int = DEFAULT_ROUTE_HORIZON,
+        graph_version: int = 2,
+        clamp_to_finish: bool = True,
     ):
         super().__init__()
 
@@ -185,6 +191,10 @@ class EVRPEnv(gym.Env):
         self.late_penalty_per_hour = late_penalty_per_hour
         self.graph_obs = bool(graph_obs)
         self.route_horizon = int(route_horizon) if graph_obs else 0
+        if graph_version not in (1, 2):
+            raise ValueError("graph_version must be 1 or 2")
+        self.graph_version = int(graph_version)
+        self.clamp_to_finish = bool(clamp_to_finish)
 
         levels = sorted(float(l) for l in charge_levels)
         if not levels or levels[0] < 0.0 or levels[-1] != 1.0:
@@ -199,6 +209,8 @@ class EVRPEnv(gym.Env):
         if self.graph_obs:
             # map layout (2 + 2M) + next H legs (2H) + whole-route station view (4M)
             self.obs_dim += 2 + 2 * M + 2 * self.route_horizon + 4 * M
+            if self.graph_version == 2:
+                self.obs_dim += 4          # route-wide cheapest-price summary
         self.observation_space = spaces.Box(
             low=0.0, high=1.0, shape=(self.obs_dim,), dtype=np.float32
         )
@@ -337,6 +349,12 @@ class EVRPEnv(gym.Env):
         st = [s.index for s in w.stations]
         self.detour = np.array([[w.dist(a, s) + w.dist(s, b) - w.dist(a, b) for s in st]
                                 for a, b in zip(starts, seq)])
+        # distance from the start of leg j to station s, and from station s
+        # (reached on leg j) to the end of the route, driving direct
+        self.to_station = np.array([[w.dist(a, s) for s in st] for a in starts])
+        self.station_to_end = np.array(
+            [[w.dist(s, b) + (self.leg_prefix[-1] - self.leg_prefix[j + 1]) for s in st]
+             for j, b in enumerate(seq)])
         xs = [n.x for n in w.all_nodes]
         ys = [n.y for n in w.all_nodes]
         self._xy_box = (min(xs), min(ys), max(max(xs) - min(xs), max(ys) - min(ys)) + EPS)
@@ -381,7 +399,7 @@ class EVRPEnv(gym.Env):
         until = np.zeros(M, dtype=np.float32)
         price = np.zeros(M, dtype=np.float32)
         reach = np.zeros(M, dtype=np.float32)
-        if j0 < n_legs:
+        if j0 < n_legs and self.graph_version == 1:
             rest = self.detour[j0:]                      # (legs left, M)
             jbest = rest.argmin(axis=0)                  # first leg with the best detour
             for s in range(M):
@@ -394,8 +412,65 @@ class EVRPEnv(gym.Env):
                 price[s] = pnorm(w.price_at(s, self.time + d / w.speed))
                 reach[s] = min(1.0, w.energy_for_dist(d) / cap)
 
+        if self.graph_version == 2:
+            return np.concatenate([np.array(layout, dtype=np.float32), ahead,
+                                   self._price_view(max_dist, pnorm)])
         return np.concatenate([np.array(layout, dtype=np.float32), ahead,
                                best, until, price, reach])
+
+    def _price_view(self, max_dist: float, pnorm) -> np.ndarray:
+        """graph_version=2: where along the WHOLE remaining route energy is
+        cheap. For every (remaining leg j, station s) estimate when the
+        vehicle would get to s driving direct from here (no charging time),
+        the price then, and the energy that takes. Per station:
+          reach_price   cheapest price at s on a leg it can reach on the
+                        battery it has now (1 if none)
+          reach_until   how many legs ahead that is, squashed x/(x+10)
+          reach_detour  detour of that leg (÷ max distance)
+          later_price   cheapest price at s on any later leg (j > current)
+        Route-wide (4):
+          cheapest later price reachable on the current battery, cheapest
+          later price at all, battery left on getting to the reachable one
+          (÷cap), energy still needed after the cheapest one to finish (÷cap).
+        """
+        w = self.world
+        M = w.num_stations
+        cap = w.battery_capacity
+        j0 = self.leg_index
+        n_legs = len(self.mandatory_sequence)
+        out = np.zeros(4 * M + 4, dtype=np.float32)
+        out[0:M] = 1.0
+        out[3 * M:4 * M] = 1.0
+        out[4 * M:4 * M + 2] = 1.0
+        if j0 >= n_legs:
+            return out
+        d = (self.leg_prefix[j0:n_legs] - self.leg_prefix[j0])[:, None] + self.to_station[j0:]
+        hours = ((self.time + d / w.speed) % 24.0).astype(int) % 24
+        prices = (w.price_schedule[np.arange(M)[None, :], hours] - w.price_min) / (
+            w.price_max - w.price_min + EPS)
+        energy = d * w.consumption_per_dist
+        ok = energy <= self.battery + EPS
+        reach = np.where(ok, prices, np.inf)
+        jr = reach.argmin(axis=0)
+        has = np.isfinite(reach.min(axis=0))
+        for s in range(M):
+            if has[s]:
+                out[s] = prices[jr[s], s]
+                out[M + s] = _squash(int(jr[s]), 10.0)
+                out[2 * M + s] = max(0.0, self.detour[j0 + jr[s], s]) / max_dist
+        if prices.shape[0] > 1:
+            later = prices[1:]
+            out[3 * M:4 * M] = later.min(axis=0)
+            rl = np.where(ok[1:], later, np.inf)
+            if np.isfinite(rl).any():
+                j, s = np.unravel_index(rl.argmin(), rl.shape)
+                out[4 * M] = rl[j, s]
+                out[4 * M + 2] = (self.battery - energy[j + 1, s]) / cap
+            j, s = np.unravel_index(later.argmin(), later.shape)
+            out[4 * M + 1] = later[j, s]
+            out[4 * M + 3] = min(1.0, w.energy_for_dist(
+                self.station_to_end[j0 + 1 + j, s]) / cap)
+        return out
 
     # ------------------------------------------------------------------ #
     # Time windows
@@ -464,7 +539,13 @@ class EVRPEnv(gym.Env):
         target = self.mandatory_sequence[leg]
         enough = (w.energy_for_dist(w.dist(w.station_global_index(station), target))
                   + self.min_battery_on_arrival[leg])
-        return min(cap, max(self.charge_levels[level] * cap, enough))
+        goal = min(cap, max(self.charge_levels[level] * cap, enough))
+        if self.clamp_to_finish:
+            # energy left at the depot is worth nothing: never charge beyond
+            # what driving from here straight to the end of the route needs
+            finish = w.energy_for_dist(self.station_to_end[leg, station])
+            goal = min(goal, max(enough, finish))
+        return goal
 
     def simulate(self, node: int, battery: float, time: float, leg: int,
                  action: int) -> Optional[Leg]:

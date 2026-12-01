@@ -140,8 +140,9 @@ def _first_mask(env):
 
 def test_graph_obs_size():
     M, K, H = MAP.num_stations, 4, 5
-    assert make(0).obs_dim == 11 + 5 * M + M * K + 2 + 2 * M + 2 * H + 4 * M
-    assert make(0, route_horizon=3).obs_dim == 11 + 5 * M + M * K + 2 + 2 * M + 6 + 4 * M
+    assert make(0).obs_dim == 11 + 5 * M + M * K + 2 + 2 * M + 2 * H + 4 * M + 4     # v5 default
+    assert make(0, graph_version=1).obs_dim == 11 + 5 * M + M * K + 2 + 2 * M + 2 * H + 4 * M
+    assert make(0, route_horizon=3).obs_dim == 11 + 5 * M + M * K + 2 + 2 * M + 6 + 4 * M + 4
     assert make(0, graph_obs=False).obs_dim == 11 + 5 * M + M * K      # old layout
 
 
@@ -151,7 +152,7 @@ def test_graph_features_see_the_whole_route():
     M = MAP.num_stations
     rng = np.random.default_rng(1)
     for ep in range(20):
-        env = make(ep, (4, 15))
+        env = make(ep, (4, 15), graph_version=1)
         env.reset()
         w = env.world
         seq = env.mandatory_sequence
@@ -177,3 +178,74 @@ def test_old_configs_keep_the_old_observation():
     assert ek["graph_obs"] is False
     assert EVRPEnv(fixed_world=MAP, **ek).obs_dim == 65
     assert "graph_obs" not in env_kwargs_from_config({})   # no model: env default
+
+
+def test_clamp_never_buys_unusable_energy():
+    """With clamp_to_finish a charge never leaves the station with more than
+    the direct drive to the end of the route needs (or the minimum safe level)."""
+    rng = np.random.default_rng(2)
+    for ep in range(30):
+        env = make(ep, (4, 15), graph_version=2)
+        env.reset()
+        w, done = env.world, False
+        while not done:
+            for a, r in env.valid_legs(env.current_node_idx, env.battery, env.time,
+                                       env.leg_index):
+                if r.station is None:
+                    continue
+                finish = w.energy_for_dist(env.station_to_end[env.leg_index, r.station])
+                enough = env.charge_target(r.station, 0, env.leg_index)
+                left_station = r.battery + w.energy_for_dist(
+                    w.dist(w.station_global_index(r.station), r.target))
+                assert left_station <= max(finish, enough) + 1e-6
+            _, _, done, _, _ = env.step(rng.choice(np.flatnonzero(env.action_masks())))
+
+
+def test_clamp_never_raises_the_optimum():
+    for ep in range(10):
+        clamped = solve_optimal(make(ep, (4, 8), clamp_to_finish=True)).cost
+        loose = solve_optimal(make(ep, (4, 8), clamp_to_finish=False)).cost
+        assert clamped <= loose + 1e-6
+
+
+def test_old_configs_keep_old_charging():
+    from envs.evrp_env import env_kwargs_from_config
+    assert env_kwargs_from_config({"env_kwargs": {}})["clamp_to_finish"] is False
+    v3 = env_kwargs_from_config({"env_kwargs": {"graph_obs": True}})
+    assert v3["graph_version"] == 1 and v3["clamp_to_finish"] is False
+
+
+def test_warm_start_starts_exactly_at_the_source_model(tmp_path):
+    """--init-from: a short-observation model copied into a whole-graph model
+    picks the same action on every state before any training."""
+    import pickle
+    from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+    from train import warm_start
+
+    small_env = lambda: make(0, graph_obs=False)
+    big_env = lambda: make(0)
+    src = MaskablePPO("MlpPolicy", DummyVecEnv([small_env]), seed=0, n_steps=64,
+                      policy_kwargs=dict(net_arch=[32]))
+    src.save(tmp_path / "ppo_evrp_final.zip")
+    src_norm = VecNormalize(DummyVecEnv([small_env]))
+    with open(tmp_path / "vec_normalize.pkl", "wb") as f:
+        pickle.dump(src_norm, f)
+
+    venv = VecNormalize(DummyVecEnv([big_env]))
+    dst = MaskablePPO("MlpPolicy", venv, seed=1, n_steps=64, policy_kwargs=dict(net_arch=[32]))
+    warm_start(dst, venv, str(tmp_path), big_env, sample_steps=200)
+
+    rng = np.random.default_rng(0)
+    for ep in range(5):
+        env = make(ep, (4, 12))
+        env.reset()
+        done = False
+        while not done:
+            big = env._get_obs()
+            small = big[:src.observation_space.shape[0]]
+            mask = env.action_masks()
+            a_src, _ = src.predict(src_norm.normalize_obs(small), action_masks=mask, deterministic=True)
+            a_dst, _ = dst.predict(venv.normalize_obs(big), action_masks=mask, deterministic=True)
+            assert int(a_src) == int(a_dst)
+            _, _, done, _, _ = env.step(rng.choice(np.flatnonzero(mask)))

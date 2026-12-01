@@ -10,6 +10,8 @@
   "stage_min_frac": 0.5,
   "lookahead": 4,
   "route_horizon": 5,
+  "graph_version": 2,
+  "no_clamp": false,
   "no_graph_obs": false,
   "charge_levels": [
     0.0,
@@ -25,8 +27,9 @@
   "envs": 8,
   "subproc": true,
   "eval_episodes": 20,
-  "seed": 42,
+  "seed": 1,
   "save_dir": "models/saved_weights",
+  "init_from": "models/experiments/v2_clamp",
   "num_stations": 6,
   "env_kwargs": {
     "price_lookahead": 4,
@@ -40,7 +43,9 @@
     "late_penalty_fixed": 5.0,
     "late_penalty_per_hour": 2.0,
     "graph_obs": true,
-    "route_horizon": 5
+    "route_horizon": 5,
+    "graph_version": 2,
+    "clamp_to_finish": true
   },
   "stages": [
     {
@@ -67,5 +72,6 @@
       ],
       "steps": 1200000
     }
-  ]
+  ],
+  "model_name": "v5: whole-graph agent, warm-started from v2 + clamp (was experiments/warm_cur_s1)"
 }
