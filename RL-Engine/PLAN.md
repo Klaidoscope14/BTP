@@ -60,6 +60,8 @@ RL-Engine/
 │   │   ├── v2_partial_charge/   # Partial charging, next-two-legs view, no clamp
 │   │   └── v3_graph_detour/     # Whole-graph view organised by detour, no clamp
 │   └── experiments/         # Every other trained model (see "Model versions" below)
+├── rust/evrp_core/          # Exact solver in Rust (PyO3), same algorithm, ~100x faster
+├── benchmarks/profile_engine.py  # Where the time goes (env, agent, training, eval, solver)
 ├── cloud/                   # Scripts + guide for running many trainings on AWS spot
 ├── tests/test_engine.py     # Sanity tests (mask safety, solver exactness, windows, clamp, warm start)
 ├── train.py                 # MaskablePPO training loop (+ curriculum)
@@ -173,9 +175,16 @@ agent can achieve). Pruning:
   (detours only add distance) + energy still to buy × cheapest price on the map
 - memo on (leg, battery, time); charge levels that collapse to the same
   target are merged
-It is checked against plain enumeration in `tests/test_engine.py`. Routes of
-up to 12 customers solve in well under a second; a time limit returns the
-best route found (marked not proven) on longer ones.
+It is checked against plain enumeration in `tests/test_engine.py`. A time
+limit returns the best route found (marked not proven).
+
+**Rust version** (`rust/evrp_core`, used automatically when built): a line-by-line
+port of the transition model and this search, with floating-point operations
+in the same order. On 145 random test routes (windows, clamp on/off, full-only
+charging, random maps, mid-route starts) it returns the same optimal cost,
+visits **exactly the same number of search nodes**, and its plan replays in the
+Python env at the same cost. It searches ~1.2M nodes/s against ~11k for Python:
+30-customer routes are proven optimal in ~4 s on average (Python: 44 s at 24).
 
 Finding while building it: if detours that charge nothing were allowed, the
 optimum would sometimes drive through a station just to arrive at a cheaper
@@ -263,6 +272,19 @@ Long routes (large map, 25–30 customers, 50 routes; too long to solve exactly)
 | Greedy cheapest | $142.38 | $152.28 |
 | Charge when forced | $186.80 | $188.95 |
 
+With the Rust solver every long route is now solved to proven optimality
+(50/50 in each set), so the long-route gap can be measured:
+
+| Long routes, gap to optimum | No windows | Windows |
+|---|---|---|
+| Optimal (exact) | $82.10 (0%) | $91.30 (0%) |
+| **PPO v5** | $102.49 (**25.0%**) | $119.81 (**30.9%**) |
+| Smart rule-based | $123.77 (51.2%) | $134.49 (48.1%) |
+| Greedy cheapest | $142.38 (73.3%) | $152.28 (67.3%) |
+
+v5 closes about half of the gap the best rule-based method leaves on long
+routes; there is still a lot of room.
+
 (Before the clamp the baselines and optimum were higher — e.g. optimum $22.80,
 smart rule-based $35.33 on short routes — so these tables are not comparable
 with older numbers.)
@@ -299,6 +321,32 @@ seed fails on long routes with windows ($164), which is why several seeds matter
 The eight runs of the seed check and warm starts ran together on one AWS
 spot instance (c8g.48xlarge) in about 16 minutes for about $0.60;
 see `cloud/README.md`.
+
+## Performance (Track 1)
+Measured with `benchmarks/profile_engine.py` on an 8-core Apple laptop
+(report in `outputs/profile/`):
+
+| Part | Measured | Consequence |
+|---|---|---|
+| Environment step (mask + step + observation) | 0.20 ms | Not the bottleneck (below) |
+| Agent planning a 25–30-customer route | 14 ms (0.5 ms/decision) | Already instant |
+| Training | 3,500 steps/s ≈ 9.5 min per 2M steps; 62% rollout, 38% PPO update | — |
+| One rollout step (8 envs) | 1.8 ms: env step in workers + pipe traffic 1.24, policy forward 0.37, mask round trip 0.18 | Env *compute* is ~0.2 ms of it |
+| Evaluation episode | 6–14 ms per method | Process start-up (~5 s) dominates short benchmarks |
+| Exact solver (Python) | ~11k nodes/s; 24 customers 44 s mean, 98 s max | **Bottleneck** |
+| Exact solver (Rust) | ~1.2M nodes/s; 24 customers 0.46 s, 30 customers 3.8 s | ~100× faster, same search |
+
+What was done:
+1. **Profiling harness** (`benchmarks/profile_engine.py`), rerun after each change.
+2. **Parallel evaluation** (`evaluate.py --jobs N`): identical results (tested);
+   1.8× on a solver-heavy benchmark, no gain on quick ones (start-up cost).
+3. **Rust exact solver** (`rust/evrp_core`, PyO3 + maturin) with automatic
+   fallback to Python; equivalence tests; long routes now solvable exactly.
+4. **Faster environment (Numba / Rust): not done, on purpose.** The
+   environment's own computation is about 0.2 ms of a 1.8 ms rollout step, so
+   even an infinitely fast env would save under ~7% of training time. Most of
+   the rollout is inter-process traffic and the policy network; training is
+   sped up instead by running many runs at once on AWS (`cloud/`).
 
 ### Earlier results (before the clamp)
 Old full-charge model (v1, 300k steps) on its own benchmark (30 routes,

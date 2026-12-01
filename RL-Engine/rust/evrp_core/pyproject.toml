@@ -1,0 +1,12 @@
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[project]
+name = "evrp_core"
+version = "0.1.0"
+requires-python = ">=3.9"
+description = "Fast exact solver for the fixed-order EVRP charging problem"
+
+[tool.maturin]
+features = ["pyo3/extension-module"]

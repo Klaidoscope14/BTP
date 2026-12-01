@@ -150,14 +150,14 @@ def make_agent_policy(model, vec_norm):
     return policy
 
 
-def make_optimal_policy(time_limit=60.0):
+def make_optimal_policy(time_limit=60.0, backend="auto"):
     """Exact branch-and-bound plan (utils/optimal_solver.py), solved once at
     the start of each episode and then replayed leg by leg."""
     from utils.optimal_solver import solve_optimal
 
     def policy(env: EVRPEnv) -> int:
         if env.leg_index == 0 or getattr(env, "_opt_plan", None) is None:
-            res = solve_optimal(env, time_limit=time_limit)
+            res = solve_optimal(env, time_limit=time_limit, backend=backend)
             env._opt_plan, env._opt_result = res.actions, res
         return env._opt_plan[env.leg_index]
     return policy
@@ -184,7 +184,7 @@ def run_episode(env: EVRPEnv, policy):
 # Helpers
 # ────────────────────────────────────────────────────────────────────────────
 
-def load_agent(model_path, norm_path, probe_env: EVRPEnv):
+def load_agent(model_path, norm_path, probe_env: EVRPEnv, quiet=False):
     if not model_path or not os.path.exists(model_path):
         return None
     from sb3_contrib import MaskablePPO
@@ -205,8 +205,9 @@ def load_agent(model_path, norm_path, probe_env: EVRPEnv):
     if norm_path and os.path.exists(norm_path):
         vec_norm = VecNormalize.load(norm_path, DummyVecEnv([lambda: probe_env]))
         vec_norm.training = False
-    print(f"Loaded agent from {model_path}"
-          + (f" (+ {norm_path})" if vec_norm is not None else ""))
+    if not quiet:
+        print(f"Loaded agent from {model_path}"
+              + (f" (+ {norm_path})" if vec_norm is not None else ""))
     return make_agent_policy(model, vec_norm)
 
 
@@ -281,16 +282,49 @@ def print_route_detail(env_factory, methods, plot_dir=None):
                        filename=os.path.join(plot_dir, fname))
 
 
-def benchmark(env_factory, methods, episodes):
+# ── parallel evaluation: each worker process builds its own env factory and
+#    methods (the agent included) from the command-line args, then runs whole
+#    episodes; every episode has a fixed seed, so results equal a serial run.
+_WORKER = {}
+
+
+def _worker_init(args):
+    import torch
+    torch.set_num_threads(1)
+    env_factory, methods, _ = build_setup(args, quiet=True)
+    _WORKER.update(env_factory=env_factory, methods=methods)
+
+
+def _worker_episode(ep):
+    f, methods = _WORKER["env_factory"], _WORKER["methods"]
+    return ep, {name: run_episode(f(ep), policy) for name, policy in methods.items()}
+
+
+def run_episodes(env_factory, methods, episodes, jobs=1, args=None):
+    """[{method name: episode info}, ...] for episodes 0..episodes-1."""
+    if jobs <= 1 or args is None or episodes <= 1:
+        return [{name: run_episode(env_factory(ep), policy) for name, policy in methods.items()}
+                for ep in range(episodes)]
+    import multiprocessing as mp
+    out = [None] * episodes
+    with mp.get_context("spawn").Pool(min(jobs, episodes), initializer=_worker_init,
+                                      initargs=(args,)) as pool:
+        for ep, infos in pool.imap_unordered(_worker_episode, range(episodes)):
+            out[ep] = infos
+    return out
+
+
+def benchmark(env_factory, methods, episodes, jobs=1, args=None):
     """Run every method on the same test episodes. When the exact solver is
     included, the 'Gap' column is each method's mean extra cost over the
-    optimum, on the episodes the solver proved optimal."""
+    optimum, on the episodes the solver proved optimal. jobs > 1 runs the
+    episodes in that many processes (needs `args` to rebuild the methods)."""
     results = {n: {"obj": {}, "paid": [], "charges": [], "deaths": 0,
                    "late": 0, "windowed": 0} for n in methods}
     proven = set()
-    for ep in range(episodes):
-        for name, policy in methods.items():
-            info = run_episode(env_factory(ep), policy)
+    for ep, infos in enumerate(run_episodes(env_factory, methods, episodes, jobs, args)):
+        for name in methods:
+            info = infos[name]
             r = results[name]
             if info.get("dead"):
                 r["deaths"] += 1
@@ -341,7 +375,7 @@ def benchmark(env_factory, methods, episodes):
 # Main
 # ────────────────────────────────────────────────────────────────────────────
 
-def main():
+def parse_args(argv=None):
     p = argparse.ArgumentParser(description="Evaluate EVRP agents")
     p.add_argument("--map", type=str, default=None, help="JSON map with the user's route")
     p.add_argument("--order", type=str, default=None,
@@ -374,8 +408,43 @@ def main():
                         "for choosing between models without touching the test set")
     p.add_argument("--optimal-time", type=float, default=60.0,
                    help="Solver time limit per route, in seconds")
-    args = p.parse_args()
+    p.add_argument("--solver-backend", default="auto", choices=("auto", "rust", "python"),
+                   help="Exact solver: rust (rust/evrp_core, ~100x faster), python "
+                        "(reference) or auto (rust if built)")
+    p.add_argument("--jobs", type=int, default=1,
+                   help="Processes for benchmark episodes (0 = one per core); "
+                        "results are identical to --jobs 1")
+    args = p.parse_args(argv)
+    if args.jobs == 0:
+        args.jobs = os.cpu_count() or 1
+    return args
 
+
+def main():
+    args = parse_args()
+    env_factory, methods, user_map = build_setup(args)
+    single_route = user_map is not None and not args.random_orders
+    print(f"\n{'=' * 72}")
+    if single_route:
+        print(f"USER ROUTE on {args.map}")
+        print(f"{'=' * 72}")
+        print_route_detail(env_factory, methods, args.plot)
+        return
+
+    what = (f"random visit orders on {args.map}" if user_map is not None
+            else f"random test maps ({args.nc} customers, {args.ns} stations)")
+    print(f"BENCHMARK: {args.episodes} episodes, {what}"
+          + (f", {args.jobs} processes" if args.jobs > 1 else ""))
+    print(f"{'=' * 72}")
+    benchmark(env_factory, methods, args.episodes, args.jobs, args)
+
+    print(f"\n{'=' * 72}\nDETAIL OF FIRST TEST EPISODE\n{'=' * 72}")
+    print_route_detail(lambda: env_factory(0), methods, args.plot)
+
+
+def build_setup(args, quiet=False):
+    """(env_factory, methods, user_map) from evaluate.py's command-line args.
+    Also used by each worker process of a parallel benchmark."""
     ek = env_settings(args)
     seed0 = VAL_SEED_START if args.validation else TEST_SEED_START
     order = [s.strip() for s in args.order.split(",")] if args.order else None
@@ -397,30 +466,15 @@ def main():
                            **ek)
 
     methods = dict(BASELINES)
-    agent = load_agent(args.model, args.norm, env_factory())
+    agent = load_agent(args.model, args.norm, env_factory(), quiet=quiet)
     if agent is not None:
         methods = {"PPO Agent": agent, **methods}
-    else:
+    elif not quiet:
         print(f"No trained model at {args.model} — running baselines only")
     if args.optimal:
-        methods = {OPTIMAL: make_optimal_policy(args.optimal_time), **methods}
-
-    single_route = user_map is not None and not args.random_orders
-    print(f"\n{'=' * 72}")
-    if single_route:
-        print(f"USER ROUTE on {args.map}")
-        print(f"{'=' * 72}")
-        print_route_detail(env_factory, methods, args.plot)
-        return
-
-    what = (f"random visit orders on {args.map}" if user_map is not None
-            else f"random test maps ({args.nc} customers, {args.ns} stations)")
-    print(f"BENCHMARK: {args.episodes} episodes, {what}")
-    print(f"{'=' * 72}")
-    benchmark(env_factory, methods, args.episodes)
-
-    print(f"\n{'=' * 72}\nDETAIL OF FIRST TEST EPISODE\n{'=' * 72}")
-    print_route_detail(lambda: env_factory(0), methods, args.plot)
+        methods = {OPTIMAL: make_optimal_policy(args.optimal_time, args.solver_backend),
+                   **methods}
+    return env_factory, methods, user_map
 
 
 if __name__ == "__main__":

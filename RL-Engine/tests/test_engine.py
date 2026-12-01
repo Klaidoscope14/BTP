@@ -63,13 +63,18 @@ def test_partial_charging_actions():
         assert env.encode(s, l) == a
 
 
+BACKENDS = ["python"] + (["rust"] if __import__("utils.optimal_solver", fromlist=["x"])
+                         .rust_available() else [])
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
 @pytest.mark.parametrize("levels,tw", [((0, 0.25, 0.5, 0.75, 1.0), "off"),
                                        ((1.0,), "off"),
                                        ((0, 0.25, 0.5, 0.75, 1.0), "random")])
-def test_solver_matches_brute_force(levels, tw):
+def test_solver_matches_brute_force(levels, tw, backend):
     for ep in range(10):
         env = make(ep, (2, 3), charge_levels=levels, time_windows=tw)
-        res = solve_optimal(env)
+        res = solve_optimal(env, backend=backend)
         assert res.proven
         assert res.cost == pytest.approx(brute_force(env), abs=1e-6)
         info = {}
@@ -249,3 +254,56 @@ def test_warm_start_starts_exactly_at_the_source_model(tmp_path):
             a_dst, _ = dst.predict(venv.normalize_obs(big), action_masks=mask, deterministic=True)
             assert int(a_src) == int(a_dst)
             _, _, done, _, _ = env.step(rng.choice(np.flatnonzero(mask)))
+
+
+def test_parallel_benchmark_equals_serial():
+    import evaluate
+    args = evaluate.parse_args(["--map", os.path.join(ROOT, "examples", "sample_map.json"),
+                                "--random-orders", "--min-visit", "4", "--max-visit", "8",
+                                "--episodes", "6", "--tw-prob", "0.5", "--optimal",
+                                "--jobs", "3"])
+    env_factory, methods, _ = evaluate.build_setup(args, quiet=True)
+    serial = evaluate.run_episodes(env_factory, methods, 6, jobs=1)
+    parallel = evaluate.run_episodes(env_factory, methods, 6, jobs=3, args=args)
+    for s, p in zip(serial, parallel):
+        assert s.keys() == p.keys()
+        for name in s:
+            assert s[name]["objective"] == pytest.approx(p[name]["objective"], abs=1e-9)
+            assert s[name]["num_charges"] == p[name]["num_charges"]
+
+
+def _rust_vs_python(env):
+    py = solve_optimal(env, backend="python")
+    rs = solve_optimal(env, backend="rust")
+    assert py.proven and rs.proven
+    assert rs.cost == pytest.approx(py.cost, abs=1e-6)
+    assert rs.nodes == py.nodes                     # same search, step for step
+    so_far = env.total_distance_cost + env.total_charge_cost + env.total_penalty
+    info = {}
+    for a in rs.actions:                            # Rust's plan replays in the Python env
+        _, _, _, _, info = env.step(a)
+    assert info["objective"] - so_far == pytest.approx(rs.cost, abs=1e-6)
+
+
+@pytest.mark.skipif("rust" not in BACKENDS, reason="rust/evrp_core not built")
+@pytest.mark.parametrize("kw", [dict(),                                    # v5 defaults
+                                dict(time_windows="random"),
+                                dict(clamp_to_finish=False),
+                                dict(charge_levels=(1.0,)),
+                                dict(clamp_to_finish=False, time_windows="random",
+                                     late_penalty_fixed=0.5, late_penalty_per_hour=0.1)])
+def test_rust_solver_equals_python(kw):
+    for ep in range(25):
+        _rust_vs_python(make(ep, (3, 11), **kw))
+
+
+@pytest.mark.skipif("rust" not in BACKENDS, reason="rust/evrp_core not built")
+def test_rust_solver_random_maps_and_mid_route():
+    rng = np.random.default_rng(3)
+    for ep in range(20):
+        env = EVRPEnv(num_customers=12, num_stations=5, num_visit=int(rng.integers(3, 10)),
+                      world_seed_pool=[5000 + ep], time_windows="random", tw_prob=0.5)
+        for _ in range(int(rng.integers(0, 3))):       # start part-way along the route
+            if env.leg_index < len(env.mandatory_sequence) - 1:
+                env.step(int(rng.choice(np.flatnonzero(env.action_masks()))))
+        _rust_vs_python(env)

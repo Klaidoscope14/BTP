@@ -38,6 +38,11 @@ results to S3 and **terminates itself** (with a hard 3-hour limit as a failsafe)
 c8g.48xlarge spot (192 vCPU, ~$1.45/h in Mumbai): 8 runs × 2M steps in 16 min, plus
 ~1.5 min setup and ~1 min validation — about $0.60. The same 8 runs locally take ~1.5 h.
 
+The cloud script does not build the Rust solver; `--optimal` there falls back to
+the Python solver (fine for short routes). To use it on an instance, install a
+Rust toolchain in the setup step and run `maturin develop --release` in
+`rust/evrp_core` before the jobs.
+
 Lessons: use `opencv-python-headless` (servers have no display libraries), give each
 run its own torch thread budget (`OMP_NUM_THREADS`), and never `wait` on the
 background log-upload loop.

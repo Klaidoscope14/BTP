@@ -24,6 +24,14 @@ python -m pytest tests -q        # sanity tests, no training needed
 ```
 The scripts can be run from any directory (with the venv active).
 
+**Optional, recommended: the Rust exact solver** (about 100× faster, same results).
+Needs a Rust toolchain ([rustup.rs](https://rustup.rs)); then:
+```bash
+pip install maturin
+cd rust/evrp_core && maturin develop --release && cd ../..
+```
+Without it everything still works: the exact solver falls back to the pure-Python version.
+
 ## 1. Describe the map and route
 A map is a JSON file — see [examples/sample_map.json](examples/sample_map.json):
 
@@ -100,9 +108,20 @@ python learning_curve.py --plot outputs/learning_curve.png     # cost vs trainin
 ```
 Test episodes use seeds the training never sees. To compare or choose
 between models without touching the test set, add `--validation` (a separate
-set of routes). The exact solver is fast up
-to ~12 customers per route; longer routes may hit its time limit
-(`--optimal-time`), in which case the best route found is reported as such.
+set of routes). With the Rust solver the exact optimum of a 30-customer route
+takes about 4 s on average, so `--optimal` works on long routes too; the Python
+solver manages about 14 customers in a second and ~24 in a minute.
+`--solver-backend rust|python` picks one explicitly. A route that hits
+`--optimal-time` is reported as "best found" rather than optimal.
+
+`--jobs N` (or `--jobs 0` for one per core) runs benchmark episodes in parallel
+with identical results. Each process needs ~5 s to start (PyTorch + model), so
+it pays off for solver-heavy runs (1.8× on 14–16-customer routes with
+`--optimal`, more on longer ones), not for quick benchmarks.
+
+Where does the time go? `python benchmarks/profile_engine.py` writes a report
+to `outputs/profile/` (environment step, agent inference, training split,
+evaluation, solver scaling).
 
 A model only works on maps with the same number of stations (and the same
 `--lookahead`, `--route-horizon` and `--charge-levels`) it was trained with;

@@ -22,9 +22,10 @@ Method: depth-first branch and bound over the env's own transition model
 
 The result is proven optimal unless the time limit / node limit is hit, in
 which case the best route found so far is returned with proven=False.
-Search effort grows exponentially with route length; routes of up to ~12
-customers usually solve in well under a second, longer ones may hit the
-time limit.
+Search effort grows exponentially with route length. This pure-Python
+version manages ~14 customers in about a second; `rust/evrp_core` runs the
+identical search ~100x faster (30 customers in a few seconds) and is used
+automatically when built (see solve_optimal's `backend`).
 """
 
 from __future__ import annotations
@@ -54,10 +55,74 @@ def leg_objective(leg) -> float:
     return getattr(leg, "objective", leg.cost)
 
 
-def solve_optimal(env, time_limit: float = 60.0,
-                  max_nodes: Optional[int] = None) -> SolveResult:
+def rust_available() -> bool:
+    try:
+        import evrp_core  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def solve_optimal(env, time_limit: float = 60.0, max_nodes: Optional[int] = None,
+                  backend: str = "auto") -> SolveResult:
     """Optimal plan for the route `env` was last reset to, starting from the
-    env's current state. Does not modify the env."""
+    env's current state. Does not modify the env.
+
+    backend: "rust" (rust/evrp_core, same algorithm, much faster), "python"
+    (this file, the reference implementation) or "auto" (Rust if it is built,
+    else Python)."""
+    if backend not in ("auto", "rust", "python"):
+        raise ValueError("backend must be 'auto', 'rust' or 'python'")
+    if backend == "rust" or (backend == "auto" and rust_available()):
+        return _solve_rust(env, time_limit, max_nodes)
+    return _solve_python(env, time_limit, max_nodes)
+
+
+def _rust_problem(env, time_limit, max_nodes) -> dict:
+    """Everything the Rust solver needs, as plain Python lists/floats.
+    float32 map data is widened exactly as World.dist / price_at return it."""
+    import numpy as np
+    w = env.world
+    return {
+        "n": int(w.num_nodes),
+        "dist": np.asarray(w.distance_matrix, dtype=np.float64).ravel().tolist(),
+        "seq": [int(x) for x in env.mandatory_sequence],
+        "stations": [int(s.index) for s in w.stations],
+        "prices": np.asarray(w.price_schedule, dtype=np.float64).ravel().tolist(),
+        "levels": [float(l) for l in env.charge_levels],
+        "cap": float(w.battery_capacity),
+        "cons": float(w.consumption_per_dist),
+        "speed": float(w.speed),
+        "charge_rate": float(w.charge_rate),
+        "dpc": float(w.distance_cost_per_unit),
+        "need": [float(x) for x in env.min_battery_on_arrival],
+        "tw_earliest": [float(x) for x in env.tw_earliest],
+        "tw_latest": [float(x) for x in env.tw_latest],
+        "late_fixed": float(env.late_penalty_fixed),
+        "late_per_hour": float(env.late_penalty_per_hour),
+        "clamp": bool(getattr(env, "clamp_to_finish", False)),
+        "station_to_end": np.asarray(env.station_to_end, dtype=np.float64).ravel().tolist(),
+        "p_min": float(w.price_schedule.min()),
+        "node": int(env.current_node_idx),
+        "battery": float(env.battery),
+        "time": float(env.time),
+        "leg": int(env.leg_index),
+        "time_limit": float(time_limit),
+        "max_nodes": None if max_nodes is None else int(max_nodes),
+    }
+
+
+def _solve_rust(env, time_limit, max_nodes) -> SolveResult:
+    import evrp_core
+    cost, actions, proven, nodes, seconds = evrp_core.solve(
+        _rust_problem(env, time_limit, max_nodes))
+    return SolveResult(cost=cost, actions=list(actions), proven=proven,
+                       nodes=nodes, seconds=seconds)
+
+
+def _solve_python(env, time_limit: float = 60.0,
+                  max_nodes: Optional[int] = None) -> SolveResult:
+    """Reference implementation (pure Python)."""
     w = env.world
     seq = env.mandatory_sequence
     n_legs = len(seq)

@@ -109,6 +109,25 @@ def build_stages(args, n_total):
             for i, (size, st) in enumerate(zip(sizes, steps))]
 
 
+def make_model(train_env, seed, verbose=1):
+    """MaskablePPO with the hyperparameters every shipped model was trained with."""
+    return MaskablePPO(
+        "MlpPolicy",
+        train_env,
+        learning_rate=3e-4,
+        n_steps=2048,
+        batch_size=256,
+        n_epochs=10,
+        gamma=0.99,
+        gae_lambda=0.95,
+        clip_range=0.2,
+        ent_coef=0.01,
+        verbose=verbose,
+        seed=seed,
+        policy_kwargs=dict(net_arch=dict(pi=[256, 256], vf=[256, 256])),
+    )
+
+
 def warm_start(model, train_env, src_dir, sample_env_fn, sample_steps=5000):
     """Copy a smaller-observation model into `model` (net2net-style widening).
 
@@ -255,21 +274,7 @@ def main():
         norm_obs=True, norm_reward=True, clip_obs=10.0,
     )
 
-    model = MaskablePPO(
-        "MlpPolicy",
-        train_env,
-        learning_rate=3e-4,
-        n_steps=2048,
-        batch_size=256,
-        n_epochs=10,
-        gamma=0.99,
-        gae_lambda=0.95,
-        clip_range=0.2,
-        ent_coef=0.01,
-        verbose=1,
-        seed=args.seed,
-        policy_kwargs=dict(net_arch=dict(pi=[256, 256], vf=[256, 256])),
-    )
+    model = make_model(train_env, args.seed)
     if args.init_from:
         lo = min(r[0] for _, r, _ in stages)
         hi = max(r[1] for _, r, _ in stages)
