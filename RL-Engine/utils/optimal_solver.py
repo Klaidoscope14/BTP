@@ -139,7 +139,7 @@ def _traffic_problem(env) -> dict:
         out.update(net=True, slot_h=float(net.slot_hours), nslots=int(net.slots),
                    tt=np.asarray(net.tt[net.day], dtype=np.float64).ravel().tolist(),
                    ef=np.asarray(net.ef[net.day], dtype=np.float64).ravel().tolist(),
-                   fmax=net.fmax.ravel().tolist(), fmin=net.fmin.ravel().tolist(),
+                   fmax=net.fmax.ravel().tolist(), fmin=net.emin_dist.ravel().tolist(),
                    tmin=net.tmin.ravel().tolist())
     return out
 
@@ -181,7 +181,7 @@ def _solve_python(env, time_limit: float = 60.0,
         elif w.network is None:
             energy = env.leg_energy(d0, leg) + e_suffix[leg]
         else:       # road traffic: least energy over the day (Track 4)
-            energy = (env.leg_energy(d0, leg) * w.energy_factor_min(node, seq[leg])
+            energy = (env.leg_energy(w.min_energy_dist(node, seq[leg]), leg)
                       + env.e_suffix_min[leg])
         lb = cost + d * dpc + max(0.0, energy - battery) * p_min
         if env.time_cost:   # cost of time: fastest possible rest of the route

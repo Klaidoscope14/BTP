@@ -1,0 +1,257 @@
+"""Tests for the later tracks: one-day windows and units (Track 3), road
+traffic and the cost of time (Track 4), the SUMO table builder (Track 4
+phase 4) and the density benchmark (Track 5)."""
+
+import os
+import sys
+
+import numpy as np
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from envs.evrp_env import EVRPEnv, station_encoder_layout  # noqa: E402
+from evaluate import BASELINES, make_optimal_policy, run_episode  # noqa: E402
+from utils.optimal_solver import rust_available, solve_optimal  # noqa: E402
+from utils.traffic import RoadNetwork, synthetic_network  # noqa: E402
+from utils.world import (CITY_WINDOWS, load_world, with_day, with_network,  # noqa: E402
+                         without_network, world_from_dict, world_to_dict)
+
+MAP = load_world(os.path.join(ROOT, "examples", "sample_map.json"))
+CITY = load_world(os.path.join(ROOT, "examples", "city_large_map.json"))
+BACKENDS = ["python"] + (["rust"] if rust_available() else [])
+
+
+def brute_force(env):
+    best = [float("inf")]
+    n = len(env.mandatory_sequence)
+
+    def rec(node, b, t, leg, c):
+        if leg >= n:
+            best[0] = min(best[0], c)
+            return
+        for _, r in env.valid_legs(node, b, t, leg):
+            rec(r.target, r.battery, r.time, leg + 1, c + r.objective)
+
+    rec(env.current_node_idx, env.battery, env.time, env.leg_index, 0.0)
+    return best[0]
+
+
+def tenv(ep, k=(4, 10), world=MAP, **kw):
+    kw.setdefault("traffic", "synthetic")
+    return EVRPEnv(fixed_world=world, randomize_order=True, visit_range=k,
+                   world_seed_pool=[2000 + ep], **kw)
+
+
+# ── Track 4: the road network tables ────────────────────────────────────────
+def test_fifo_and_midnight_continuity():
+    net = synthetic_network(MAP, days=3, seed=1)
+    rng = np.random.default_rng(0)
+    ts = np.arange(0.0, 48.0, 0.01)
+    for _ in range(40):
+        a, b = rng.choice(MAP.num_nodes, 2, replace=False)
+        for d in range(net.days):
+            n = net.with_day(d)
+            arr = np.array([t + n.travel_time(a, b, t) for t in ts])
+            assert (np.diff(arr) >= -1e-9).all()               # leaving later never arrives earlier
+            assert abs(n.travel_time(a, b, 23.9999) - n.travel_time(a, b, 24.0)) < 1e-3
+    assert net.travel_time(3, 3, 8.0) == 0.0 and net.energy_factor(3, 3, 8.0) == 1.0
+
+
+def test_rush_hour_is_slower_than_night():
+    # city scale: legs of minutes (on the abstract maps a leg lasts ~60 h, so
+    # FIFO correctly flattens the daily profile)
+    net = synthetic_network(CITY, days=4, seed=2)
+    for d in range(net.days):
+        n = net.with_day(d)
+        night = np.mean([n.travel_time(0, j, 3.0) for j in range(1, CITY.num_nodes)])
+        rush = np.mean([n.travel_time(0, j, 9.0) for j in range(1, CITY.num_nodes)])
+        assert rush > 1.3 * night
+
+
+def test_network_save_load_and_map_roundtrip(tmp_path):
+    net = synthetic_network(MAP, days=2, seed=3)
+    path = str(tmp_path / "net.npz")
+    net.save(path)
+    back = RoadNetwork.load(path)
+    assert np.allclose(back.tt, net.tt) and np.allclose(back.ef, net.ef)
+    spec = world_to_dict(MAP)
+    spec["network"] = "net.npz"
+    w = world_from_dict(spec, base_dir=str(tmp_path))
+    assert w.network is not None and w.dist(0, 1) >= MAP.dist(0, 1)
+    plain = without_network(w)
+    assert plain.network is None and plain.dist(0, 1) == MAP.dist(0, 1)
+    assert with_day(w, 1).network.day == 1
+
+
+@pytest.mark.parametrize("tw", ["off", "random"])
+def test_traffic_masked_play_never_dies(tw):
+    rng = np.random.default_rng(1)
+    for ep in range(30):
+        for world in (MAP, CITY):
+            env = tenv(ep, (4, 12) if world is MAP else (10, 20), world=world,
+                       time_windows=tw, lambda_range=(0, 20), lambda_obs=True)
+            obs, _ = env.reset()
+            assert env.world.network is not None and env.time_cost >= 0
+            done = False
+            while not done:
+                obs, _, done, _, info = env.step(int(rng.choice(np.flatnonzero(env.action_masks()))))
+                assert env.observation_space.contains(obs)
+            assert not info.get("dead")
+
+
+def test_return_equals_50_minus_objective_with_time_cost():
+    for ep in range(10):
+        env = tenv(ep, time_cost_per_hour=8.0)
+        env.reset()
+        total, done = 0.0, False
+        while not done:
+            _, r, done, _, info = env.step(int(np.flatnonzero(env.action_masks())[0]))
+            total += r
+        assert total == pytest.approx(50.0 - info["objective"], abs=1e-9)
+        assert info["time_cost"] == pytest.approx(8.0 * info["route_hours"], rel=1e-9)
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.parametrize("kw", [dict(), dict(time_cost_per_hour=10.0),
+                                dict(time_cost_per_hour=5.0, time_windows="random")])
+def test_traffic_solver_matches_brute_force(kw, backend):
+    for ep in range(8):
+        env = tenv(ep, (2, 3), **kw)
+        res = solve_optimal(env, backend=backend)
+        assert res.proven
+        assert res.cost == pytest.approx(brute_force(env), abs=1e-6)
+        info = {}
+        for a in res.actions:
+            _, _, _, _, info = env.step(a)
+        assert info["objective"] == pytest.approx(res.cost, abs=1e-6)
+
+
+def test_time_cost_without_traffic_matches_brute_force():
+    for ep in range(8):
+        env = tenv(ep, (2, 3), traffic="off", time_cost_per_hour=12.0)
+        res = solve_optimal(env, backend="python")
+        assert res.cost == pytest.approx(brute_force(env), abs=1e-6)
+
+
+@pytest.mark.skipif("rust" not in BACKENDS, reason="rust/evrp_core not built")
+@pytest.mark.parametrize("kw", [dict(), dict(time_cost_per_hour=10.0, time_windows="random"),
+                                dict(traffic="off", time_cost_per_hour=6.0)])
+def test_traffic_rust_equals_python(kw):
+    rng = np.random.default_rng(5)
+    for ep in range(12):
+        for world, k in ((MAP, (3, 9)), (CITY, (8, 14))):
+            env = tenv(ep, k, world=world, **kw)
+            env.reset()
+            for _ in range(int(rng.integers(0, 3))):
+                if env.leg_index < len(env.mandatory_sequence) - 1:
+                    env.step(int(rng.choice(np.flatnonzero(env.action_masks()))))
+            py = solve_optimal(env, backend="python")
+            rs = solve_optimal(env, backend="rust")
+            assert py.proven and rs.proven
+            assert rs.cost == pytest.approx(py.cost, abs=1e-6)
+            assert rs.nodes == py.nodes
+
+
+def test_optimal_beats_baselines_under_traffic():
+    opt = make_optimal_policy(30)
+    for ep in range(6):
+        best = run_episode(tenv(ep, time_cost_per_hour=5.0), opt)["objective"]
+        for policy in BASELINES.values():
+            assert run_episode(tenv(ep, time_cost_per_hour=5.0), policy)["objective"] >= best - 1e-6
+
+
+def test_lambda_input_layout():
+    plain = tenv(0)
+    lam = tenv(0, lambda_range=(0, 20), lambda_obs=True)
+    assert lam.obs_dim == plain.obs_dim + 1
+    L0 = station_encoder_layout(4, 5, 12, physics=True)
+    L1 = station_encoder_layout(4, 5, 12, physics=True, lambda_obs=True)
+    assert L1["global_dim"] == L0["global_dim"] + 1
+    e = tenv(0, world=CITY, k=(10, 15), station_encoder=True, max_stations=12, physics_obs=True,
+             lambda_range=(0, 20), lambda_obs=True)
+    obs, _ = e.reset()
+    assert obs.shape[0] == e.layout["obs_dim"]
+    assert obs[e.layout["global_dim"] - 1] == pytest.approx(e.time_cost / (e.time_cost + 10.0), abs=1e-6)
+
+
+# ── Track 3 additions: one-day windows and the unit label ───────────────────
+def test_city_windows_are_one_day_slots_and_achievable():
+    for ep in range(12):
+        env = EVRPEnv(fixed_world=CITY, randomize_order=True, visit_range=(10, 15),
+                      world_seed_pool=[ep], time_windows="random", tw_obs_scale=2.0,
+                      late_penalty_fixed=1e4, **{k: tuple(v) for k, v in CITY_WINDOWS.items()})
+        env.reset()
+        widths = [l - e for e, l in zip(env.tw_earliest, env.tw_latest) if np.isfinite(l)]
+        assert widths and max(widths) <= 4.0 + 1e-9
+        info = run_episode(env, make_optimal_policy(30))
+        assert info["late_stops"] == 0
+
+
+def test_route_log_uses_the_map_unit():
+    env = EVRPEnv(fixed_world=CITY, world_seed_pool=[0])
+    env.reset()
+    env.step(int(np.flatnonzero(env.action_masks())[0]))
+    assert "km" in env.log[-1]
+
+
+# ── Track 4 phase 4: SUMO outputs -> tables ─────────────────────────────────
+def _tiny_sumo(tmp_path):
+    """A 4x4 grid road network and two days of edgeData, in SUMO's formats."""
+    js, es = [], []
+    for i in range(4):
+        for j in range(4):
+            js.append(f'<junction id="j{i}{j}" type="priority" x="{i * 2000}" y="{j * 2000}"/>')
+    for i in range(4):
+        for j in range(4):
+            for di, dj in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+                a, b = i + di, j + dj
+                if 0 <= a < 4 and 0 <= b < 4:
+                    es.append(f'<edge id="e{i}{j}_{a}{b}" from="j{i}{j}" to="j{a}{b}">'
+                              f'<lane id="e{i}{j}_{a}{b}_0" speed="13.9" length="2000"/></edge>')
+    net = tmp_path / "tiny.net.xml"
+    net.write_text("<net>" + "".join(js + es) + "</net>")
+    days = []
+    for d in range(2):
+        iv = []
+        for s in range(96):
+            slow = 4.0 if 32 <= s < 44 else 12.0           # 08:00-11:00 rush
+            iv.append(f'<interval begin="{s * 900}" end="{(s + 1) * 900}">' + "".join(
+                f'<edge id="e{i}{j}_{a}{b}" speed="{slow + d}"/>'
+                for i in range(4) for j in range(4)
+                for di, dj in ((1, 0), (0, 1)) for a, b in [(i + di, j + dj)]
+                if a < 4 and b < 4) + "</interval>")
+        p = tmp_path / f"day{d}.edgedata.xml"
+        p.write_text("<meandata>" + "".join(iv) + "</meandata>")
+        days.append(str(p))
+    return str(net), days
+
+
+def test_build_tables_from_sumo_outputs(tmp_path):
+    from traffic.build_tables import main
+    net, days = _tiny_sumo(tmp_path)
+    out = str(tmp_path / "city")
+    main(["--net", net, "--days", *days, "--customers", "6", "--stations", "3",
+          "--visit", "4", "--out", out])
+    w = load_world(out + ".json")
+    assert w.network is not None and w.network.days == 2 and w.unit == "km"
+    i, j = 1, 2
+    if w.dist(i, j) > 0:
+        assert w.network.with_day(0).travel_time(i, j, 9.5) >= w.network.with_day(0).travel_time(i, j, 3.0)
+    env = EVRPEnv(fixed_world=w, world_seed_pool=[0], traffic="map")
+    env.reset()
+    done = False
+    while not done:
+        _, _, done, _, info = env.step(int(np.flatnonzero(env.action_masks())[0]))
+    assert not info.get("dead")
+
+
+# ── Track 5: density benchmark ─────────────────────────────────────────────
+def test_density_benchmark_smoke(tmp_path):
+    from benchmarks import density
+    out = str(tmp_path / "density")
+    density.main(["--half-sizes", "20,40", "--stations", "3,6", "--visit", "4",
+                  "--out", out, "--episodes", "2", "--model", "none.zip", "--norm", "none.pkl"])
+    md = open(out + ".md").read()
+    assert "Smart Rule-Based" in md and "stations" in md and "±" in md

@@ -50,7 +50,7 @@ struct Problem {
     tt: Vec<f64>,          // slots x n x n travel time (h), slot midpoints
     ef: Vec<f64>,          // slots x n x n energy factor
     fmax: Vec<f64>,        // n x n largest factor over the day
-    fmin: Vec<f64>,        // n x n smallest factor over the day
+    fmin: Vec<f64>,        // n x n lower bound on distance x factor over any path (emin_dist)
     tmin: Vec<f64>,        // n x n fastest travel time over the day
     lam: f64,              // $ per hour of route time (0 = off)
     t_suffix: Vec<f64>,    // fastest time (+ service) of the direct route after leg j
@@ -321,7 +321,7 @@ impl<'a> Search<'a> {
         } else if !self.p.net {
             self.p.leg_energy(d0, leg) + self.p.e_suffix[leg]
         } else {
-            self.p.leg_energy(d0, leg) * self.p.fmin[node * self.p.n + target] + self.p.e_suffix[leg]
+            self.p.leg_energy(self.p.fmin[node * self.p.n + target], leg) + self.p.e_suffix[leg]
         };
         let mut lb = cost + d * self.p.dpc + (energy - battery).max(0.0) * self.p.p_min;
         if self.p.lam != 0.0 {

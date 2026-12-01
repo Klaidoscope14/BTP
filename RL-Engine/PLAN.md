@@ -853,9 +853,37 @@ next hours, and λ.
    **Code done.**
 3. **Cost vs time objective** (λ), λ-conditioned training option. **Code done.**
 
-Phases 1–3 are written but not yet tested (testing is batched after the
-other tracks). The one check run: the 724-value regression snapshot is still
-bit-identical with traffic off and λ = 0, in Python and Rust.
+Phases 1–3 are tested (`tests/test_tracks.py`, batched with Tracks 3 and
+5): leaving later never arrives earlier, rush hour is slower than night,
+masked play never runs flat under traffic and λ, the exact solver equals
+brute force under traffic and λ (Python and Rust), Rust = Python with the
+same node count from the start and mid-route, return = 50 − objective with
+λ, and the 724-value regression snapshot is still bit-identical with traffic
+off and λ = 0.
+
+**Bug found by the tests and fixed:** the synthetic road network gave each
+pair its own detour factor, so going via a station could be shorter than the
+direct road, and the solver's bound (which assumes detours never help) pruned
+the true optimum. Road distances are now shortest-path closures, and the
+bounds use shortest-path closures of the fastest times and least energies
+over the day (`RoadNetwork.tmin`, `emin_dist`), which hold for any path even
+when travel times change through the day.
+
+4. **SUMO pipeline (phase 4): code done.**
+   - `traffic/build_network.py`: New Delhi OSM extract (default bounding box
+     77.15–77.27 E, 28.57–28.68 N, about 12 × 12 km) → `netconvert` → road
+     network, plus public charging stations from OSM.
+   - `traffic/simulate_day.py`: per day, random trips over 24 h following a
+     demand profile with morning and evening peaks (timing and size vary by
+     day), a SUMO run writing per-edge speeds every 15 minutes; days in
+     parallel.
+   - `traffic/build_tables.py`: snaps depot, customers and stations to the
+     road graph, runs fastest-path searches per day and slot (networkx), and
+     writes the RoadNetwork `.npz` plus a city map JSON pointing at it.
+     Tested on a small hand-made SUMO network and two days of edge data.
+   - Not run yet: SUMO is not installed locally; the New Delhi days run on
+     AWS (`pip install eclipse-sumo`). `replay.py` (TraCI check of a plan) is
+     still to write.
 
 ### What phases 1–3 added (for testing later)
 | Piece | Where | What to test |
@@ -880,6 +908,47 @@ Code first, testing batched once the other tracks are integrated (decided
 - **Days:** several simulated traffic days; each episode draws one.
 - **λ:** taken as a model input (λ-conditioned policy).
 - **Departure slots:** 15 minutes (96 per day).
+
+## Track 5: density benchmarks
+
+### What density means here
+The visit order is fixed, so adding customers to a map that a route never
+visits changes nothing. Two densities that do matter:
+- **stop density** = route stops per km²: same number of stops on a smaller
+  or larger city (dense = short legs; sparse = long legs, more charging);
+- **station density** = stations per km² on that map.
+
+### How it is integrated
+`benchmarks/density.py` sweeps map size × station count on random maps,
+routes of `--visit` stops, test seeds, and reports per cell the mean gap to
+the exact optimum (± standard error) and the gap on the controllable cost,
+for the agent and every baseline; only routes the solver proved optimal
+count. It reuses `evaluate.py`'s settings, so `--city`, `--traffic`,
+`--time-cost`, `--tw-prob` and `--model` all apply, and `--jobs` runs cells in
+parallel (for AWS). Outputs: `.json`, a markdown table and heatmaps.
+
+```bash
+python benchmarks/density.py --city --half-sizes 8,12,18 --stations 3,6,12 \
+    --visit 15 --episodes 12 --jobs 8 --tw-prob 0 --out outputs/density_city
+```
+
+### First results (v6 zero-shot, city units, no windows, 12 routes per cell)
+Gap to the optimum (± standard error):
+
+| Map width (stops/km²) | 3 stations | 6 stations | 12 stations |
+|---|---|---|---|
+| 16 km (0.059) | v6 0.0% · smart 0.0% | 0.0% · 0.0% | 0.0% · 0.0% |
+| 24 km (0.026) | v6 3.0 ± 1.2% · smart 3.2% | 1.0 ± 0.5% · 2.8% | 1.3 ± 0.4% · 4.2% |
+| 36 km (0.012) | v6 5.0 ± 1.7% · smart 12.5% | 3.5 ± 1.1% · 12.3% | 1.6 ± 0.4% · 7.9% |
+
+- **Dense stops: nothing to optimise.** A 15-stop route in a 16 km city fits
+  on one battery, so every method, the optimum included, never charges.
+- **Sparser stops: charging matters, and the agent's lead grows.** On the
+  36 km map v6 is 2.5–7× closer to the optimum than smart rule-based.
+- **More stations help the agent most** (5.0% → 1.6% on the sparse map);
+  the rule-based method gains less.
+- 12 routes per cell is a first look; the full run (30+ routes, v7, traffic
+  and windows) goes to AWS.
 
 ## Performance (Track 1)
 Measured with `benchmarks/profile_engine.py` on an 8-core Apple laptop

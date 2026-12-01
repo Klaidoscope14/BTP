@@ -148,6 +148,12 @@ with identical results. Each process needs ~5 s to start (PyTorch + model), so
 it pays off for solver-heavy runs (1.8× on 14–16-customer routes with
 `--optimal`, more on longer ones), not for quick benchmarks.
 
+Sparse vs dense maps (Track 5): `python benchmarks/density.py --city --half-sizes 8,12,18
+--stations 3,6,12 --visit 15 --episodes 30 --jobs 8` sweeps stop density (map size)
+and station density and writes a table and heatmaps (`outputs/density*`).
+Road networks from SUMO (Track 4): `traffic/build_network.py` (OSM → SUMO),
+`traffic/simulate_day.py` (traffic days), `traffic/build_tables.py` (→ `.npz` + map).
+
 Where does the time go? `python benchmarks/profile_engine.py` writes a report
 to `outputs/profile/` (environment step, agent inference, training split,
 evaluation, solver scaling).

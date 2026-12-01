@@ -284,8 +284,15 @@ class World:
         return 1.0 if self.network is None else float(self.network.fmax[a, b])
 
     def energy_factor_min(self, a: int, b: int) -> float:
-        """Smallest factor over the day (solver lower bound)."""
+        """Smallest factor over the day."""
         return 1.0 if self.network is None else float(self.network.fmin[a, b])
+
+    def min_energy_dist(self, a: int, b: int) -> float:
+        """Lower bound on distance x energy factor for ANY path a -> b over
+        the day (multiply by a leg rate for kWh): the solver's bound."""
+        if self.network is None:
+            return self.dist(a, b)
+        return float(self.network.emin_dist[a, b])
 
     @property
     def has_taper(self) -> bool:

@@ -508,7 +508,7 @@ class EVRPEnv(gym.Env):
         # the day for the direct rest of the route after leg j
         if w.network is not None or self.time_cost:
             n_legs = len(seq)
-            e_min = [w.dist(a, b) * self.leg_rate[j] * w.energy_factor_min(a, b)
+            e_min = [w.min_energy_dist(a, b) * self.leg_rate[j]
                      for j, (a, b) in enumerate(zip(starts, seq))]
             t_min = [w.min_travel_time(a, b) + self.service(j)
                      for j, (a, b) in enumerate(zip(starts, seq))]

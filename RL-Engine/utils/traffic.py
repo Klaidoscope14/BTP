@@ -54,10 +54,15 @@ class RoadNetwork:
         if abs(self.tt.shape[1] * self.slot_hours - 24.0) > 1e-9:
             raise ValueError("slots must cover exactly 24 hours")
         self.tt = make_fifo(self.tt, self.slot_hours)
+        # road distances are shortest paths: no detour can be shorter
+        self.dist = shortest_path_closure(self.dist)
         # bounds over every day and slot (mask safety and solver bounds)
-        self.tmin = self.tt.min(axis=(0, 1))
         self.fmin = self.ef.min(axis=(0, 1))
         self.fmax = self.ef.max(axis=(0, 1))
+        # lower bounds that hold for ANY path, detours included: shortest-path
+        # closures of the fastest times and of the least energies per km
+        self.tmin = shortest_path_closure(self.tt.min(axis=(0, 1)))
+        self.emin_dist = shortest_path_closure(self.dist * self.fmin)
 
     @property
     def days(self) -> int:
@@ -104,6 +109,16 @@ class RoadNetwork:
         names = [str(x) for x in z["names"]] if "names" in z and len(z["names"]) else None
         return cls(dist=z["dist"], tt=z["tt"], ef=z["ef"],
                    slot_hours=float(z["slot_hours"]), names=names, source=path)
+
+
+def shortest_path_closure(m: np.ndarray) -> np.ndarray:
+    """Floyd-Warshall: m[i, j] becomes the cheapest way from i to j through
+    any intermediate nodes, so the triangle inequality holds."""
+    m = np.array(m, dtype=np.float64)
+    np.fill_diagonal(m, 0.0)
+    for k in range(m.shape[0]):
+        np.minimum(m, m[:, k:k + 1] + m[k:k + 1, :], out=m)
+    return m
 
 
 def make_fifo(tt: np.ndarray, slot_hours: float) -> np.ndarray:
@@ -158,7 +173,7 @@ def synthetic_network(world, days: int = 4, seed: int = 0, detour=(1.15, 1.45),
     upper = rng.uniform(detour[0], detour[1], size=(n, n))
     factor = np.triu(upper, 1)
     factor = factor + factor.T + np.eye(n)
-    dist = euclid * factor
+    dist = shortest_path_closure(euclid * factor)
     sens = rng.uniform(0.7, 1.3, size=(n, n))
     sens = (np.triu(sens, 1) + np.triu(sens, 1).T) / 1.0 + np.eye(n)
     v_ref = world.speed

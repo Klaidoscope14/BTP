@@ -568,6 +568,42 @@ Department of Computer Science \& Engineering, IIT Patna}
   \end{columns}
 \end{frame}
 
+\begin{frame}{In progress: traffic (SUMO) and map density}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Traffic with SUMO (New Delhi)}
+        \small
+        \begin{itemize}
+          \item SUMO runs offline: OSM road network $\to$ several simulated
+                days $\to$ travel-time and energy tables in 15-minute slots.
+          \item The engine, the exact solver (Python and Rust) and the agent
+                read the tables; leaving later never arrives earlier.
+          \item Objective $=$ cost $+\ \lambda \times$ route hours, with $\lambda$ an
+                input to the model (one policy for the whole trade-off).
+          \item Code and tests done; the New Delhi days run next on AWS.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \begin{block}{Density benchmark (first look, v6, city units)}
+        \small Gap to the optimum, 15-stop routes, v6 / smart rule-based:\\[4pt]
+        \renewcommand{\arraystretch}{1.15}\setlength{\tabcolsep}{3pt}\scriptsize
+        \begin{tabular}{@{}lccc@{}}
+          \toprule
+          Map width & 3 stations & 6 st. & 12 st. \\
+          \midrule
+          16 km (dense) & 0 / 0\% & 0 / 0\% & 0 / 0\% \\
+          24 km & 3.0 / 3.2\% & 1.0 / 2.8\% & 1.3 / 4.2\% \\
+          36 km (sparse) & 5.0 / 12.5\% & 3.5 / 12.3\% & 1.6 / 7.9\% \\
+          \bottomrule
+        \end{tabular}\\[4pt]
+        \small Dense cities need no charging; as stops get sparser the agent's lead
+        grows, and more stations help it most.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
 % ─────────────────────────────────────────────────────────────── ANALYSIS
 \section{Analysis}
 \begin{frame}{Analysis}
@@ -669,12 +705,12 @@ Department of Computer Science \& Engineering, IIT Patna}
                 look-ahead, search at decision time
         \end{itemize}
       \end{block}
-      \begin{block}{Traffic (SUMO)}
+      \begin{block}{Traffic (SUMO, New Delhi)}
         \small
         \begin{itemize}
-          \item Real road network instead of straight lines
-          \item Speed and energy that depend on traffic
-          \item Objective that weighs cost against time
+          \item Run the New Delhi traffic days and build the tables (pipeline ready)
+          \item Train v8 with traffic inputs and $\lambda$; cost--time front
+          \item Check plans by replaying them in SUMO
         \end{itemize}
       \end{block}
     \end{column}
@@ -682,7 +718,7 @@ Department of Computer Science \& Engineering, IIT Patna}
       \begin{block}{Evaluation}
         \small
         \begin{itemize}
-          \item Sparse vs dense maps, for customers and for stations
+          \item Full density study: more routes, v7, traffic and windows
         \end{itemize}
       \end{block}
       \begin{block}{Product}
