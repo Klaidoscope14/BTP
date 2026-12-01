@@ -22,8 +22,9 @@ Method: depth-first branch and bound over the env's own transition model
 
 The result is proven optimal unless the time limit / node limit is hit, in
 which case the best route found so far is returned with proven=False.
-Search effort grows exponentially with route length; routes of up to ~8
-customers usually solve in seconds.
+Search effort grows exponentially with route length; routes of up to ~12
+customers usually solve in well under a second, longer ones may hit the
+time limit.
 """
 
 from __future__ import annotations

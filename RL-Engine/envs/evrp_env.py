@@ -23,7 +23,16 @@ minimum", and 1.0 means "charge to full". A level the vehicle already has
 
 One step = one leg (current position -> next mandatory stop, optionally via a
 station). An episode has len(visit_order) + 1 steps: one per customer plus
-the return to the depot.
+the return to the depot (the depot is always the last mandatory stop).
+
+Observation: the whole graph and the whole visit order are known, and with
+graph_obs=True (default) the agent sees them — the map layout (vehicle and
+station positions), the next `route_horizon` legs one by one, and for every
+station a summary over ALL remaining legs (best detour, how far ahead, the
+price when it would get there, energy to reach it). Its size depends only
+on the number of stations, so routes of any length work. graph_obs=False
+gives the older, shorter observation (next two legs only) that models
+trained before this option need.
 
 Time windows (optional): customer j may have a window [earliest, latest]
 (absolute hours; the vehicle leaves at 06:00 on day 0). Arriving early means
@@ -70,7 +79,20 @@ EVAL_SEED_START = 2_000_000    # EvalCallback during training
 TEST_SEED_START = 3_000_000    # evaluate.py
 
 DEFAULT_CHARGE_LEVELS = (0.0, 0.25, 0.5, 0.75, 1.0)
+DEFAULT_ROUTE_HORIZON = 5
 EPS = 1e-6
+
+
+def env_kwargs_from_config(cfg: dict) -> dict:
+    """EVRPEnv settings stored in a model's train_config.json. Models trained
+    before the whole-graph observation existed have no "graph_obs" key; they
+    get graph_obs=False so they still see the observation they were trained on."""
+    ek = dict(cfg.get("env_kwargs", {}))
+    ek.setdefault("price_lookahead", cfg.get("lookahead", 4))
+    ek.setdefault("charge_levels", cfg.get("charge_levels", list(DEFAULT_CHARGE_LEVELS)))
+    if cfg:
+        ek.setdefault("graph_obs", False)
+    return ek
 
 
 def _squash(x: float, scale: float) -> float:
@@ -132,6 +154,8 @@ class EVRPEnv(gym.Env):
         tw_width: Tuple[float, float] = (4.0, 16.0),
         late_penalty_fixed: float = 5.0,
         late_penalty_per_hour: float = 2.0,
+        graph_obs: bool = True,
+        route_horizon: int = DEFAULT_ROUTE_HORIZON,
     ):
         super().__init__()
 
@@ -159,6 +183,8 @@ class EVRPEnv(gym.Env):
         self.tw_width = tuple(tw_width)
         self.late_penalty_fixed = late_penalty_fixed
         self.late_penalty_per_hour = late_penalty_per_hour
+        self.graph_obs = bool(graph_obs)
+        self.route_horizon = int(route_horizon) if graph_obs else 0
 
         levels = sorted(float(l) for l in charge_levels)
         if not levels or levels[0] < 0.0 or levels[-1] != 1.0:
@@ -170,6 +196,9 @@ class EVRPEnv(gym.Env):
         K = self.price_lookahead
         self.action_space = spaces.Discrete(1 + M * self.num_levels)
         self.obs_dim = 11 + M * (5 + K)
+        if self.graph_obs:
+            # map layout (2 + 2M) + next H legs (2H) + whole-route station view (4M)
+            self.obs_dim += 2 + 2 * M + 2 * self.route_horizon + 4 * M
         self.observation_space = spaces.Box(
             low=0.0, high=1.0, shape=(self.obs_dim,), dtype=np.float32
         )
@@ -284,8 +313,89 @@ class EVRPEnv(gym.Env):
             [w.customers[i].index for i in w.visit_order] + [w.depot.index]
         )
         self.min_battery_on_arrival = self._compute_min_battery()
+        self._compute_route_tables()
         self._set_windows(rng)
         return self._get_obs(), {}
+
+    # ------------------------------------------------------------------ #
+    # Whole-route tables (the full graph and the full visit order are known)
+    # ------------------------------------------------------------------ #
+    def _compute_route_tables(self) -> None:
+        """Per-leg tables over the WHOLE route, computed once per episode.
+        Leg j runs from leg_start[j] (depot for j=0) to mandatory_sequence[j];
+        the last leg is the return to the depot.
+          leg_len[j]       direct length of leg j
+          leg_prefix[j]    direct distance from the depot to the start of leg j
+          detour[j, s]     extra distance of doing leg j via station s
+        Used only by the observation (graph_obs=True)."""
+        w = self.world
+        seq = self.mandatory_sequence
+        starts = [w.depot.index] + seq[:-1]
+        self.leg_start = starts
+        self.leg_len = np.array([w.dist(a, b) for a, b in zip(starts, seq)])
+        self.leg_prefix = np.concatenate([[0.0], np.cumsum(self.leg_len)])
+        st = [s.index for s in w.stations]
+        self.detour = np.array([[w.dist(a, s) + w.dist(s, b) - w.dist(a, b) for s in st]
+                                for a, b in zip(starts, seq)])
+        xs = [n.x for n in w.all_nodes]
+        ys = [n.y for n in w.all_nodes]
+        self._xy_box = (min(xs), min(ys), max(max(xs) - min(xs), max(ys) - min(ys)) + EPS)
+
+    def _xy(self, node_idx: int) -> Tuple[float, float]:
+        x0, y0, span = self._xy_box
+        n = self.world.all_nodes[node_idx]
+        return (n.x - x0) / span, (n.y - y0) / span
+
+    def _graph_features(self, max_dist: float, pnorm) -> np.ndarray:
+        """What the agent knows about the whole map and the whole remaining
+        route (fixed size, whatever the route length):
+          * map layout: (x, y) of the vehicle and of every station
+          * the next H legs after the current one: length, and the cheapest
+            station detour on that leg (zeros past the end of the route)
+          * for each station, over ALL remaining legs including the current
+            one and the return to the depot:
+              best_detour    smallest extra distance to use it on some leg
+              legs_until     how many legs ahead that best chance is
+              price_then     its price at the (estimated) time we'd get there
+              reach_energy   energy to get there from here, driving direct (÷cap)
+        """
+        w = self.world
+        M = w.num_stations
+        H = self.route_horizon
+        cap = w.battery_capacity
+        j0 = self.leg_index
+        n_legs = len(self.mandatory_sequence)
+
+        layout = [*self._xy(self.current_node_idx)]
+        for s in range(M):
+            layout.extend(self._xy(w.station_global_index(s)))
+
+        ahead = np.zeros(2 * H, dtype=np.float32)
+        for h in range(H):
+            j = j0 + 1 + h
+            if j < n_legs:
+                ahead[2 * h] = self.leg_len[j] / max_dist
+                ahead[2 * h + 1] = max(0.0, self.detour[j].min()) / max_dist
+
+        best = np.zeros(M, dtype=np.float32)
+        until = np.zeros(M, dtype=np.float32)
+        price = np.zeros(M, dtype=np.float32)
+        reach = np.zeros(M, dtype=np.float32)
+        if j0 < n_legs:
+            rest = self.detour[j0:]                      # (legs left, M)
+            jbest = rest.argmin(axis=0)                  # first leg with the best detour
+            for s in range(M):
+                j = j0 + int(jbest[s])
+                s_glob = w.station_global_index(s)
+                d = (self.leg_prefix[j] - self.leg_prefix[j0]
+                     + w.dist(self.leg_start[j], s_glob))
+                best[s] = max(0.0, rest[jbest[s], s]) / max_dist
+                until[s] = _squash(int(jbest[s]), 10.0)
+                price[s] = pnorm(w.price_at(s, self.time + d / w.speed))
+                reach[s] = min(1.0, w.energy_for_dist(d) / cap)
+
+        return np.concatenate([np.array(layout, dtype=np.float32), ahead,
+                               best, until, price, reach])
 
     # ------------------------------------------------------------------ #
     # Time windows
@@ -655,7 +765,7 @@ class EVRPEnv(gym.Env):
         reachable = (self.station_mask().astype(np.float32)
                      if has_next else np.zeros(M, dtype=np.float32))
 
-        obs = np.concatenate([
+        parts = [
             np.array([
                 battery_soc,
                 progress,
@@ -675,5 +785,8 @@ class EVRPEnv(gym.Env):
             detour_dists,
             min_charge,
             reachable,
-        ])
+        ]
+        if self.graph_obs:
+            parts.append(self._graph_features(max_dist, pnorm))
+        obs = np.concatenate(parts)
         return np.clip(obs, 0.0, 1.0).astype(np.float32)

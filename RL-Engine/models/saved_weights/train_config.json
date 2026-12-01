@@ -9,6 +9,8 @@
   "stage_steps": null,
   "stage_min_frac": 0.5,
   "lookahead": 4,
+  "route_horizon": 5,
+  "no_graph_obs": false,
   "charge_levels": [
     0.0,
     0.25,
@@ -36,7 +38,9 @@
       1.0
     ],
     "late_penalty_fixed": 5.0,
-    "late_penalty_per_hour": 2.0
+    "late_penalty_per_hour": 2.0,
+    "graph_obs": true,
+    "route_horizon": 5
   },
   "stages": [
     {

@@ -9,6 +9,11 @@ mandatory stops, should the vehicle detour to a charging station? If so,
 which one, and **how much should it charge**? Customers may also have
 **delivery time windows**.
 
+The graph is a **complete graph with straight-line (Euclidean) distances**:
+every node can reach every other node directly. A real road network (edge
+list + shortest paths) is out of scope for now; only `World.distance_matrix`
+would change if it is added later.
+
 ### Why this is still hard
 With a fixed customer order of length N, M stations and L charge levels, the
 agent faces 1 + M·L choices at each of the N+1 legs. For N=20, M=6, L=5 that
@@ -23,6 +28,8 @@ and deadlines the interactions between legs get stronger still.
 | Not all nodes are visited | `visit_order` is any subset of the map's customers |
 | Nodes provided by the user | JSON map (`examples/sample_map.json`) with a `visit_order`, or `evaluate.py --order C05,C12,...` |
 | Graph is known | Distance matrix and every station's 24-hour price schedule are fixed and given; training uses the same map with random visit orders |
+| Whole graph known **to the agent** | The observation includes the map layout (vehicle + station positions), the next 5 legs one by one, and per station a summary over the *entire* remaining route (best detour, how many legs ahead, price at that time, energy to reach it) — `graph_obs=True` |
+| Return to the depot | The depot is always the last mandatory stop: an episode is depot → customers in order → depot, and the return leg is planned like any other (charging allowed on it) |
 | RL engine | MaskablePPO (sb3-contrib), `train.py` / `evaluate.py` |
 | Partial charging | Action = (station, charge level); level 0 = "just enough" |
 | Optimal comparison | Exact branch-and-bound solver, `utils/optimal_solver.py`, `evaluate.py --optimal` |
@@ -46,7 +53,10 @@ RL-Engine/
 │   └── make_example_maps.py # Rebuilds the two derived maps
 ├── models/
 │   ├── saved_weights/       # Current PPO model, checkpoints, VecNormalize stats, config
-│   └── archive/             # Older models (not compatible with the current env)
+│   ├── archive/
+│   │   ├── v1_full_charge/      # Full-charge-only model (does not run on the current env)
+│   │   └── v2_partial_charge/   # Partial charging, short observation (runs with graph_obs=False)
+│   └── experiments/no_curriculum/  # Curriculum control run (short observation)
 ├── tests/test_engine.py     # Sanity tests (mask safety, solver exactness, windows)
 ├── train.py                 # MaskablePPO training loop (+ curriculum)
 ├── evaluate.py              # Run trained agent + baselines + optimum, compare
@@ -87,10 +97,21 @@ the vehicle arrives at the station.
 | station_detour_dists  | (M,)   | Extra distance for each station detour            |
 | min_charge            | (M,)   | kWh a "just enough" charge at each station adds (÷cap) |
 | station_valid         | (M,)   | 1 if some charge level at station k is allowed    |
+| *Whole-graph view (`graph_obs=True`, default):* | | |
+| vehicle_xy            | (2,)   | Vehicle position, scaled to the map's bounding box |
+| station_xy            | (2M,)  | Every station's position, same scaling            |
+| legs_ahead            | (2H,)  | For each of the next H legs after the current one: length, cheapest station detour on it (0 past the route end) |
+| best_detour           | (M,)   | Smallest extra distance to use station k on **any** remaining leg (incl. return to depot) |
+| legs_until_best       | (M,)   | How many legs ahead that best chance is, squashed x/(x+10) |
+| price_at_best         | (M,)   | Station k's price at the estimated time the vehicle would get there |
+| energy_to_reach       | (M,)   | Energy to get to station k on that leg from here, driving direct (÷cap) |
 
-Total: 11 + 5M + M·K (M=6, K=4 → 65 dims). The size depends only on M and
-K, so one trained model handles visit orders of any length. Squashing
-(instead of clipping) keeps long routes distinguishable for the curriculum.
+Total: 11 + 5M + M·K + (2 + 2M + 2H + 4M) (M=6, K=4, H=5 → 113 dims; the
+old observation without the whole-graph view is the first 65). The
+per-station summaries cover the entire remaining route whatever its length,
+so the size depends only on M, K and H and one trained model handles visit
+orders of any length. Squashing (instead of clipping) keeps long routes
+distinguishable for the curriculum.
 
 ### Action masking
 At reset the env computes, backwards from the depot, `need[j]` — the least
@@ -144,7 +165,7 @@ best route found (marked not proven) on longer ones.
 Finding while building it: if detours that charge nothing were allowed, the
 optimum would sometimes drive through a station just to arrive at a cheaper
 hour — i.e. *waiting for cheap prices* has value. The mask forbids those
-detours; an explicit "wait at the station" action is a possible extension.
+detours.
 
 ## Baselines (for comparison)
 All baselines follow the same action mask as the agent, so none of them ever
@@ -211,8 +232,3 @@ network / longer look-ahead, reward shaping, or the "wait" action).
 curriculum — short-route gap 27.2% vs 30.7% (no windows), 33.4% vs 34.9%
 (windows); 30-customer routes $109.8 vs $111.4 (no windows), $122.5 vs $122.8
 (windows).
-
-## Not done yet
-- An explicit "wait for a cheaper hour" action (see the solver finding)
-- Stochastic / forecast prices (the proposal's noisy price model)
-- Service time at customers

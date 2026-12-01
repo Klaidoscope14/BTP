@@ -118,3 +118,62 @@ def test_set_visit_range():
     for _ in range(5):
         env.reset()
         assert 25 <= len(env.world.visit_order) <= 30
+
+
+def test_depot_return_is_the_last_leg():
+    for ep in range(10):
+        env = make(ep)
+        env.reset()
+        assert env.mandatory_sequence[-1] == MAP.depot.index
+        steps, done = 0, False
+        while not done:
+            _, _, done, _, info = env.step(_first_mask(env))
+            steps += 1
+        assert steps == len(env.world.visit_order) + 1
+        assert env.current_node_idx == MAP.depot.index
+        assert env.path[-1] == MAP.depot.index
+
+
+def _first_mask(env):
+    return int(np.flatnonzero(env.action_masks())[0])
+
+
+def test_graph_obs_size():
+    M, K, H = MAP.num_stations, 4, 5
+    assert make(0).obs_dim == 11 + 5 * M + M * K + 2 + 2 * M + 2 * H + 4 * M
+    assert make(0, route_horizon=3).obs_dim == 11 + 5 * M + M * K + 2 + 2 * M + 6 + 4 * M
+    assert make(0, graph_obs=False).obs_dim == 11 + 5 * M + M * K      # old layout
+
+
+def test_graph_features_see_the_whole_route():
+    """best_detour per station == brute-force minimum over every remaining leg
+    (the return to the depot included)."""
+    M = MAP.num_stations
+    rng = np.random.default_rng(1)
+    for ep in range(20):
+        env = make(ep, (4, 15))
+        env.reset()
+        w = env.world
+        seq = env.mandatory_sequence
+        max_dist = float(w.distance_matrix.max()) + 1e-6
+        off = 11 + 5 * M + M * env.price_lookahead + 2 + 2 * M + 2 * env.route_horizon
+        done = False
+        while not done:
+            obs = env._get_obs()
+            j0 = env.leg_index
+            for s in range(M):
+                sg = w.station_global_index(s)
+                want = min(w.dist(a, sg) + w.dist(sg, b) - w.dist(a, b)
+                           for a, b in zip([env.current_node_idx] + seq[j0:-1],
+                                           seq[j0:]))
+                assert obs[off + s] == pytest.approx(min(1.0, max(0.0, want) / max_dist),
+                                                     abs=1e-5)
+            _, _, done, _, _ = env.step(rng.choice(np.flatnonzero(env.action_masks())))
+
+
+def test_old_configs_keep_the_old_observation():
+    from envs.evrp_env import env_kwargs_from_config
+    ek = env_kwargs_from_config({"env_kwargs": {"price_lookahead": 4}})
+    assert ek["graph_obs"] is False
+    assert EVRPEnv(fixed_world=MAP, **ek).obs_dim == 65
+    assert "graph_obs" not in env_kwargs_from_config({})   # no model: env default

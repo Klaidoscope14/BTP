@@ -1,8 +1,11 @@
 # EVRP RL Engine — fixed-order charging optimizer
 
-The vehicle must visit a user-given list of customers **in that exact order**
-(not necessarily every customer on the map), on a map whose distances and
-station prices are fully known. A reinforcement-learning agent (MaskablePPO)
+The vehicle starts at the depot, must visit a user-given list of customers
+**in that exact order** (not necessarily every customer on the map) and then
+**return to the depot**, on a map whose distances and station prices are
+fully known — and the agent sees that whole map and the whole remaining
+route when it decides. Distances are straight lines between any two nodes
+(no road network). A reinforcement-learning agent (MaskablePPO)
 decides, for each leg, whether to drive straight to the next customer or
 detour to a charging station first — and **how much to charge** there — so
 that total distance and charging cost are as low as possible, optionally
@@ -12,10 +15,12 @@ See [PLAN.md](PLAN.md) for the full MDP.
 
 ## Setup
 ```bash
-pip install -r requirements.txt
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt pytest
 python -m pytest tests -q        # sanity tests, no training needed
 ```
-The scripts can be run from any directory.
+The scripts can be run from any directory (with the venv active).
 
 ## 1. Describe the map and route
 A map is a JSON file — see [examples/sample_map.json](examples/sample_map.json):
@@ -52,7 +57,9 @@ python train.py --map examples/sample_map.json --min-visit 4 --max-visit 12 --st
 Each training episode uses the same map with a random visit order, so the
 agent learns to handle whatever order a user gives it later. Useful options:
 `--charge-levels 0,0.25,0.5,0.75,1` (charge targets; `1` = full-only),
-`--stage-steps` (steps per curriculum stage), `--late-fixed` / `--late-per-hour`.
+`--stage-steps` (steps per curriculum stage), `--late-fixed` / `--late-per-hour`,
+`--route-horizon 5` (upcoming legs listed one by one in the observation),
+`--no-graph-obs` (old, shorter observation without the whole-graph view).
 Checkpoints, `vec_normalize.pkl` and `train_config.json` go to
 `models/saved_weights/` (each curriculum stage also gets a `stage<i>_<size>/` folder).
 
@@ -81,6 +88,15 @@ to ~12 customers per route; longer routes may hit its time limit
 (`--optimal-time`), in which case the best route found is reported as such.
 
 A model only works on maps with the same number of stations (and the same
-`--lookahead` and `--charge-levels`) it was trained with; any number of
-customers is fine. The pre-partial-charging model is kept in
-`models/archive/v1_full_charge/` for reference; it does not run on the current env.
+`--lookahead`, `--route-horizon` and `--charge-levels`) it was trained with;
+any number of customers is fine. Why: the network's input has one slot per
+station (its price, distance, position, ...), so a 6-station model has
+exactly 6 slots — a map with 7 stations doesn't fit, and on a different
+6-station map it would read the slots as the old stations. Moving or adding
+customers is fine because customers are not slots: they only enter through
+the route summaries. A new set of stations means retraining.
+
+Older models are kept in `models/archive/`: `v1_full_charge/` (does not run
+on the current env) and `v2_partial_charge/` (the previous model, without the
+whole-graph view; `evaluate.py --model models/archive/v2_partial_charge/ppo_evrp_final.zip
+--norm models/archive/v2_partial_charge/vec_normalize.pkl` still runs it).

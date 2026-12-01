@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np
 
-from envs.evrp_env import TEST_SEED_START, EVRPEnv
+from envs.evrp_env import TEST_SEED_START, EVRPEnv, env_kwargs_from_config
 from evaluate import BASELINES, load_agent, make_optimal_policy, run_episode
 from utils.world import load_world
 
@@ -66,7 +66,7 @@ def main():
 
     with open(os.path.join(args.dir, "train_config.json")) as f:
         cfg = json.load(f)
-    ek = cfg.get("env_kwargs", {"price_lookahead": cfg.get("lookahead", 4)})
+    ek = env_kwargs_from_config(cfg)
     world = load_world(args.map)
     vr = (args.min_visit, args.max_visit)
 

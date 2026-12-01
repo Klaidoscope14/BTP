@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
-from envs.evrp_env import DEFAULT_CHARGE_LEVELS, TEST_SEED_START, EVRPEnv
+from envs.evrp_env import TEST_SEED_START, EVRPEnv, env_kwargs_from_config
 from utils.world import load_world
 
 DEFAULT_MODEL = "models/saved_weights/ppo_evrp_final.zip"
@@ -197,8 +197,9 @@ def load_agent(model_path, norm_path, probe_env: EVRPEnv):
             f"Model {model_path} expects {expected} observation values and "
             f"{n_act} actions, but this map gives {probe_env.obs_dim} and "
             f"{probe_env.action_space.n}. Train with the same number of stations "
-            f"({probe_env.num_stations}), --lookahead and --charge-levels, or "
-            f"retrain: models from before partial charging are not compatible."
+            f"({probe_env.num_stations}), --lookahead, --charge-levels and "
+            f"observation type (graph_obs={probe_env.graph_obs}), or retrain: "
+            f"models from before partial charging are not compatible."
         )
     vec_norm = None
     if norm_path and os.path.exists(norm_path):
@@ -217,9 +218,7 @@ def env_settings(args) -> dict:
     if args.model and os.path.exists(cfg_path):
         with open(cfg_path) as f:
             cfg = json.load(f)
-    ek = dict(cfg.get("env_kwargs", {}))
-    ek.setdefault("price_lookahead", cfg.get("lookahead", 4))
-    ek.setdefault("charge_levels", cfg.get("charge_levels", list(DEFAULT_CHARGE_LEVELS)))
+    ek = env_kwargs_from_config(cfg)
     if args.lookahead is not None:
         ek["price_lookahead"] = args.lookahead
     if args.charge_levels is not None:

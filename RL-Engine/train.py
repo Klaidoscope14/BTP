@@ -47,7 +47,8 @@ from stable_baselines3.common.callbacks import CheckpointCallback
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecNormalize
 
-from envs.evrp_env import DEFAULT_CHARGE_LEVELS, EVAL_SEED_START, EVRPEnv
+from envs.evrp_env import (DEFAULT_CHARGE_LEVELS, DEFAULT_ROUTE_HORIZON,
+                           EVAL_SEED_START, EVRPEnv)
 from utils.world import load_world
 
 
@@ -59,6 +60,8 @@ def env_kwargs(args) -> dict:
         "charge_levels": args.charge_levels,
         "late_penalty_fixed": args.late_fixed,
         "late_penalty_per_hour": args.late_per_hour,
+        "graph_obs": not args.no_graph_obs,
+        "route_horizon": args.route_horizon,
     }
 
 
@@ -132,6 +135,12 @@ def main():
     parser.add_argument("--stage-min-frac", type=float, default=0.5,
                         help="Each stage samples routes of ceil(frac*size)..size customers")
     parser.add_argument("--lookahead", type=int, default=4, help="Hours of future prices observed")
+    parser.add_argument("--route-horizon", type=int, default=DEFAULT_ROUTE_HORIZON,
+                        help="Upcoming legs described one by one in the observation "
+                             "(the whole remaining route is always summarised per station)")
+    parser.add_argument("--no-graph-obs", action="store_true",
+                        help="Old observation: only the next two legs, no map layout or "
+                             "whole-route station view")
     parser.add_argument("--charge-levels", type=str,
                         default=",".join(str(l) for l in DEFAULT_CHARGE_LEVELS),
                         help="Target battery fractions a charge can stop at; 0 = just "
