@@ -24,7 +24,9 @@ struct Problem {
     prices: Vec<f64>,      // stations x 24, $/kWh by hour
     levels: Vec<f64>,      // charge levels (fractions of capacity), sorted
     cap: f64,
-    cons: f64,             // kWh per distance unit
+    cons: f64,             // base kWh per distance unit
+    rates: Vec<f64>,       // kWh per distance unit on each leg (load/speed, Track 3)
+    uniform: bool,         // every rate == cons (the original model)
     speed: f64,
     charge_rate: f64,      // kWh per hour
     dpc: f64,              // $ per distance unit
@@ -34,7 +36,11 @@ struct Problem {
     late_fixed: f64,
     late_per_hour: f64,
     clamp: bool,
-    station_to_end: Vec<f64>, // legs x stations: direct distance station -> end of route
+    e_station_to_end: Vec<f64>, // legs x stations: energy station -> end of route, direct
+    e_suffix: Vec<f64>,    // energy of the direct route after leg j
+    taper: bool,           // non-linear charging above the knee
+    knee: f64,             // taper_soc * capacity
+    taper_k: f64,          // (1 - taper_end_rate) / (capacity - knee)
     p_min: f64,            // cheapest price on the map (lower bound)
 }
 
@@ -64,6 +70,29 @@ impl Problem {
     fn energy_for_dist(&self, d: f64) -> f64 {
         d * self.cons
     }
+    /// `EVRPEnv.leg_energy`: distance d on leg `leg` (that leg's load and speed).
+    #[inline]
+    fn leg_energy(&self, d: f64, leg: usize) -> f64 {
+        d * self.rates[leg]
+    }
+    /// `World.charge_time`: hours to add `energy` kWh starting from `start` kWh.
+    fn charge_time(&self, energy: f64, start: f64) -> f64 {
+        if !self.taper {
+            return energy / self.charge_rate;
+        }
+        let knee = self.knee;
+        let end = start + energy;
+        let mut t = 0.0;
+        if start < knee {
+            t += (end.min(knee) - start) / self.charge_rate;
+        }
+        if end > knee {
+            let x0 = start.max(knee);
+            let k = self.taper_k;
+            t += ((1.0 - k * (x0 - knee)) / (1.0 - k * (end - knee))).ln() / (self.charge_rate * k);
+        }
+        t
+    }
     #[inline]
     fn price_at(&self, s: usize, t: f64) -> f64 {
         // Python: int(t % 24.0) % 24
@@ -73,10 +102,10 @@ impl Problem {
 
     fn charge_target(&self, s: usize, level: usize, leg: usize) -> f64 {
         let target = self.seq[leg];
-        let enough = self.energy_for_dist(self.d(self.stations[s], target)) + self.need[leg];
+        let enough = self.leg_energy(self.d(self.stations[s], target), leg) + self.need[leg];
         let mut goal = self.cap.min((self.levels[level] * self.cap).max(enough));
         if self.clamp {
-            let finish = self.energy_for_dist(self.station_to_end[leg * self.m() + s]);
+            let finish = self.e_station_to_end[leg * self.m() + s];
             goal = goal.min(enough.max(finish));
         }
         goal
@@ -102,7 +131,7 @@ impl Problem {
         let target = self.seq[leg];
         if action == 0 {
             let d = self.d(node, target);
-            let e = self.energy_for_dist(d);
+            let e = self.leg_energy(d, leg);
             if e > battery + ENV_EPS {
                 return None;
             }
@@ -117,8 +146,8 @@ impl Problem {
         let s_glob = self.stations[station];
         let d1 = self.d(node, s_glob);
         let d2 = self.d(s_glob, target);
-        let e1 = self.energy_for_dist(d1);
-        let e2 = self.energy_for_dist(d2);
+        let e1 = self.leg_energy(d1, leg);
+        let e2 = self.leg_energy(d2, leg);
         if e1 > battery + ENV_EPS {
             return None;
         }
@@ -130,7 +159,7 @@ impl Problem {
         }
         let energy = leave - b_station;
         let price = self.price_at(station, t_station);
-        let t_leave = t_station + energy / self.charge_rate;
+        let t_leave = t_station + self.charge_time(energy, b_station);
         let d = d1 + d2;
         let cost = d * self.dpc + price * energy;
         let arrival = t_leave + d2 / self.speed;
@@ -181,8 +210,13 @@ impl<'a> Search<'a> {
         if leg >= n_legs {
             return cost;
         }
-        let d = self.p.d(node, self.p.seq[leg]) + self.suffix[leg];
-        let energy = self.p.energy_for_dist(d);
+        let d0 = self.p.d(node, self.p.seq[leg]);
+        let d = d0 + self.suffix[leg];
+        let energy = if self.p.uniform {
+            self.p.energy_for_dist(d)
+        } else {
+            self.p.leg_energy(d0, leg) + self.p.e_suffix[leg]
+        };
         cost + d * self.p.dpc + (energy - battery).max(0.0) * self.p.p_min
     }
 
@@ -263,6 +297,8 @@ fn solve(problem: &Bound<'_, PyDict>) -> PyResult<(f64, Vec<usize>, bool, u64, f
         levels: get(problem, "levels")?,
         cap: get(problem, "cap")?,
         cons: get(problem, "cons")?,
+        rates: get(problem, "rates")?,
+        uniform: get(problem, "uniform")?,
         speed: get(problem, "speed")?,
         charge_rate: get(problem, "charge_rate")?,
         dpc: get(problem, "dpc")?,
@@ -272,7 +308,11 @@ fn solve(problem: &Bound<'_, PyDict>) -> PyResult<(f64, Vec<usize>, bool, u64, f
         late_fixed: get(problem, "late_fixed")?,
         late_per_hour: get(problem, "late_per_hour")?,
         clamp: get(problem, "clamp")?,
-        station_to_end: get(problem, "station_to_end")?,
+        e_station_to_end: get(problem, "e_station_to_end")?,
+        e_suffix: get(problem, "e_suffix")?,
+        taper: get(problem, "taper")?,
+        knee: get(problem, "knee")?,
+        taper_k: get(problem, "taper_k")?,
         p_min: get(problem, "p_min")?,
     };
     let n_legs = p.seq.len();
@@ -281,7 +321,9 @@ fn solve(problem: &Bound<'_, PyDict>) -> PyResult<(f64, Vec<usize>, bool, u64, f
         || p.need.len() != n_legs
         || p.tw_e.len() != n_legs
         || p.tw_l.len() != n_legs
-        || p.station_to_end.len() != n_legs * p.m()
+        || p.e_station_to_end.len() != n_legs * p.m()
+        || p.rates.len() != n_legs
+        || p.e_suffix.len() != n_legs
     {
         return Err(PyValueError::new_err("inconsistent problem sizes"));
     }

@@ -92,6 +92,8 @@ def _rust_problem(env, time_limit, max_nodes) -> dict:
         "levels": [float(l) for l in env.charge_levels],
         "cap": float(w.battery_capacity),
         "cons": float(w.consumption_per_dist),
+        "rates": [float(r) for r in env.leg_rate],
+        "uniform": bool(env.uniform_rate),
         "speed": float(w.speed),
         "charge_rate": float(w.charge_rate),
         "dpc": float(w.distance_cost_per_unit),
@@ -101,7 +103,13 @@ def _rust_problem(env, time_limit, max_nodes) -> dict:
         "late_fixed": float(env.late_penalty_fixed),
         "late_per_hour": float(env.late_penalty_per_hour),
         "clamp": bool(getattr(env, "clamp_to_finish", False)),
-        "station_to_end": np.asarray(env.station_to_end, dtype=np.float64).ravel().tolist(),
+        "e_station_to_end": np.asarray(env.e_station_to_end, dtype=np.float64).ravel().tolist(),
+        "e_suffix": [float(env.e_prefix[-1] - env.e_prefix[j + 1])
+                     for j in range(len(env.mandatory_sequence))],
+        "taper": bool(w.has_taper),
+        "knee": float(w.taper_soc * w.battery_capacity),
+        "taper_k": (float((1.0 - w.taper_end_rate) / (w.battery_capacity - w.taper_soc * w.battery_capacity))
+                    if w.has_taper else 0.0),
         "p_min": float(w.price_schedule.min()),
         "node": int(env.current_node_idx),
         "battery": float(env.battery),
@@ -134,11 +142,20 @@ def _solve_python(env, time_limit: float = 60.0,
     for j in range(n_legs - 2, -1, -1):
         suffix[j] = w.dist(seq[j], seq[j + 1]) + suffix[j + 1]
 
+    # energy of driving the rest of the route direct after leg j (per-leg rates)
+    e_suffix = [float(env.e_prefix[-1] - env.e_prefix[j + 1]) for j in range(n_legs)]
+
     def lower_bound(node, battery, leg, cost):
+        # detours only add distance and energy, so driving the rest direct and
+        # buying the missing energy at the cheapest price is a lower bound
         if leg >= n_legs:
             return cost
-        d = w.dist(node, seq[leg]) + suffix[leg]
-        energy = w.energy_for_dist(d)
+        d0 = w.dist(node, seq[leg])
+        d = d0 + suffix[leg]
+        if env.uniform_rate:
+            energy = w.energy_for_dist(d)
+        else:
+            energy = env.leg_energy(d0, leg) + e_suffix[leg]
         return cost + d * dpc + max(0.0, energy - battery) * p_min
 
     best = SolveResult(float("inf"))

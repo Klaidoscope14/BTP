@@ -460,3 +460,176 @@ def test_station_encoder_save_load_roundtrip(tmp_path):
             a2, _ = loaded.predict(obs, action_masks=m, deterministic=True)
             assert int(a1) == int(a2)
             obs, _, done, _, _ = env.step(int(a1))
+
+
+# ── Track 3: load/speed-dependent energy and non-linear charging ────────────
+PHYSICS = {"load_factor": 0.4, "payload_capacity": 2000.0, "taper_soc": 0.8,
+           "taper_end_rate": 0.25, "aero_share": 0.3, "speed_ref": 1.2}
+
+
+def physics_map(seed=0, params=PHYSICS, demand=(20.0, 120.0)):
+    """The sample map with random customer demands and physics switched on."""
+    spec = world_to_dict(MAP)
+    rng = np.random.default_rng(seed)
+    for c in spec["customers"]:
+        c["demand"] = float(np.round(rng.uniform(*demand), 1))
+    spec["params"].update(params)
+    return world_from_dict(spec)
+
+
+def pmake(ep, k=(4, 10), params=PHYSICS, **kw):
+    return EVRPEnv(fixed_world=physics_map(ep, params), randomize_order=True, visit_range=k,
+                   world_seed_pool=[1000 + ep], **kw)
+
+
+def test_default_physics_is_the_original_model():
+    from utils.world import WORLD_PARAMS
+    env = make(0)
+    env.reset()
+    assert env.uniform_rate
+    assert env.leg_rate == [MAP.consumption_per_dist] * len(env.mandatory_sequence)
+    assert not MAP.has_taper and MAP.speed_factor() == 1.0
+    for e in (0.0, 3.7, 55.0):
+        assert MAP.charge_time(e, 20.0) == e / MAP.charge_rate
+    assert {k: WORLD_PARAMS[k] for k in PHYSICS} == {
+        "load_factor": 0.0, "payload_capacity": 1000.0, "taper_soc": 1.0,
+        "taper_end_rate": 1.0, "aero_share": 0.0, "speed_ref": 0.0}
+
+
+def test_leg_loads_and_rates():
+    w = physics_map(1)
+    from utils.world import with_visit_order
+    w = with_visit_order(w, ["C03", "C07", "C01"])
+    dem = [w.demand(i) for i in w.visit_order]
+    loads = w.leg_loads()
+    assert loads == pytest.approx([sum(dem), dem[1] + dem[2], dem[2], 0.0])
+    rates = w.leg_rates()
+    fs = w.speed_factor()
+    assert fs == pytest.approx((1 - 0.3) + 0.3 * (MAP.speed / 1.2) ** 2)
+    for load, r in zip(loads, rates):
+        assert r == pytest.approx(MAP.consumption_per_dist * (1 + 0.4 * load / 2000) * fs)
+    assert rates == sorted(rates, reverse=True)       # lighter after every delivery
+
+
+def test_charge_time_matches_numerical_integration():
+    w = physics_map(0)
+    cap, rate = w.battery_capacity, w.charge_rate
+    knee = w.taper_soc * cap
+
+    def power(b):
+        if b < knee:
+            return rate
+        return rate * (1 - (1 - w.taper_end_rate) * (b - knee) / (cap - knee))
+
+    for start, energy in [(10, 30), (10, 80), (70, 25), (85, 15), (0, 100), (95, 5), (40, 0)]:
+        xs = np.linspace(start, start + energy, 200001)
+        numeric = np.trapezoid(1.0 / np.array([power(b) for b in xs]), xs) if energy else 0.0
+        assert w.charge_time(energy, start) == pytest.approx(numeric, rel=1e-6, abs=1e-9)
+    # additive: charging in two steps takes as long as in one
+    assert w.charge_time(30, 60) + w.charge_time(10, 90) == pytest.approx(w.charge_time(40, 60))
+    # the last 20% is slower than the first 20%
+    assert w.charge_time(20, 80) > w.charge_time(20, 0)
+
+
+def test_payload_and_taper_validation():
+    spec = world_to_dict(MAP)
+    for c in spec["customers"]:
+        c["demand"] = 200.0
+    spec["params"]["payload_capacity"] = 500.0
+    with pytest.raises(ValueError, match="payload"):
+        world_from_dict(spec, visit_order=["C01", "C02", "C03"])
+    world_from_dict(spec, visit_order=["C01", "C02"])            # 400 <= 500
+    spec["params"]["taper_soc"] = 0.0
+    with pytest.raises(ValueError, match="taper"):
+        world_from_dict(spec, visit_order=["C01"])
+
+
+def test_physics_json_roundtrip():
+    w = physics_map(2)
+    w2 = world_from_dict(world_to_dict(w))
+    assert np.array_equal(w.demands, w2.demands)
+    for k in PHYSICS:
+        assert getattr(w2, k) == getattr(w, k)
+    assert w2.leg_rates() == w.leg_rates()
+
+
+@pytest.mark.parametrize("tw", ["off", "random"])
+def test_physics_masked_random_play_never_dies(tw):
+    rng = np.random.default_rng(1)
+    for ep in range(60):
+        env = pmake(ep, (4, 15), time_windows=tw)
+        env.reset()
+        assert not env.uniform_rate
+        done = False
+        while not done:
+            obs, _, done, _, info = env.step(rng.choice(np.flatnonzero(env.action_masks())))
+            assert env.observation_space.contains(obs)
+        assert not info.get("dead")
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.parametrize("tw", ["off", "random"])
+def test_physics_solver_matches_brute_force(tw, backend):
+    for ep in range(10):
+        env = pmake(ep, (2, 3), time_windows=tw)
+        res = solve_optimal(env, backend=backend)
+        assert res.proven
+        assert res.cost == pytest.approx(brute_force(env), abs=1e-6)
+        info = {}
+        for a in res.actions:
+            _, _, _, _, info = env.step(a)
+        assert info["objective"] == pytest.approx(res.cost, abs=1e-6)
+
+
+def test_heavier_van_needs_more_energy():
+    """Same routes, same plan (go direct when possible): more load -> more kWh."""
+    for ep in range(10):
+        light = pmake(ep, params={**PHYSICS, "load_factor": 0.0})
+        heavy = pmake(ep, params={**PHYSICS, "load_factor": 0.6})
+        light.reset()
+        heavy.reset()
+        assert sum(heavy.leg_rate) > sum(light.leg_rate)
+        assert all(h >= l for h, l in zip(heavy.min_battery_on_arrival,
+                                          light.min_battery_on_arrival))
+
+
+def test_tapered_charging_takes_longer():
+    """Same plan with and without the taper: same energy and cost, later arrival."""
+    for ep in range(10):
+        lin = pmake(ep, params={**PHYSICS, "taper_soc": 1.0, "taper_end_rate": 1.0})
+        tap = pmake(ep)
+        lin.reset()
+        tap.reset()
+        while lin.leg_index < len(lin.mandatory_sequence):
+            mask = lin.action_masks() & tap.action_masks()
+            a = int(np.flatnonzero(mask)[-1])           # fullest charge both allow
+            r1 = lin.simulate(lin.current_node_idx, lin.battery, lin.time, lin.leg_index, a)
+            r2 = tap.simulate(tap.current_node_idx, tap.battery, lin.time, tap.leg_index, a)
+            assert r2.energy_charged == pytest.approx(r1.energy_charged)
+            assert r2.arrival >= r1.arrival - 1e-9
+            lin.step(a)
+            tap.step(a)
+            tap.time = lin.time                         # compare legs, not drift
+
+
+@pytest.mark.skipif("rust" not in BACKENDS, reason="rust/evrp_core not built")
+@pytest.mark.parametrize("kw", [dict(), dict(time_windows="random"),
+                                dict(clamp_to_finish=False, time_windows="random")])
+def test_physics_rust_solver_equals_python(kw):
+    for ep in range(20):
+        _rust_vs_python(pmake(ep, (3, 11), **kw))
+
+
+@pytest.mark.skipif("rust" not in BACKENDS, reason="rust/evrp_core not built")
+def test_physics_random_maps_rust_and_mid_route():
+    rng = np.random.default_rng(4)
+    for ep in range(15):
+        env = EVRPEnv(num_customers=12, num_stations=5, num_visit=int(rng.integers(3, 10)),
+                      world_seed_pool=[6000 + ep], time_windows="random", tw_prob=0.5,
+                      demand_range=(10, 150), world_params=PHYSICS)
+        env.reset()
+        assert env.world.demands is not None and not env.uniform_rate
+        for _ in range(int(rng.integers(0, 3))):
+            if env.leg_index < len(env.mandatory_sequence) - 1:
+                env.step(int(rng.choice(np.flatnonzero(env.action_masks()))))
+        _rust_vs_python(env)

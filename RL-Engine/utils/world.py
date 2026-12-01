@@ -18,7 +18,8 @@ JSON format accepted by load_world / world_from_dict:
     {
       "depot":     {"name": "Depot", "x": 0, "y": 0},
       "customers": [{"name": "C01", "x": 12.5, "y": -3.0,
-                     "window": [8.0, 20.5]}, ...],     # optional time window
+                     "window": [8.0, 20.5],            # optional time window
+                     "demand": 120}, ...],             # optional load (kg)
 
       "stations":  [{"name": "S1", "x": 20, "y": 5,
                      "prices": [24 hourly $/kWh values]}, ...],
@@ -33,6 +34,15 @@ Time windows: "window": [earliest, latest] in hours since 00:00 of day 0
 noon is 36.0). Arriving before `earliest` means waiting; arriving after
 `latest` is late (penalised by the env). Customers without a window can be
 served at any time.
+
+Physics (Track 3; the defaults switch all of it off):
+  - load-dependent energy: the vehicle leaves carrying every remaining
+    customer's "demand"; consumption per unit distance is multiplied by
+    1 + load_factor * load / payload_capacity
+  - speed-dependent energy: multiplied by
+    (1 - aero_share) + aero_share * (speed / speed_ref)^2
+  - non-linear charging: full charge_rate below taper_soc * capacity, then
+    falling linearly to taper_end_rate * charge_rate at a full battery
 """
 
 from __future__ import annotations
@@ -54,7 +64,16 @@ WORLD_PARAMS = {
     "speed": 1.5,                    # distance units per hour
     "distance_cost_per_unit": 0.03,  # $ per distance unit (wear and tear)
     "start_time": 6.0,               # hour of day the vehicle leaves the depot
+    # physics (Track 3); these defaults reproduce the original model exactly
+    "payload_capacity": 1000.0,      # kg the vehicle can carry
+    "load_factor": 0.0,              # extra consumption at full payload (0.25 = +25%)
+    "aero_share": 0.0,               # share of consumption that grows with speed^2
+    "speed_ref": 0.0,                # speed consumption_per_dist was measured at (0 = speed)
+    "taper_soc": 1.0,                # charging slows down above this state of charge
+    "taper_end_rate": 1.0,           # charge rate at a full battery, as a share of charge_rate
 }
+PHYSICS_PARAMS = ("payload_capacity", "load_factor", "aero_share", "speed_ref",
+                  "taper_soc", "taper_end_rate")
 DEFAULT_PRICE_MIN = 0.06
 DEFAULT_PRICE_MAX = 0.40
 
@@ -79,6 +98,8 @@ class World:
     all_nodes: List[Node] = field(default_factory=list)
     # (num_customers, 2) [earliest, latest] per customer, or None (no windows)
     windows: Optional[np.ndarray] = None
+    # (num_customers,) load delivered to each customer, or None (all zero)
+    demands: Optional[np.ndarray] = None
 
     battery_capacity: float = WORLD_PARAMS["battery_capacity"]
     consumption_per_dist: float = WORLD_PARAMS["consumption_per_dist"]
@@ -86,6 +107,12 @@ class World:
     speed: float = WORLD_PARAMS["speed"]
     distance_cost_per_unit: float = WORLD_PARAMS["distance_cost_per_unit"]
     start_time: float = WORLD_PARAMS["start_time"]
+    payload_capacity: float = WORLD_PARAMS["payload_capacity"]
+    load_factor: float = WORLD_PARAMS["load_factor"]
+    aero_share: float = WORLD_PARAMS["aero_share"]
+    speed_ref: float = WORLD_PARAMS["speed_ref"]
+    taper_soc: float = WORLD_PARAMS["taper_soc"]
+    taper_end_rate: float = WORLD_PARAMS["taper_end_rate"]
     price_min: float = DEFAULT_PRICE_MIN
     price_max: float = DEFAULT_PRICE_MAX
 
@@ -122,10 +149,76 @@ class World:
         return self.battery_capacity / self.consumption_per_dist
 
     def energy_for_dist(self, d: float) -> float:
+        """Energy for distance d at the base rate (no load, reference speed).
+        Legs of a route use leg_rates() instead."""
         return d * self.consumption_per_dist
 
-    def charge_time(self, energy: float) -> float:
-        return energy / self.charge_rate
+    # ── physics (Track 3) ────────────────────────────────────────────────
+    def demand(self, customer: int) -> float:
+        return 0.0 if self.demands is None else float(self.demands[customer])
+
+    def speed_factor(self, speed: Optional[float] = None) -> float:
+        """Consumption multiplier for driving at `speed` (default: the
+        vehicle's speed). Exactly 1.0 when aero_share is 0 or speed is the
+        reference speed."""
+        v = self.speed if speed is None else speed
+        ref = self.speed_ref if self.speed_ref > 0 else self.speed
+        if self.aero_share == 0.0 or v == ref:
+            return 1.0
+        return (1.0 - self.aero_share) + self.aero_share * (v / ref) ** 2
+
+    def load_factor_at(self, load: float) -> float:
+        """Consumption multiplier when carrying `load` (exactly 1.0 when
+        load_factor is 0 or the vehicle is empty)."""
+        if self.load_factor == 0.0 or load == 0.0:
+            return 1.0
+        return 1.0 + self.load_factor * load / self.payload_capacity
+
+    def leg_loads(self) -> List[float]:
+        """Load carried on each leg of the route: leg j ends at the j-th
+        customer of the visit order (the last leg is the return to the depot,
+        empty). The vehicle leaves the depot with every customer's demand."""
+        dem = [self.demand(i) for i in self.visit_order]
+        loads, left = [], float(sum(dem))
+        for d in dem:
+            loads.append(left)
+            left -= d
+        loads.append(0.0)
+        return loads
+
+    def leg_rates(self) -> List[float]:
+        """kWh per distance unit on each leg of the route (see leg_loads).
+        Exactly consumption_per_dist on every leg when the physics is off."""
+        fs = self.speed_factor()
+        out = []
+        for load in self.leg_loads():
+            f = self.load_factor_at(load) * fs
+            out.append(self.consumption_per_dist if f == 1.0 else self.consumption_per_dist * f)
+        return out
+
+    @property
+    def has_taper(self) -> bool:
+        return self.taper_soc < 1.0 and self.taper_end_rate < 1.0
+
+    def charge_time(self, energy: float, start: float = 0.0) -> float:
+        """Hours to add `energy` kWh to a battery holding `start` kWh.
+        Full charge_rate below the knee (taper_soc * capacity), then a rate
+        falling linearly to taper_end_rate * charge_rate at a full battery;
+        above the knee the time is the closed-form integral of 1 / rate."""
+        rate = self.charge_rate
+        if not self.has_taper:
+            return energy / rate
+        cap = self.battery_capacity
+        knee = self.taper_soc * cap
+        end = start + energy
+        t = 0.0
+        if start < knee:
+            t += (min(end, knee) - start) / rate
+        if end > knee:
+            x0 = max(start, knee)
+            k = (1.0 - self.taper_end_rate) / (cap - knee)
+            t += math.log((1.0 - k * (x0 - knee)) / (1.0 - k * (end - knee))) / (rate * k)
+        return t
 
     @property
     def has_windows(self) -> bool:
@@ -144,14 +237,20 @@ class World:
     def validate(self) -> None:
         """Raise ValueError if some leg can't be driven even on a full battery
         and with the best possible station detour."""
+        if not 0.0 < self.taper_soc <= 1.0 or not 0.0 < self.taper_end_rate <= 1.0:
+            raise ValueError("taper_soc and taper_end_rate must be in (0, 1]")
+        load = sum(self.demand(i) for i in self.visit_order)
+        if load > self.payload_capacity + 1e-9:
+            raise ValueError(f"The visit order carries {load:g} of demand but the "
+                             f"payload capacity is {self.payload_capacity:g}.")
         seq = ([self.depot.index] + [self.customers[i].index for i in self.visit_order]
                + [self.depot.index])
-        for a, b in zip(seq, seq[1:]):
-            if self.energy_for_dist(self.dist(a, b)) <= self.battery_capacity:
+        for (a, b), rate in zip(zip(seq, seq[1:]), self.leg_rates()):
+            if self.dist(a, b) * rate <= self.battery_capacity:
                 continue
             ok = any(
-                self.energy_for_dist(self.dist(a, s.index)) <= self.battery_capacity
-                and self.energy_for_dist(self.dist(s.index, b)) <= self.battery_capacity
+                self.dist(a, s.index) * rate <= self.battery_capacity
+                and self.dist(s.index, b) * rate <= self.battery_capacity
                 for s in self.stations
             )
             if not ok:
@@ -167,7 +266,7 @@ class World:
 # ──────────────────────────────────────────────────────────────────────────
 
 def _build_world(depot, customers, stations, visit_order, price_schedule,
-                 params: Optional[dict] = None, windows=None) -> World:
+                 params: Optional[dict] = None, windows=None, demands=None) -> World:
     all_nodes = [depot] + customers + stations
     for i, node in enumerate(all_nodes):
         node.index = i
@@ -195,6 +294,7 @@ def _build_world(depot, customers, stations, visit_order, price_schedule,
         price_min=min(DEFAULT_PRICE_MIN, float(price_schedule.min())),
         price_max=max(DEFAULT_PRICE_MAX, float(price_schedule.max())),
         windows=None if windows is None else np.asarray(windows, dtype=np.float64),
+        demands=None if demands is None else np.asarray(demands, dtype=np.float64),
         **p,
     )
 
@@ -215,8 +315,13 @@ def generate_world(
     seed: Optional[int] = None,
     battery_capacity: float = WORLD_PARAMS["battery_capacity"],
     consumption_per_dist: float = WORLD_PARAMS["consumption_per_dist"],
+    demand_range: Optional[Sequence[float]] = None,
+    params: Optional[dict] = None,
 ) -> World:
-    """Random synthetic map with a random visit order over `num_visit` customers."""
+    """Random synthetic map with a random visit order over `num_visit` customers.
+    demand_range=(lo, hi) also draws a demand per customer (Track 3), scaled
+    down if the visited customers would exceed the payload; `params` overrides
+    any other WORLD_PARAMS (e.g. load_factor, taper_soc)."""
     rng = random.Random(seed)
     if num_visit is None:
         num_visit = num_customers
@@ -237,11 +342,25 @@ def generate_world(
     visit_order = rng.sample(range(num_customers), num_visit)
     rng.shuffle(visit_order)
 
+    p = {"battery_capacity": battery_capacity, "consumption_per_dist": consumption_per_dist,
+         **(params or {})}
+    demands = None
+    if demand_range is not None:
+        # separate stream, so maps without demands are unchanged
+        drng = np.random.default_rng([seed if seed is not None else 0, 7])
+        demands = drng.uniform(demand_range[0], demand_range[1], num_customers)
+        cap = float(p.get("payload_capacity", WORLD_PARAMS["payload_capacity"]))
+        total = demands[visit_order].sum()
+        if total > cap:
+            demands *= cap / total
+        demands = np.round(demands, 1)
+        while demands[visit_order].sum() > cap:      # rounding up can overshoot
+            demands[visit_order] = np.floor(demands[visit_order] * 0.999 * 10) / 10
+
     return _build_world(
         depot, customers, stations, visit_order,
         random_price_schedule(num_stations, seed),
-        params={"battery_capacity": battery_capacity,
-                "consumption_per_dist": consumption_per_dist},
+        params=p, demands=demands,
     )
 
 
@@ -298,6 +417,12 @@ def world_from_dict(spec: dict, visit_order: Optional[Sequence] = None) -> World
         else:
             prices.append(fallback[i].tolist())
 
+    demands = None
+    if any("demand" in c for c in spec["customers"]):
+        demands = [float(c.get("demand", 0.0)) for c in spec["customers"]]
+        if min(demands) < 0:
+            raise ValueError("Customer demands must be >= 0")
+
     windows = None
     if any("window" in c for c in spec["customers"]):
         windows = []
@@ -312,7 +437,7 @@ def world_from_dict(spec: dict, visit_order: Optional[Sequence] = None) -> World
     order = _resolve_order(customers, order_spec)
 
     w = _build_world(depot, customers, stations, order, prices, spec.get("params"),
-                     windows)
+                     windows, demands)
     w.validate()
     return w
 
@@ -335,6 +460,8 @@ def world_to_dict(world: World) -> dict:
         e, l = world.window(i)
         if np.isfinite(l):
             d["window"] = [round(e, 2), round(l, 2)]
+        if world.demands is not None:
+            d["demand"] = float(world.demands[i])
         customers.append(d)
     return {
         "depot": {"name": world.depot.name, "x": world.depot.x, "y": world.depot.y},
@@ -343,7 +470,9 @@ def world_to_dict(world: World) -> dict:
                       "prices": [round(float(p), 3) for p in world.price_schedule[i]]}
                      for i, s in enumerate(world.stations)],
         "visit_order": [world.customers[i].name for i in world.visit_order],
-        "params": {k: getattr(world, k) for k in WORLD_PARAMS},
+        # physics params only when switched on, so older map files stay unchanged
+        "params": {k: getattr(world, k) for k in WORLD_PARAMS
+                   if k not in PHYSICS_PARAMS or getattr(world, k) != WORLD_PARAMS[k]},
     }
 
 

@@ -35,7 +35,7 @@ and deadlines the interactions between legs get stronger still.
 | Partial charging | Action = (station, charge level); level 0 = "just enough" |
 | Optimal comparison | Exact branch-and-bound solver, `utils/optimal_solver.py`, `evaluate.py --optimal` |
 | Bigger routes step by step | `train.py --curriculum 5,15,30` on `examples/large_map.json` |
-| Current model (v5) | Whole-graph agent warm-started from the short-view model (`train.py --init-from`), `models/saved_weights/` |
+| Current model (v6) | Shared station encoder: every station goes through the same small network, so one model runs on maps with any number of stations (up to 12) in any order (`train.py --station-encoder`), `models/saved_weights/` |
 | Delivery time windows | `"window": [earliest, latest]` per customer; waiting + lateness penalty + time-aware mask |
 
 ## Architecture
@@ -54,16 +54,20 @@ RL-Engine/
 │   ├── large_map.json       # 40-customer version (same stations) for the curriculum
 │   └── make_example_maps.py # Rebuilds the two derived maps
 ├── models/
-│   ├── saved_weights/       # Current model: v5 (+ VecNormalize stats, config, stage models)
+│   ├── saved_weights/       # Current model: v6 (+ VecNormalize stats, config, stage models)
 │   ├── archive/
 │   │   ├── v1_full_charge/      # Full-charge-only model (does not run on the current env)
 │   │   ├── v2_partial_charge/   # Partial charging, next-two-legs view, no clamp
-│   │   └── v3_graph_detour/     # Whole-graph view organised by detour, no clamp
+│   │   ├── v3_graph_detour/     # Whole-graph view organised by detour, no clamp
+│   │   └── v5_whole_graph/      # Previous model: whole graph by price, clamp, warm start
 │   └── experiments/         # Every other trained model (see "Model versions" below)
+├── policies/
+│   └── station_encoder.py   # v6 policy: shared per-station network (DeepSets / attention)
 ├── rust/evrp_core/          # Exact solver in Rust (PyO3), same algorithm, ~100x faster
 ├── benchmarks/profile_engine.py  # Where the time goes (env, agent, training, eval, solver)
-├── cloud/                   # Scripts + guide for running many trainings on AWS spot
-├── tests/test_engine.py     # Sanity tests (mask safety, solver exactness, windows, clamp, warm start)
+├── cloud/                   # AWS spot: cloud_jobs.sh (train + evaluate), cloud_eval.sh (evaluate only)
+├── tests/test_engine.py     # Sanity tests (mask safety, solver exactness, windows, clamp, warm start,
+│                            #   station slots, permutation invariance)
 ├── train.py                 # MaskablePPO training loop (+ curriculum)
 ├── evaluate.py              # Run trained agent + baselines + optimum, compare
 ├── learning_curve.py        # Cost / gap to optimum vs training steps
@@ -129,6 +133,24 @@ per-station summary picks each station's leg by **detour distance**
 The summaries cover the whole remaining route whatever its length, so one
 model handles visit orders of any length. Squashing (instead of clipping)
 keeps long routes distinguishable for the curriculum.
+
+### Station-encoder layout (v6, `station_encoder=True`)
+The same features, regrouped so that every station is one row:
+
+    [ global (27) | slot 0 (16) | slot 1 (16) | ... | slot 11 (16) ]
+
+- **global** = the 11 base values, vehicle (x, y), the next H=5 legs (2 each)
+  and the 4-value route summary.
+- **each slot** = current price, arrival price, next K=4 hourly prices, detour,
+  "just enough" charge, valid, station (x, y), reach price, reach legs ahead,
+  reach detour, later price, and a *present* flag (1 = real station,
+  0 = padding).
+
+There are `max_stations=12` slots (219 inputs). A map with fewer stations
+leaves the extra slots empty, and their actions are always masked out. The
+action space is 1 + 12·L whatever the map. Every feature is already in [0, 1],
+so observation normalisation is switched off: per-slot statistics would make
+the model depend on which slot a station sits in.
 
 ### Action masking
 At reset the env computes, backwards from the depot, `need[j]` — the least
@@ -236,15 +258,23 @@ be finished on the current battery. They charge as full as the mask allows
 | v4 | + whole graph, summarised by price (117) | `models/experiments/v4_*` |
 | v2 + clamp | v2 retrained with the clamp | `models/experiments/v2_clamp/` (+ `v2c_s1`, `v2c_s2`) |
 | v4 + clamp | v4 retrained with the clamp | `models/experiments/v4_clamp/` (+ `v4c_s1`, `v4c_s2`) |
-| **v5** (current) | v4 + clamp, **warm-started from v2 + clamp**, curriculum, seed 1 | `models/saved_weights/` (other seed: `experiments/warm_cur_s42`) |
+| v5 | v4 + clamp, **warm-started from v2 + clamp**, curriculum, seed 1 | `models/archive/v5_whole_graph/` (other seed: `experiments/warm_cur_s42`) |
+| **v6** (current) | Same information as v5, but through a **shared station encoder** (DeepSets), 12 station slots, known map, 4M steps, seed 1 | `models/saved_weights/` (run 2 name: `enc_ds_known_s1`) |
+| v6 variants | Encoder also trained on random maps with 3–10 stations (`enc_ds_s1/s2`), attention encoder (`enc_att_s1/s2`) | `models/experiments/enc_*` |
 
-All were trained with `--map examples/large_map.json --curriculum 5,15,30
+v1–v5 were trained with `--map examples/large_map.json --curriculum 5,15,30
 --steps 2000000 --tw-prob 0.5 --envs 8`. v5 is built in two steps:
 ```bash
 python train.py --map examples/large_map.json --curriculum 5,15,30 --steps 2000000 \
     --tw-prob 0.5 --envs 8 --subproc --no-graph-obs --save-dir models/experiments/v2_clamp
 python train.py --map examples/large_map.json --curriculum 5,15,30 --steps 2000000 \
     --tw-prob 0.5 --envs 8 --subproc --init-from models/experiments/v2_clamp --seed 1
+```
+v6 is trained from scratch in one step:
+```bash
+python train.py --map examples/large_map.json --curriculum 5,15,30 --steps 4000000 \
+    --tw-prob 0.5 --envs 8 --subproc --station-encoder --max-stations 12 \
+    --encoder deepsets --map-mix 0 --seed 1
 ```
 
 ### Test results (held-out routes, clamp on for every method)
@@ -254,7 +284,8 @@ over the exact optimum of each route):
 | Method | Cost, no windows | Gap | Cost, windows | Gap | Late |
 |---|---|---|---|---|---|
 | Optimal (exact) | $22.42 | 0% | $25.53 | 0% | 0.1% |
-| **PPO v5** | **$26.24** | **16.0%** | **$32.75** | **25.3%** | 0.2% |
+| **PPO v6** | **$25.16** | **10.2%** | **$31.49** | **20.8%** | 0.2% |
+| PPO v5 | $26.24 | 16.0% | $32.75 | 25.3% | 0.2% |
 | PPO v2 + clamp | $27.82 | 21.3% | $36.34 | 36.8% | 1.0% |
 | PPO v4 + clamp | $31.32 | 37.9% | $39.01 | 48.4% | 1.5% |
 | Smart rule-based | $30.89 | 35.4% | $38.05 | 47.0% | 1.0% |
@@ -265,7 +296,8 @@ Long routes (large map, 25–30 customers, 50 routes; too long to solve exactly)
 
 | Method | Cost, no windows | Cost, windows |
 |---|---|---|
-| **PPO v5** | **$102.49** | **$119.81** |
+| **PPO v6** | **$99.77** | **$117.16** |
+| PPO v5 | $102.49 | $119.81 |
 | PPO v4 + clamp | $103.76 | $121.41 |
 | PPO v2 + clamp | $110.02 | $122.50 |
 | Smart rule-based | $123.77 | $134.49 |
@@ -278,12 +310,30 @@ With the Rust solver every long route is now solved to proven optimality
 | Long routes, gap to optimum | No windows | Windows |
 |---|---|---|
 | Optimal (exact) | $82.10 (0%) | $91.30 (0%) |
-| **PPO v5** | $102.49 (**25.0%**) | $119.81 (**30.9%**) |
+| **PPO v6** | $99.77 (**21.4%**) | $117.16 (**28.7%**) |
+| PPO v5 | $102.49 (25.0%) | $119.81 (30.9%) |
 | Smart rule-based | $123.77 (51.2%) | $134.49 (48.1%) |
 | Greedy cheapest | $142.38 (73.3%) | $152.28 (67.3%) |
 
-v5 closes about half of the gap the best rule-based method leaves on long
+v6 closes more than half of the gap the best rule-based method leaves on long
 routes; there is still a lot of room.
+
+**Maps the model never saw** (random 40-customer maps, routes of 15 customers,
+50 routes per column, test seeds; every route solved to proven optimality).
+v5 has exactly 6 station slots, so it runs only on the 6-station maps:
+
+| Gap to optimum | 4 stations | 6 stations | 8 stations | 12 stations |
+|---|---|---|---|---|
+| Optimal (exact) | $44.91 | $42.78 | $40.99 | $40.56 |
+| **PPO v6** | **19.0%** | **17.8%** | **15.7%** | **10.9%** |
+| PPO v5 | — | 29.2% | — | — |
+| Smart rule-based | 50.2% | 47.8% | 41.3% | 35.1% |
+| Greedy cheapest | 69.4% | 60.5% | 52.6% | 41.6% |
+
+v6 was trained on one 6-station map only, yet it keeps most of its edge on
+maps with other layouts and other station counts. With more stations the gap
+shrinks for every method: there is almost always a cheap station near the
+route.
 
 (Before the clamp the baselines and optimum were higher — e.g. optimum $22.80,
 smart rule-based $35.33 on short routes — so these tables are not comparable
@@ -321,6 +371,171 @@ seed fails on long routes with windows ($164), which is why several seeds matter
 The eight runs of the seed check and warm starts ran together on one AWS
 spot instance (c8g.48xlarge) in about 16 minutes for about $0.60;
 see `cloud/README.md`.
+
+## Track 2: shared station encoder (v6)
+
+### Why
+Up to v5 the network had one input slot per station. A 6-station model only
+runs on 6-station maps, and on a different 6-station map it reads the slots as
+the old stations. A new set of stations meant retraining.
+
+### How (`policies/station_encoder.py`)
+```
+global features ─► glob MLP ────────────────────────────────┐
+station rows ─► shared station MLP ─► embeddings ─► mean + max over real stations
+                    (attention variant: one self-attention layer first)   │
+                                                                          ▼
+                          trunk_pi ─► context ─► "go direct" score
+                               context + each station's embedding
+                                 ─► shared head ─► that station's charge-level scores
+                          trunk_vf ─► value
+```
+Every station goes through the **same** network, and pooling ignores order, so:
+- permuting the stations permutes the station scores the same way and leaves
+  the value and the "go direct" score unchanged (unit test with
+  `utils.world.permute_stations`);
+- padded slots are ignored by pooling and attention, and their actions are
+  masked, so one model runs on maps with 1–12 stations.
+
+### Runs (AWS run 2: 5 models × 4M steps, curriculum 5,15,30, windows on half the routes)
+| Model | Encoder | Training maps |
+|---|---|---|
+| `enc_ds_known_s1` → **v6** | DeepSets | known map only (`--map-mix 0`) |
+| `enc_ds_s1`, `enc_ds_s2` | DeepSets | half the envs on random maps with 3–10 stations (`--map-mix 0.5`) |
+| `enc_att_s1`, `enc_att_s2` | self-attention | half on random maps |
+
+Validation routes (cost, used for choosing; v5 for reference):
+
+| Model | Short | Short + windows | Long | Long + windows | Sum |
+|---|---|---|---|---|---|
+| v5 | 26.59 | 33.49 | 103.94 | 123.70 | 287.72 |
+| **enc_ds_known_s1 (v6)** | 25.70 | 31.34 | 100.08 | **120.18** | **277.30** |
+| enc_ds_s2 | 25.75 | **30.74** | 100.59 | 122.04 | 279.08 |
+| enc_att_s1 | 25.62 | 30.96 | 102.39 | 122.18 | 281.15 |
+| enc_att_s2 | 25.91 | 31.96 | 102.73 | 120.70 | 281.30 |
+| enc_ds_s1 | **25.58** | 33.15 | **99.37** | 126.66 | 284.76 |
+
+v6 has the lowest total. Test routes (gap to the exact optimum; AWS run 3):
+
+| Model | Short | Short + windows | Long | Long + windows | 4 / 6 / 8 / 12 stations |
+|---|---|---|---|---|---|
+| **v6** | **10.2%** | **20.8%** | 21.4% | **28.7%** | 19.0 / 17.8 / 15.7 / 10.9% |
+| enc_ds_s1 | 11.3% | 22.7% | **18.9%** | 29.1% | 20.6 / **14.8** / 16.1 / **10.2%** |
+| enc_ds_s2 | 11.3% | 23.4% | 20.3% | 29.7% | 21.3 / 17.4 / **14.3** / 10.9% |
+| enc_att_s2 | 12.7% | 22.3% | 21.2% | 29.3% | 20.7 / 20.0 / 13.9 / 13.5% |
+| enc_att_s1 | 14.0% | 22.4% | 22.0% | 36.6% | 22.2 / 16.8 / 15.0 / 12.0% |
+| v5 | 16.0% | 25.3% | 25.0% | 30.9% | — / 29.2 / — / — |
+
+### Findings
+1. **Every encoder model beats v5** on every test set except one (attention
+   s1 on long routes with windows). The best gains are on short routes:
+   16.0% → 10.2% gap.
+2. **The architecture does the generalising, not the random maps.** v6 never
+   saw a map other than the known one, yet on random maps with 4–12 stations
+   it is within about 1–2 points of the models that trained on random maps.
+3. **Attention adds nothing** here and trains about 20% slower (~1,000 vs
+   ~1,250 env steps/s). With at most 12 stations, mean + max pooling already
+   lets the network compare stations.
+4. Encoder training is slower than the plain MLP (~1,250 vs ~3,500 steps/s):
+   4M steps take about 32 minutes per model on AWS.
+
+### Caveats and controls (AWS run 4)
+v6 trained for 4M steps from scratch. v5 trained for 2M steps on top of a
+2M-step v2 + clamp. To separate the architecture from the training budget,
+run 4 trains:
+- `enc_ds_known_2M_s1`: the v6 recipe with 2M steps;
+- `v5_4M_s1`: the v5 recipe (warm start from v2 + clamp) with 4M steps;
+- `enc_ds_known_s2`: a second seed of v6.
+
+Results: *pending (run 4 in progress)*.
+
+## Track 3: richer physics (plan)
+
+### Goals
+1. **Energy that depends on load and speed.** A full van uses more energy
+   per unit distance than an empty one, and driving faster costs more
+   (aerodynamic drag grows with v²).
+2. **Non-linear charging.** Full power up to about 80% state of charge, then
+   tapering towards full. "Charge to full" becomes slow, which changes which
+   charge level is worth buying under time windows and hourly prices.
+3. (Partial charging is already done.)
+
+### Model
+Per-unit-distance consumption on leg j (the leg that ends at stop j):
+
+    rate[j] = consumption_per_dist · f_load(load[j]) · f_speed(v)
+    f_load(L)  = 1 + load_factor · L / payload_capacity
+    f_speed(v) = (1 − aero_share) + aero_share · (v / speed_ref)²
+
+- `load[j]` = total demand of the customers still to be served when driving
+  leg j (customer `"demand"` in the map, default 0). The visit order is fixed,
+  so every leg's load, and so its rate, is **known at reset**. A detour to a
+  station on leg j carries leg j's load.
+- `v` is the vehicle's speed (`speed`). `speed_ref` is the speed at which
+  `consumption_per_dist` was measured (default: `speed`). Until Track 4 gives
+  each leg its own traffic speed, `f_speed` is one constant per map, used to
+  compare driving speeds. The formula needs no physical units.
+
+Charging power, with knee `B = taper_soc · capacity`:
+
+    P(b) = charge_rate                                           for b < B
+    P(b) = charge_rate · (1 − (1 − taper_end_rate) · (b − B) / (capacity − B))   for b ≥ B
+
+The time to charge from b0 to b1 is ∫ db / P(b): linear below the knee, a
+logarithm above it (closed form, no numerical integration).
+
+**Defaults reproduce the current model exactly:** `load_factor = 0`,
+`aero_share = 0`, `taper_soc = 1`. Every float is then bit-for-bit what it was
+before, so all trained models, tests and published numbers stay valid.
+
+### What stays exact, and why
+- **Mask safety:** `need[j]` (the least battery on arriving at stop j) is
+  computed backwards with each leg's own rate. Loads depend only on the fixed
+  order, so the table is still exact and the mask still never strands the
+  vehicle.
+- **Charge targets and the clamp:** "just enough" and "energy to finish" use
+  per-leg rates through a table `e_station_to_end[j, s]`.
+- **Exact solver:** same search. The lower bound is distance cost plus energy
+  still to buy × cheapest price, with energy summed per leg; detours still only
+  add energy, so it remains a valid bound. Non-linear charging only changes
+  times (prices and windows), which the search already reads from `simulate`.
+
+### Integration (one source of truth)
+| Where | Change |
+|---|---|
+| `utils/world.py` | New params in `WORLD_PARAMS`; customer `demand`; `World.leg_rates()` (per-leg rate for the visit order); `World.charge_time(energy, start)` with the taper; payload check in `validate()`; JSON load/save |
+| `envs/evrp_env.py` | `self.leg_rate` at reset; every energy computation goes through it (`simulate`, `charge_target`, `_compute_min_battery`, the observation); per-leg energy tables for the clamp and the route summaries |
+| `utils/optimal_solver.py` | Python solver: per-leg lower bound; the Rust problem dict carries `rates`, `e_station_to_end`, `e_suffix` and the taper parameters |
+| `rust/evrp_core` | Same changes, with floating-point operations in the same order |
+| `tests/` | Defaults give bit-identical results; Rust = Python with physics on; mask safety with loads; charge-time formula against numerical integration; payload validation |
+| `examples/` | `sample_map_physics.json` (demands, load factor, taper) |
+| Training | Random maps can draw demands (`--demand-range`); optional observation inputs (current load, taper knee) for a physics-aware model (v7) |
+
+### Phases
+1. **Core model** (World + env + Python solver), defaults unchanged, tests. **Done.**
+   A snapshot of 724 values (every observation, mask, baseline return and
+   solver result, Python and Rust, on 104 routes) is bit-identical before and
+   after with the physics off.
+2. **Rust port** + equivalence tests with physics on. **Done.** With physics
+   on, Rust and Python give the same optimum and visit the same number of
+   search nodes, from the start and from mid-route.
+3. **Maps and CLI:** `examples/sample_map_physics.json` and random-map
+   demands (`EVRPEnv(demand_range=..., world_params=...)`) are **done**;
+   `train.py` / `evaluate.py` options and the observation inputs for v7 are next.
+
+   First look, before any physics training (30 test routes, 4–12 customers,
+   windows on): v6 zero-shot is 20.6% above the optimum on the physics map
+   (16.4% on the original map), against 43.0% for smart rule-based.
+4. **Experiments (AWS):** v6 zero-shot on physics maps (does it still beat the
+   baselines when it can't see load?), then a physics-aware v7 trained with
+   load in the observation; test-set gaps to the exact optimum.
+5. **Docs and results.**
+
+Open question before phase 4: realistic units. Speed is 1.5 units/h, so a
+30-customer route takes about 36 days and the 24-hour price cycle repeats many
+times per route. The physics formulas don't depend on units, but realistic
+numbers (e.g. 1 unit = 1 km at 40 km/h) would change how prices and windows
+interact.
 
 ## Performance (Track 1)
 Measured with `benchmarks/profile_engine.py` on an 8-core Apple laptop

@@ -13,6 +13,11 @@ Build the derived example maps from sample_map.json:
                       are drawn the same way as random training windows, so
                       they can always be met.
 
+  sample_map_physics.json  the sample map with Track 3 physics: a demand
+                      (kg) on every customer, consumption that grows with
+                      the load (+30% for a full 1,000 kg van), and charging
+                      that slows down above 80% (to 25% power at full).
+
     python examples/make_example_maps.py
 """
 
@@ -33,6 +38,9 @@ EXTRA_CUSTOMERS = 25
 SEED = 2024
 HALF_SIZE = 40.0
 TW_SEED = 7
+PHYSICS_SEED = 11
+PHYSICS_PARAMS = {"payload_capacity": 1000.0, "load_factor": 0.3,
+                  "taper_soc": 0.8, "taper_end_rate": 0.25}
 
 
 def make_large_map():
@@ -68,6 +76,22 @@ def make_tw_map():
     print(f"Wrote {out}: windows on the {len(world.visit_order)} customers of the route")
 
 
+def make_physics_map():
+    with open(os.path.join(HERE, "sample_map.json")) as f:
+        spec = json.load(f)
+    rng = random.Random(PHYSICS_SEED)
+    for c in spec["customers"]:              # 15 customers, under 1,000 kg in all,
+        c["demand"] = round(rng.uniform(10.0, 65.0), 1)   # so any visit order fits
+    spec.setdefault("params", {}).update(PHYSICS_PARAMS)
+    out = os.path.join(HERE, "sample_map_physics.json")
+    with open(out, "w") as f:
+        json.dump(spec, f, indent=2)
+    w = load_world(out)                      # validates payload and ranges
+    load = sum(w.demand(i) for i in w.visit_order)
+    print(f"Wrote {out}: {load:.0f} kg on the route, payload {w.payload_capacity:.0f} kg")
+
+
 if __name__ == "__main__":
     make_large_map()
     make_tw_map()
+    make_physics_map()

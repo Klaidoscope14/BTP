@@ -181,6 +181,8 @@ class EVRPEnv(gym.Env):
         max_stations: Optional[int] = None,
         station_encoder: bool = False,
         station_range: Optional[Tuple[int, int]] = None,
+        demand_range: Optional[Tuple[float, float]] = None,
+        world_params: Optional[dict] = None,
     ):
         super().__init__()
 
@@ -196,6 +198,10 @@ class EVRPEnv(gym.Env):
         self.randomize_world = randomize_world
         self.fixed_world = fixed_world
         self.randomize_order = randomize_order
+        # Track 3, random maps only (a fixed map carries its own demands/params):
+        # customer demands drawn from demand_range, other WORLD_PARAMS overrides
+        self.demand_range = tuple(demand_range) if demand_range else None
+        self.world_params = dict(world_params) if world_params else None
         self.visit_range = visit_range
         self.world_seed_pool = list(world_seed_pool) if world_seed_pool else None
         self._pool_pos = 0
@@ -331,6 +337,8 @@ class EVRPEnv(gym.Env):
             grid_size=self.grid_size,
             num_visit=self._sample_num_visit(self.num_customers, rng),
             seed=world_seed,
+            demand_range=self.demand_range,
+            params=self.world_params,
         )
         self._base_world = world
         return world, rng
@@ -368,6 +376,10 @@ class EVRPEnv(gym.Env):
         self.mandatory_sequence = (
             [w.customers[i].index for i in w.visit_order] + [w.depot.index]
         )
+        # kWh per distance unit on each leg (load / speed dependent, Track 3);
+        # every value is exactly consumption_per_dist when the physics is off
+        self.leg_rate = w.leg_rates()
+        self.uniform_rate = all(r == w.consumption_per_dist for r in self.leg_rate)
         self.min_battery_on_arrival = self._compute_min_battery()
         self._compute_route_tables()
         self._set_windows(rng)
@@ -383,7 +395,10 @@ class EVRPEnv(gym.Env):
           leg_len[j]       direct length of leg j
           leg_prefix[j]    direct distance from the depot to the start of leg j
           detour[j, s]     extra distance of doing leg j via station s
-        Used only by the observation (graph_obs=True)."""
+          e_prefix[j]      energy of driving direct from the depot to the start of leg j
+          e_station_to_end[j, s]  energy from station s (reached on leg j) to the
+                           end of the route, driving direct (used by the clamp)
+        Distances are used by the observation (graph_obs=True)."""
         w = self.world
         seq = self.mandatory_sequence
         starts = [w.depot.index] + seq[:-1]
@@ -399,6 +414,16 @@ class EVRPEnv(gym.Env):
         self.station_to_end = np.array(
             [[w.dist(s, b) + (self.leg_prefix[-1] - self.leg_prefix[j + 1]) for s in st]
              for j, b in enumerate(seq)])
+        if self.uniform_rate:
+            # same floating-point operations as before Track 3
+            self.e_prefix = self.leg_prefix * w.consumption_per_dist
+            self.e_station_to_end = self.station_to_end * w.consumption_per_dist
+        else:
+            rate = np.asarray(self.leg_rate)
+            self.e_prefix = np.concatenate([[0.0], np.cumsum(self.leg_len * rate)])
+            self.e_station_to_end = np.array(
+                [[w.dist(s, b) * rate[j] + (self.e_prefix[-1] - self.e_prefix[j + 1]) for s in st]
+                 for j, b in enumerate(seq)])
         xs = [n.x for n in w.all_nodes]
         ys = [n.y for n in w.all_nodes]
         self._xy_box = (min(xs), min(ys), max(max(xs) - min(xs), max(ys) - min(ys)) + EPS)
@@ -501,7 +526,11 @@ class EVRPEnv(gym.Env):
         hours = ((self.time + d / w.speed) % 24.0).astype(int) % 24
         prices = (w.price_schedule[np.arange(M)[None, :], hours] - w.price_min) / (
             w.price_max - w.price_min + EPS)
-        energy = d * w.consumption_per_dist
+        if self.uniform_rate:
+            energy = d * w.consumption_per_dist
+        else:
+            energy = ((self.e_prefix[j0:n_legs] - self.e_prefix[j0])[:, None]
+                      + self.to_station[j0:] * np.asarray(self.leg_rate[j0:n_legs])[:, None])
         ok = energy <= self.battery + EPS
         reach = np.where(ok, prices, np.inf)
         jr = reach.argmin(axis=0)
@@ -521,8 +550,7 @@ class EVRPEnv(gym.Env):
                 out[4 * M + 2] = (self.battery - energy[j + 1, s]) / cap
             j, s = np.unravel_index(later.argmin(), later.shape)
             out[4 * M + 1] = later[j, s]
-            out[4 * M + 3] = min(1.0, w.energy_for_dist(
-                self.station_to_end[j0 + 1 + j, s]) / cap)
+            out[4 * M + 3] = min(1.0, self.e_station_to_end[j0 + 1 + j, s] / cap)
         return out
 
     # ------------------------------------------------------------------ #
@@ -590,15 +618,19 @@ class EVRPEnv(gym.Env):
         w = self.world
         cap = w.battery_capacity
         target = self.mandatory_sequence[leg]
-        enough = (w.energy_for_dist(w.dist(w.station_global_index(station), target))
+        enough = (self.leg_energy(w.dist(w.station_global_index(station), target), leg)
                   + self.min_battery_on_arrival[leg])
         goal = min(cap, max(self.charge_levels[level] * cap, enough))
         if self.clamp_to_finish:
             # energy left at the depot is worth nothing: never charge beyond
             # what driving from here straight to the end of the route needs
-            finish = w.energy_for_dist(self.station_to_end[leg, station])
+            finish = float(self.e_station_to_end[leg, station])
             goal = min(goal, max(enough, finish))
         return goal
+
+    def leg_energy(self, d: float, leg: int) -> float:
+        """Energy to drive distance d on leg `leg` (that leg's load and speed)."""
+        return d * self.leg_rate[leg]
 
     def simulate(self, node: int, battery: float, time: float, leg: int,
                  action: int) -> Optional[Leg]:
@@ -611,7 +643,7 @@ class EVRPEnv(gym.Env):
 
         if station is None:
             d = w.dist(node, target)
-            e = w.energy_for_dist(d)
+            e = self.leg_energy(d, leg)
             if e > battery + EPS:
                 return None
             return self._arrive(Leg(None, target, d, d * w.distance_cost_per_unit,
@@ -622,7 +654,7 @@ class EVRPEnv(gym.Env):
             return None                 # padding slot: no such station on this map
         s_glob = w.station_global_index(station)
         d1, d2 = w.dist(node, s_glob), w.dist(s_glob, target)
-        e1, e2 = w.energy_for_dist(d1), w.energy_for_dist(d2)
+        e1, e2 = self.leg_energy(d1, leg), self.leg_energy(d2, leg)
         if e1 > battery + EPS:
             return None
         b_station = battery - e1
@@ -632,7 +664,7 @@ class EVRPEnv(gym.Env):
             return None
         energy = leave - b_station
         price = w.price_at(station, t_station)
-        t_leave = t_station + w.charge_time(energy)
+        t_leave = t_station + w.charge_time(energy, b_station)
         d = d1 + d2
         return self._arrive(Leg(station, target, d, d * w.distance_cost_per_unit,
                                 energy, price, price * energy, t_station,
@@ -693,7 +725,7 @@ class EVRPEnv(gym.Env):
             s_name = w.all_nodes[s_glob].name
             d1 = w.dist(self.current_node_idx, s_glob)
             self.log.append(f"{frm} -> {s_name}: {d1:.1f}u, "
-                            f"bat={self.battery - w.energy_for_dist(d1):.1f}, "
+                            f"bat={self.battery - self.leg_energy(d1, self.leg_index):.1f}, "
                             f"t={leg.charge_hour:.1f}h")
             self.log.append(f"  CHARGE {s_name}: +{leg.energy_charged:.1f}kWh "
                             f"@${leg.charge_price:.3f} = ${leg.charge_cost:.2f}")
@@ -785,6 +817,8 @@ class EVRPEnv(gym.Env):
             b >= e(X,Y) + need[Y]                       (go direct), or
             b >= e(X,s) for a station s with
                  capacity - e(s,Y) >= need[Y]           (detour via s).
+        e() uses the rate of the leg X -> Y (leg j+1): the load on a leg is
+        fixed by the visit order, so the table stays exact with Track 3.
         """
         w = self.world
         cap = w.battery_capacity
@@ -792,10 +826,10 @@ class EVRPEnv(gym.Env):
         need = [0.0] * len(seq)
         for j in range(len(seq) - 2, -1, -1):
             x, y = seq[j], seq[j + 1]
-            best = w.energy_for_dist(w.dist(x, y)) + need[j + 1]
+            best = self.leg_energy(w.dist(x, y), j + 1) + need[j + 1]
             for s in w.stations:
-                if cap - w.energy_for_dist(w.dist(s.index, y)) >= need[j + 1] - EPS:
-                    best = min(best, w.energy_for_dist(w.dist(x, s.index)))
+                if cap - self.leg_energy(w.dist(s.index, y), j + 1) >= need[j + 1] - EPS:
+                    best = min(best, self.leg_energy(w.dist(x, s.index), j + 1))
             need[j] = best if best <= cap + EPS else float("inf")
         return need
 
@@ -882,8 +916,8 @@ class EVRPEnv(gym.Env):
 
         # energy to finish the whole remaining route without detours
         remaining = [self.current_node_idx] + seq[self.leg_index:]
-        rem_energy = sum(w.energy_for_dist(w.dist(a, b))
-                         for a, b in zip(remaining, remaining[1:]))
+        rem_energy = sum(self.leg_energy(w.dist(a, b), self.leg_index + i)
+                         for i, (a, b) in enumerate(zip(remaining, remaining[1:])))
         shortfall = max(0.0, rem_energy - self.battery)
         following = (w.dist(next_idx, seq[self.leg_index + 1])
                      if self.leg_index + 1 < len(seq) else 0.0)
@@ -916,7 +950,7 @@ class EVRPEnv(gym.Env):
                 detour = d_to_s + w.dist(s_global, next_idx) - dist_to_next
                 detour_dists[s] = detour / max_dist
                 # least energy a charge at s must add ("just enough" level)
-                b_at_s = self.battery - w.energy_for_dist(d_to_s)
+                b_at_s = self.battery - self.leg_energy(d_to_s, self.leg_index)
                 min_charge[s] = (self.charge_target(s, 0, self.leg_index) - b_at_s) / cap
 
         reachable = (self.station_mask().astype(np.float32)

@@ -12,6 +12,14 @@
   "route_horizon": 5,
   "graph_version": 2,
   "no_clamp": false,
+  "station_encoder": true,
+  "encoder": "deepsets",
+  "max_stations": 12,
+  "station_range": [
+    3,
+    10
+  ],
+  "map_mix": 0.0,
   "no_graph_obs": false,
   "charge_levels": [
     0.0,
@@ -23,13 +31,13 @@
   "tw_prob": 0.5,
   "late_fixed": 5.0,
   "late_per_hour": 2.0,
-  "steps": 2000000,
+  "steps": 4000000,
   "envs": 8,
   "subproc": true,
   "eval_episodes": 20,
   "seed": 1,
-  "save_dir": "models/saved_weights",
-  "init_from": "models/experiments/v2_clamp",
+  "save_dir": "models/experiments/enc_ds_known_s1",
+  "init_from": null,
   "num_stations": 6,
   "env_kwargs": {
     "price_lookahead": 4,
@@ -45,7 +53,9 @@
     "graph_obs": true,
     "route_horizon": 5,
     "graph_version": 2,
-    "clamp_to_finish": true
+    "clamp_to_finish": true,
+    "station_encoder": true,
+    "max_stations": 12
   },
   "stages": [
     {
@@ -54,7 +64,7 @@
         3,
         5
       ],
-      "steps": 200000
+      "steps": 400000
     },
     {
       "name": "stage2_15",
@@ -62,7 +72,7 @@
         8,
         15
       ],
-      "steps": 600000
+      "steps": 1200000
     },
     {
       "name": "stage3_30",
@@ -70,8 +80,7 @@
         15,
         30
       ],
-      "steps": 1200000
+      "steps": 2400000
     }
-  ],
-  "model_name": "v5: whole-graph agent, warm-started from v2 + clamp (was experiments/warm_cur_s1)"
+  ]
 }

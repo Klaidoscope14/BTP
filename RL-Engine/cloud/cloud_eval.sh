@@ -1,7 +1,7 @@
 #!/bin/bash
 # Evaluation-only cloud job (no training). Runs on the EC2 instance from user-data.
 # Arguments: <bucket> <run-id>
-# Benchmarks v5 and the Track 2 station-encoder models on the TEST routes
+# Benchmarks the MODELS below on the TEST routes
 # (seeds 3,000,000+), with the exact optimum from the Rust solver, uploads the
 # logs and shuts down (the instance is launched with shutdown behaviour = terminate).
 BUCKET=$1
@@ -43,14 +43,11 @@ status "tests: $(tail -1 /opt/logs/pytest.txt | head -c 80) rust solver ok"
 ( while true; do aws s3 sync /opt/logs $S3/logs --quiet; aws s3 cp $LOG $S3/run.log --quiet; sleep 60; done ) &
 SYNC_PID=$!
 
-# models: v5 (current) + every Track 2 model (chosen later on validation, reported here)
+# models to evaluate (the bundle must contain each one's final zip, vec_normalize.pkl
+# and train_config.json). Run 3 evaluated v5 and the five run-2 encoder models.
 declare -A MODELS=(
-  [v5]=models/saved_weights
-  [enc_ds_s1]=models/experiments/enc_ds_s1
-  [enc_ds_s2]=models/experiments/enc_ds_s2
-  [enc_ds_known_s1]=models/experiments/enc_ds_known_s1
-  [enc_att_s1]=models/experiments/enc_att_s1
-  [enc_att_s2]=models/experiments/enc_att_s2
+  [v6]=models/saved_weights
+  [v5]=models/archive/v5_whole_graph
 )
 # test sets of PLAN.md: map lo hi episodes tw-prob
 SETS=("sample_map.json 4 12 100 0" "sample_map.json 4 12 100 1" "large_map.json 25 30 50 0" "large_map.json 25 30 50 1")
@@ -71,7 +68,7 @@ for name in "${!MODELS[@]}"; do
     PIDS="$PIDS $!"
   done
   for ns in "${GEN[@]}"; do
-    [ "$name" = v5 ] && [ "$ns" != 6 ] && continue     # v5 has exactly 6 station slots
+    grep -q '"station_encoder": true' $D/train_config.json || [ "$ns" = 6 ] || continue   # fixed-slot models: 6 stations only
     OMP_NUM_THREADS=1 .venv/bin/python evaluate.py --model $D/ppo_evrp_final.zip --norm $D/vec_normalize.pkl \
         --nc 40 --ns $ns --nv 15 --episodes 50 $OPT > /opt/logs/gen_${name}_$ns.txt 2>&1 &
     PIDS="$PIDS $!"
@@ -80,7 +77,7 @@ done
 for p in $PIDS; do wait $p; done
 set -e
 
-# summary: PPO cost (gap) per set, then the optimum and smart rule-based from one run
+# summary: PPO cost (gap) per set, then the optimum and smart rule-based (from v6's run)
 cell() {  # file method -> "cost (gap)"
   grep -m1 "$2" $1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="$") {c=$(i+1); break}; print c" ("$NF")"}'
 }
@@ -94,12 +91,12 @@ cell() {  # file method -> "cost (gap)"
   done
   for method in "Optimal (exact)" "Smart Rule-Based"; do
     row="$method |"
-    for i in 0 1 2 3; do row="$row $(cell /opt/logs/test_enc_ds_s1_$i.txt "$method") |"; done
-    for ns in "${GEN[@]}"; do row="$row $(cell /opt/logs/gen_enc_ds_s1_$ns.txt "$method") |"; done
+    for i in 0 1 2 3; do row="$row $(cell /opt/logs/test_v6_$i.txt "$method") |"; done
+    for ns in "${GEN[@]}"; do row="$row $(cell /opt/logs/gen_v6_$ns.txt "$method") |"; done
     echo "$row"
   done
   echo; echo "solver proof status (episodes solved to proven optimality):"
-  grep -H "proven optimality" /opt/logs/test_enc_ds_s1_*.txt /opt/logs/gen_enc_ds_s1_*.txt | sed 's#/opt/logs/##'
+  grep -H "proven optimality" /opt/logs/test_v6_*.txt /opt/logs/gen_v6_*.txt | sed 's#/opt/logs/##'
 } > /opt/logs/test_summary.txt
 cat /opt/logs/test_summary.txt
 finish "ok"

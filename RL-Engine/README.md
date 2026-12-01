@@ -11,8 +11,10 @@ detour to a charging station first — and **how much to charge** there — so
 that total distance and charging cost are as low as possible, optionally
 while meeting each customer's **delivery time window**. An **exact solver**
 gives the true optimum on small routes, to measure how close the agent gets.
-The shipped model (**v5**) is within 16% of the optimum on short routes and
-11–17% cheaper than the best rule-based baseline on long ones.
+The shipped model (**v6**) is within 10% of the optimum on short routes and
+13–19% cheaper than the best rule-based baseline on long ones. It runs on
+maps with any number of charging stations (up to 12), including maps it never
+saw in training.
 See [PLAN.md](PLAN.md) for the full MDP and results.
 
 ## Setup
@@ -50,30 +52,36 @@ A map is a JSON file — see [examples/sample_map.json](examples/sample_map.json
   ($5 + $2 per hour late by default). See [examples/sample_map_tw.json](examples/sample_map_tw.json).
 - `prices` is optional; stations without it get a random schedule from `price_seed`.
 - `params` is optional; see `WORLD_PARAMS` in [utils/world.py](utils/world.py).
+- **Physics (optional, off by default):** a customer `"demand"` (kg) plus
+  `params` `load_factor` (extra consumption at full `payload_capacity`),
+  `aero_share` / `speed_ref` (consumption grows with speed²), and
+  `taper_soc` / `taper_end_rate` (charging slows above that state of charge).
+  See [examples/sample_map_physics.json](examples/sample_map_physics.json) and
+  the Track 3 section of PLAN.md.
 
 [examples/large_map.json](examples/large_map.json) is the sample map grown to
 40 customers (same stations and prices) for the 5 → 15 → 30 curriculum. Both
 derived maps are rebuilt with `python examples/make_example_maps.py`.
 
 ## 2. Train on the known map
-The shipped model (v5) is trained in two steps: a model with the short view
-(next two legs), then the whole-graph model warm-started from it.
+The shipped model (v6) uses a shared station encoder (one small network
+applied to every station), curriculum 5 → 15 → 30 customers, and windows on
+half the routes:
 ```bash
-# step 1: short-view model (curriculum 5 -> 15 -> 30 customers, windows on half the routes)
-python train.py --map examples/large_map.json --curriculum 5,15,30 --steps 2000000 \
-                --tw-prob 0.5 --envs 8 --subproc --no-graph-obs \
-                --save-dir models/experiments/v2_clamp
+# v6 -> models/saved_weights/
+python train.py --map examples/large_map.json --curriculum 5,15,30 --steps 4000000 \
+                --tw-prob 0.5 --envs 8 --subproc --station-encoder --max-stations 12 \
+                --encoder deepsets --map-mix 0 --seed 1
 
-# step 2: whole-graph model starting from it -> models/saved_weights/
-python train.py --map examples/large_map.json --curriculum 5,15,30 --steps 2000000 \
-                --tw-prob 0.5 --envs 8 --subproc --seed 1 \
-                --init-from models/experiments/v2_clamp
-
-# quick experiment: one stage, no windows, from scratch
+# quick experiment: one stage, no windows, plain MLP, from scratch
 python train.py --map examples/sample_map.json --min-visit 4 --max-visit 12 --steps 500000
 ```
-Each run takes about 11 minutes on an 8-core laptop. To run many at once
+v6 takes about 32 minutes per 4M steps on a cloud CPU (~1,250 steps/s); the
+plain MLP models (v5 and earlier) train about 3× faster. To run many at once
 (seeds, variants) on an AWS spot instance, see [cloud/README.md](cloud/README.md).
+v5 (`models/archive/v5_whole_graph/`) was trained in two steps: a short-view
+model (`--no-graph-obs --save-dir models/experiments/v2_clamp`), then the
+whole-graph model warm-started from it (`--init-from models/experiments/v2_clamp`).
 Each training episode uses the same map with a random visit order, so the
 agent learns to handle whatever order a user gives it later. Useful options:
 `--charge-levels 0,0.25,0.5,0.75,1` (charge targets; `1` = full-only),
@@ -82,7 +90,10 @@ agent learns to handle whatever order a user gives it later. Useful options:
 `--no-graph-obs` (short view: next two legs only), `--graph-version 1`
 (v3's detour-based route summary instead of the default price-based one),
 `--no-clamp` (allow charging beyond what the route needs),
-`--init-from <model dir>` (warm start from a short-view model).
+`--init-from <model dir>` (warm start from a short-view model),
+`--station-encoder` (shared station network; with `--encoder deepsets|attention`,
+`--max-stations` slots, and `--map-mix` = share of envs on random maps with
+`--station-range` stations).
 Checkpoints, `vec_normalize.pkl` and `train_config.json` go to
 `models/saved_weights/` (each curriculum stage also gets a `stage<i>_<size>/` folder).
 
@@ -123,17 +134,21 @@ Where does the time go? `python benchmarks/profile_engine.py` writes a report
 to `outputs/profile/` (environment step, agent inference, training split,
 evaluation, solver scaling).
 
-A model only works on maps with the same number of stations (and the same
-`--lookahead`, `--route-horizon` and `--charge-levels`) it was trained with;
-any number of customers is fine. Why: the network's input has one slot per
-station (its price, distance, position, ...), so a 6-station model has
-exactly 6 slots — a map with 7 stations doesn't fit, and on a different
-6-station map it would read the slots as the old stations. Moving or adding
-customers is fine because customers are not slots: they only enter through
-the route summaries. A new set of stations means retraining.
+**Which maps a model runs on.** v6 (and every `--station-encoder` model) runs on
+any map with up to `--max-stations` (12) stations, listed in any order: every
+station goes through the same network, so a new or moved station is just
+another row. It still needs the `--lookahead`, `--route-horizon` and
+`--charge-levels` it was trained with. Any number of customers is fine.
+```bash
+python evaluate.py --nc 40 --ns 9 --nv 15 --episodes 50 --optimal   # random 9-station maps
+```
+Older models (v5 and before) have one input slot per station, so they only run
+on maps with the number of stations they were trained with, and on a different
+map they read the slots as the old stations; a new set of stations means
+retraining them.
 
 Older models are kept in `models/archive/` (`v1_full_charge/` no longer runs;
-`v2_partial_charge/` and `v3_graph_detour/` do) and the other trained models in
+`v2_partial_charge/`, `v3_graph_detour/` and `v5_whole_graph/` do) and the other trained models in
 `models/experiments/` — PLAN.md lists what each one is. Any of them runs with
 `evaluate.py --model <dir>/ppo_evrp_final.zip --norm <dir>/vec_normalize.pkl`;
 its `train_config.json` tells the env which observation, charge levels and
