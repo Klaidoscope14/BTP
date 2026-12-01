@@ -1,0 +1,190 @@
+Loaded agent from models/experiments/v7_s2/ppo_evrp_final.zip (+ models/experiments/v7_s2/vec_normalize.pkl)
+
+========================================================================
+BENCHMARK: 100 episodes, random visit orders on examples/city_large_map.json, 4 processes
+========================================================================
+  Method                Avg Cost     Std   $/kWh  Stops  Deaths  Feasible      Gap  CtrlGap
+  ---------------------------------------------------------------------------------------
+  Optimal (exact)      $   14.51 $  2.59   0.069    1.6       0   100/100     0.0%     0.0%
+  PPO Agent            $   14.64 $  2.63   0.077    2.6       0   100/100     0.8%    13.5%
+  Charge When Forced   $   17.58 $  4.78   0.301    0.9       0   100/100    19.3%   332.4%
+  Greedy Nearest       $   16.98 $  4.21   0.249    1.0       0   100/100    15.9%   267.6%
+  Greedy Cheapest      $   16.45 $  3.59   0.176    1.0       0   100/100    13.0%   209.8%
+  Smart Rule-Based     $   15.33 $  3.05   0.098    1.3       0   100/100     5.3%    88.2%
+
+  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+  CtrlGap = the same on the cost a charging plan can change: total minus the distance cost of driving the route direct (ratio of totals)
+
+========================================================================
+DETAIL OF FIRST TEST EPISODE
+========================================================================
+Visit order (20 of 40 customers): Depot -> C17 -> C36 -> C25 -> C27 -> C20 -> C13 -> C28 -> C23 -> C04 -> C01 -> C19 -> C08 -> C37 -> C03 -> C05 -> C33 -> C11 -> C40 -> C38 -> C26 -> Depot
+
+--- Optimal (exact) ---
+  Total cost: $16.49 (distance $15.32, charging $1.18 for 19.4 kWh, 2 charge stops, 0.0 kWh left at the end)
+  proven optimal in 0.00s
+    Depot -> C17: 10.4u, bat=37.5, t=6.3h
+    C17 -> C36: 17.1u, bat=33.3, t=6.9h
+    C36 -> C25: 13.3u, bat=30.1, t=7.4h
+    C25 -> S3: 6.6u, bat=28.5, t=7.7h
+      CHARGE S3: +11.5kWh @$0.060 = $0.69
+    S3 -> C27: 15.9u, bat=36.2, t=8.5h
+    C27 -> C20: 8.5u, bat=34.1, t=8.8h
+    C20 -> C13: 18.5u, bat=29.7, t=9.4h
+    C13 -> C28: 7.3u, bat=28.0, t=9.7h
+    C28 -> C23: 12.1u, bat=25.2, t=10.2h
+    C23 -> C04: 15.5u, bat=21.6, t=10.7h
+    C04 -> C01: 10.7u, bat=19.1, t=11.1h
+    C01 -> C19: 2.7u, bat=18.5, t=11.3h
+    C19 -> C08: 3.4u, bat=17.7, t=11.5h
+    C08 -> C37: 15.6u, bat=14.1, t=12.0h
+    C37 -> C03: 17.2u, bat=10.1, t=12.6h
+    C03 -> S5: 5.3u, bat=8.9, t=12.9h
+      CHARGE S5: +7.9kWh @$0.062 = $0.49
+    S5 -> C05: 7.9u, bat=15.0, t=13.3h
+    C05 -> C33: 3.9u, bat=14.2, t=13.5h
+    C33 -> C11: 20.7u, bat=9.5, t=14.2h
+    C11 -> C40: 13.4u, bat=6.5, t=14.7h
+    C40 -> C38: 11.3u, bat=4.0, t=15.1h
+    C38 -> C26: 13.0u, bat=1.1, t=15.6h
+    C26 -> Depot: 5.1u, bat=0.0, t=15.8h
+
+--- PPO Agent ---
+  Total cost: $16.82 (distance $15.44, charging $1.37 for 19.8 kWh, 2 charge stops, 0.0 kWh left at the end)
+  Gap to optimal: +2.0%
+    Depot -> S3: 4.2u, bat=39.0, t=6.1h
+      CHARGE S3: +1.0kWh @$0.201 = $0.21
+    S3 -> C17: 6.5u, bat=38.4, t=6.4h
+    C17 -> C36: 17.1u, bat=34.3, t=7.0h
+    C36 -> C25: 13.3u, bat=31.1, t=7.4h
+    C25 -> C27: 21.6u, bat=25.9, t=8.2h
+    C27 -> C20: 8.5u, bat=23.8, t=8.5h
+    C20 -> C13: 18.5u, bat=19.4, t=9.1h
+    C13 -> C28: 7.3u, bat=17.7, t=9.4h
+    C28 -> C23: 12.1u, bat=14.9, t=9.9h
+    C23 -> C04: 15.5u, bat=11.3, t=10.4h
+    C04 -> C01: 10.7u, bat=8.8, t=10.8h
+    C01 -> C19: 2.7u, bat=8.2, t=11.0h
+    C19 -> C08: 3.4u, bat=7.4, t=11.2h
+    C08 -> C37: 15.6u, bat=3.8, t=11.7h
+    C37 -> S5: 15.7u, bat=0.2, t=12.3h
+      CHARGE S5: +18.8kWh @$0.062 = $1.17
+    S5 -> C03: 5.3u, bat=17.8, t=12.8h
+    C03 -> C05: 12.1u, bat=15.0, t=13.3h
+    C05 -> C33: 3.9u, bat=14.2, t=13.5h
+    C33 -> C11: 20.7u, bat=9.5, t=14.2h
+    C11 -> C40: 13.4u, bat=6.5, t=14.7h
+    C40 -> C38: 11.3u, bat=4.0, t=15.1h
+    C38 -> C26: 13.0u, bat=1.1, t=15.5h
+    C26 -> Depot: 5.1u, bat=0.0, t=15.8h
+
+--- Charge When Forced ---
+  Total cost: $21.58 (distance $15.25, charging $6.33 for 19.1 kWh, 1 charge stops, 0.0 kWh left at the end)
+  Gap to optimal: +30.8%
+    Depot -> C17: 10.4u, bat=37.5, t=6.3h
+    C17 -> C36: 17.1u, bat=33.3, t=6.9h
+    C36 -> C25: 13.3u, bat=30.1, t=7.4h
+    C25 -> C27: 21.6u, bat=24.9, t=8.1h
+    C27 -> C20: 8.5u, bat=22.9, t=8.4h
+    C20 -> C13: 18.5u, bat=18.5, t=9.1h
+    C13 -> C28: 7.3u, bat=16.8, t=9.4h
+    C28 -> C23: 12.1u, bat=13.9, t=9.8h
+    C23 -> C04: 15.5u, bat=10.3, t=10.3h
+    C04 -> C01: 10.7u, bat=7.8, t=10.8h
+    C01 -> C19: 2.7u, bat=7.2, t=10.9h
+    C19 -> C08: 3.4u, bat=6.4, t=11.1h
+    C08 -> C37: 15.6u, bat=2.8, t=11.7h
+    C37 -> S4: 11.3u, bat=0.2, t=12.1h
+      CHARGE S4: +19.1kWh @$0.331 = $6.33
+    S4 -> C03: 6.8u, bat=17.8, t=12.7h
+    C03 -> C05: 12.1u, bat=15.0, t=13.1h
+    C05 -> C33: 3.9u, bat=14.2, t=13.3h
+    C33 -> C11: 20.7u, bat=9.5, t=14.0h
+    C11 -> C40: 13.4u, bat=6.5, t=14.5h
+    C40 -> C38: 11.3u, bat=4.0, t=14.9h
+    C38 -> C26: 13.0u, bat=1.1, t=15.4h
+    C26 -> Depot: 5.1u, bat=0.0, t=15.6h
+
+--- Greedy Nearest ---
+  Total cost: $19.44 (distance $15.33, charging $4.12 for 19.4 kWh, 1 charge stops, 0.0 kWh left at the end)
+  Gap to optimal: +17.9%
+    Depot -> C17: 10.4u, bat=37.5, t=6.3h
+    C17 -> C36: 17.1u, bat=33.3, t=6.9h
+    C36 -> C25: 13.3u, bat=30.1, t=7.4h
+    C25 -> C27: 21.6u, bat=24.9, t=8.1h
+    C27 -> C20: 8.5u, bat=22.9, t=8.4h
+    C20 -> C13: 18.5u, bat=18.5, t=9.1h
+    C13 -> C28: 7.3u, bat=16.8, t=9.4h
+    C28 -> C23: 12.1u, bat=13.9, t=9.8h
+    C23 -> C04: 15.5u, bat=10.3, t=10.3h
+    C04 -> S4: 5.2u, bat=9.1, t=10.6h
+      CHARGE S4: +19.4kWh @$0.212 = $4.12
+    S4 -> C01: 7.7u, bat=26.7, t=11.2h
+    C01 -> C19: 2.7u, bat=26.1, t=11.4h
+    C19 -> C08: 3.4u, bat=25.3, t=11.6h
+    C08 -> C37: 15.6u, bat=21.7, t=12.1h
+    C37 -> C03: 17.2u, bat=17.8, t=12.7h
+    C03 -> C05: 12.1u, bat=15.0, t=13.2h
+    C05 -> C33: 3.9u, bat=14.2, t=13.4h
+    C33 -> C11: 20.7u, bat=9.5, t=14.1h
+    C11 -> C40: 13.4u, bat=6.5, t=14.5h
+    C40 -> C38: 11.3u, bat=4.0, t=15.0h
+    C38 -> C26: 13.0u, bat=1.1, t=15.4h
+    C26 -> Depot: 5.1u, bat=0.0, t=15.7h
+
+--- Greedy Cheapest ---
+  Total cost: $18.34 (distance $15.83, charging $2.50 for 21.4 kWh, 1 charge stops, 0.0 kWh left at the end)
+  Gap to optimal: +11.2%
+    Depot -> C17: 10.4u, bat=37.5, t=6.3h
+    C17 -> C36: 17.1u, bat=33.3, t=6.9h
+    C36 -> C25: 13.3u, bat=30.1, t=7.4h
+    C25 -> C27: 21.6u, bat=24.9, t=8.1h
+    C27 -> C20: 8.5u, bat=22.9, t=8.4h
+    C20 -> C13: 18.5u, bat=18.5, t=9.1h
+    C13 -> C28: 7.3u, bat=16.8, t=9.4h
+    C28 -> C23: 12.1u, bat=13.9, t=9.8h
+    C23 -> C04: 15.5u, bat=10.3, t=10.3h
+    C04 -> S6: 13.6u, bat=7.1, t=10.8h
+      CHARGE S6: +21.4kWh @$0.117 = $2.50
+    S6 -> C01: 7.7u, bat=26.7, t=11.5h
+    C01 -> C19: 2.7u, bat=26.1, t=11.7h
+    C19 -> C08: 3.4u, bat=25.3, t=11.9h
+    C08 -> C37: 15.6u, bat=21.7, t=12.4h
+    C37 -> C03: 17.2u, bat=17.8, t=13.0h
+    C03 -> C05: 12.1u, bat=15.0, t=13.4h
+    C05 -> C33: 3.9u, bat=14.2, t=13.7h
+    C33 -> C11: 20.7u, bat=9.5, t=14.3h
+    C11 -> C40: 13.4u, bat=6.5, t=14.8h
+    C40 -> C38: 11.3u, bat=4.0, t=15.3h
+    C38 -> C26: 13.0u, bat=1.1, t=15.7h
+    C26 -> Depot: 5.1u, bat=0.0, t=16.0h
+
+--- Smart Rule-Based ---
+  Total cost: $18.43 (distance $16.41, charging $2.02 for 23.7 kWh, 2 charge stops, 0.0 kWh left at the end)
+  Gap to optimal: +11.7%
+    Depot -> C17: 10.4u, bat=37.5, t=6.3h
+    C17 -> C36: 17.1u, bat=33.3, t=6.9h
+    C36 -> C25: 13.3u, bat=30.1, t=7.4h
+    C25 -> C27: 21.6u, bat=24.9, t=8.1h
+    C27 -> S3: 15.9u, bat=21.1, t=8.6h
+      CHARGE S3: +18.9kWh @$0.091 = $1.72
+    S3 -> C20: 9.2u, bat=37.8, t=9.4h
+    C20 -> C13: 18.5u, bat=33.4, t=10.0h
+    C13 -> C28: 7.3u, bat=31.7, t=10.3h
+    C28 -> C23: 12.1u, bat=28.8, t=10.8h
+    C23 -> C04: 15.5u, bat=25.2, t=11.3h
+    C04 -> C01: 10.7u, bat=22.7, t=11.7h
+    C01 -> C19: 2.7u, bat=22.1, t=11.9h
+    C19 -> S5: 1.9u, bat=21.7, t=12.1h
+      CHARGE S5: +4.9kWh @$0.062 = $0.30
+    S5 -> C08: 5.2u, bat=25.3, t=12.3h
+    C08 -> C37: 15.6u, bat=21.7, t=12.8h
+    C37 -> C03: 17.2u, bat=17.8, t=13.4h
+    C03 -> C05: 12.1u, bat=15.0, t=13.9h
+    C05 -> C33: 3.9u, bat=14.2, t=14.1h
+    C33 -> C11: 20.7u, bat=9.5, t=14.8h
+    C11 -> C40: 13.4u, bat=6.5, t=15.3h
+    C40 -> C38: 11.3u, bat=4.0, t=15.7h
+    C38 -> C26: 13.0u, bat=1.1, t=16.2h
+    C26 -> Depot: 5.1u, bat=0.0, t=16.4h
+

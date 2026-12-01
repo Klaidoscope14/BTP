@@ -145,6 +145,8 @@ Department of Computer Science \& Engineering, IIT Patna}
           11--19\% vs 35--50\% for the best rule-based method.
     \item \textbf{Richer physics in realistic units:} load-dependent energy,
           tapering fast charging, service time; a 40\,kWh van in a 24\,km city.
+          The physics-aware v7 is within \good{1\%} of the optimum on 400\,km
+          city routes.
     \item \textbf{Careful evaluation:} separate train / validation / test routes,
           several seeds, controls that separate architecture from training
           budget, and a cost metric that isolates what the agent can change.
@@ -540,10 +542,30 @@ Department of Computer Science \& Engineering, IIT Patna}
   \centering
   \includegraphics[width=0.88\textwidth]{city_gaps.pdf}
 
-  \small 25--30-stop city routes (about 400 km). v6 is used without any
-  retraining. The fixed distance of the route dominates the bill, so the
-  right panel compares only the part a charging plan can change.
-  % V7_RESULTS
+  \small 25--30-stop city routes (about 400 km), v6 used without retraining.
+  The fixed distance of the route dominates the bill, so the right panel
+  compares only the part a charging plan can change.
+\end{frame}
+
+\begin{frame}{Results: v7 trained in city units}
+  \begin{columns}[c]
+    \begin{column}{0.6\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{city_v7.pdf}\\
+      {\scriptsize 25--30 stops, 50 test routes, all solved to proven optimality}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \begin{itemize}
+        \item v7 is \good{0.9\%} above the optimum on the whole bill, 7.0\% on
+              the controllable part (smart rule-based: 75.6\%).
+        \item The control, same training \emph{without} physics inputs, gets
+              9.1\%: training at city scale does most of the work; the inputs
+              add a small, consistent edge (with windows 9.8\% vs 12.1\%).
+        \item Trained on mixed maps, v7 stays at 9--13\% on random city maps;
+              trained on one map only, 14--21\%.
+      \end{itemize}
+    \end{column}
+  \end{columns}
 \end{frame}
 
 % ─────────────────────────────────────────────────────────────── ANALYSIS
@@ -629,7 +651,8 @@ Department of Computer Science \& Engineering, IIT Patna}
     \item A shared station encoder makes one model work on any map with up to
           12 stations, without retraining.
     \item The engine now models load, tapering charging and service time in
-          realistic units, and the policy transfers to that setting.
+          realistic units; the physics-aware v7 reaches within 1\% of the
+          optimum on 400\,km city routes.
   \end{itemize}
 \end{frame}
 
@@ -641,7 +664,7 @@ Department of Computer Science \& Engineering, IIT Patna}
       \begin{block}{Model}
         \small
         \begin{itemize}
-          \item v7: physics-aware inputs, trained in city units (in progress)
+          \item Retrain v7 with one-day delivery windows (code ready)
           \item Close the long-route gap: better arrival-time estimates, longer
                 look-ahead, search at decision time
         \end{itemize}

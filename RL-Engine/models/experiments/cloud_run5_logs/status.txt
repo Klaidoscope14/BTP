@@ -1,0 +1,10 @@
+22:13:34 setup: installing python, rust + packages
+22:15:51 tests: 62 passed in 32.78s imports + rust solver ok
+22:15:52 training 4 models
+22:42:23 trained v7_known_s1
+22:42:23 trained v7_s2
+22:42:24 trained v7_s1
+22:42:24 trained v6city_s1
+22:42:25 evaluating
+22:42:39 uploading results
+22:42:43 DONE (ok)

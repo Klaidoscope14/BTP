@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import random
 from dataclasses import dataclass, field, replace
 from typing import List, Optional, Sequence, Union
@@ -153,6 +154,12 @@ class World:
     windows: Optional[np.ndarray] = None
     # (num_customers,) load delivered to each customer, or None (all zero)
     demands: Optional[np.ndarray] = None
+    # Track 4: road network with time-dependent travel (utils.traffic.RoadNetwork),
+    # or None for straight lines at constant speed (the original model).
+    # With a network, distance_matrix holds ROAD distances and euclid_matrix
+    # the straight-line ones.
+    network: Optional[object] = None
+    euclid_matrix: Optional[np.ndarray] = None
 
     battery_capacity: float = WORLD_PARAMS["battery_capacity"]
     consumption_per_dist: float = WORLD_PARAMS["consumption_per_dist"]
@@ -243,13 +250,42 @@ class World:
 
     def leg_rates(self) -> List[float]:
         """kWh per distance unit on each leg of the route (see leg_loads).
-        Exactly consumption_per_dist on every leg when the physics is off."""
-        fs = self.speed_factor()
+        Exactly consumption_per_dist on every leg when the physics is off.
+        With a road network the speed effect comes from its energy factors
+        instead (they vary with traffic), so speed_factor is not applied."""
+        fs = self.speed_factor() if self.network is None else 1.0
         out = []
         for load in self.leg_loads():
             f = self.load_factor_at(load) * fs
             out.append(self.consumption_per_dist if f == 1.0 else self.consumption_per_dist * f)
         return out
+
+    # ── travel (Track 4): one interface for straight lines and roads ─────
+    def travel_time(self, a: int, b: int, t: float) -> float:
+        """Hours to drive a -> b leaving at time t."""
+        if self.network is None:
+            return self.dist(a, b) / self.speed
+        return self.network.travel_time(a, b, t)
+
+    def min_travel_time(self, a: int, b: int) -> float:
+        """Fastest a -> b over the whole day (bounds, tightened deadlines)."""
+        if self.network is None:
+            return self.dist(a, b) / self.speed
+        return float(self.network.tmin[a, b])
+
+    def energy_factor(self, a: int, b: int, t: float) -> float:
+        """Multiplier on distance x leg rate for a -> b leaving at time t."""
+        if self.network is None:
+            return 1.0
+        return self.network.energy_factor(a, b, t)
+
+    def energy_factor_max(self, a: int, b: int) -> float:
+        """Largest factor over the day (safe mask, charge targets)."""
+        return 1.0 if self.network is None else float(self.network.fmax[a, b])
+
+    def energy_factor_min(self, a: int, b: int) -> float:
+        """Smallest factor over the day (solver lower bound)."""
+        return 1.0 if self.network is None else float(self.network.fmin[a, b])
 
     @property
     def has_taper(self) -> bool:
@@ -300,12 +336,17 @@ class World:
                              f"payload capacity is {self.payload_capacity:g}.")
         seq = ([self.depot.index] + [self.customers[i].index for i in self.visit_order]
                + [self.depot.index])
+        def e(x, y, rate):       # worst case over the day with a road network
+            if self.network is None:
+                return self.dist(x, y) * rate
+            return self.dist(x, y) * rate * self.energy_factor_max(x, y)
+
         for (a, b), rate in zip(zip(seq, seq[1:]), self.leg_rates()):
-            if self.dist(a, b) * rate <= self.battery_capacity:
+            if e(a, b, rate) <= self.battery_capacity:
                 continue
             ok = any(
-                self.dist(a, s.index) * rate <= self.battery_capacity
-                and self.dist(s.index, b) * rate <= self.battery_capacity
+                e(a, s.index, rate) <= self.battery_capacity
+                and e(s.index, b, rate) <= self.battery_capacity
                 for s in self.stations
             )
             if not ok:
@@ -448,8 +489,10 @@ def with_visit_order(world: World, order: Sequence[Union[str, int]]) -> World:
     return w
 
 
-def world_from_dict(spec: dict, visit_order: Optional[Sequence] = None) -> World:
-    """Build a World from a user spec (see module docstring for the format)."""
+def world_from_dict(spec: dict, visit_order: Optional[Sequence] = None,
+                    base_dir: str = ".") -> World:
+    """Build a World from a user spec (see module docstring for the format).
+    "network": "<file>.npz" (relative to base_dir) attaches road traffic tables."""
     def node(d, kind, default_name):
         return Node(str(d.get("name", default_name)), float(d["x"]), float(d["y"]), kind)
 
@@ -494,13 +537,43 @@ def world_from_dict(spec: dict, visit_order: Optional[Sequence] = None) -> World
 
     w = _build_world(depot, customers, stations, order, prices, spec.get("params"),
                      windows, demands)
+    if spec.get("network"):
+        from utils.traffic import RoadNetwork
+        w = with_network(w, RoadNetwork.load(os.path.join(base_dir, spec["network"])))
     w.validate()
     return w
 
 
 def load_world(path: str, visit_order: Optional[Sequence] = None) -> World:
     with open(path) as f:
-        return world_from_dict(json.load(f), visit_order)
+        return world_from_dict(json.load(f), visit_order,
+                               base_dir=os.path.dirname(os.path.abspath(path)))
+
+
+def with_network(world: World, network) -> World:
+    """Same map on a road network: road distances, time-dependent travel."""
+    if network.dist.shape != world.distance_matrix.shape:
+        raise ValueError("network tables do not match the map's nodes")
+    if network.names and list(network.names) != [n.name for n in world.all_nodes]:
+        raise ValueError("network node names do not match the map's nodes")
+    euclid = world.euclid_matrix if world.euclid_matrix is not None else world.distance_matrix
+    return replace(world, network=network, euclid_matrix=euclid,
+                   distance_matrix=np.asarray(network.dist, dtype=np.float32))
+
+
+def without_network(world: World) -> World:
+    """Same map with straight lines at constant speed again."""
+    if world.network is None:
+        return world
+    return replace(world, network=None, distance_matrix=world.euclid_matrix,
+                   euclid_matrix=None)
+
+
+def with_day(world: World, day: int) -> World:
+    """Same map and network, traffic of simulated day `day`."""
+    if world.network is None:
+        return world
+    return replace(world, network=world.network.with_day(day))
 
 
 def with_windows(world: World, windows) -> World:
@@ -526,6 +599,8 @@ def world_to_dict(world: World) -> dict:
                       "prices": [round(float(p), 3) for p in world.price_schedule[i]]}
                      for i, s in enumerate(world.stations)],
         "visit_order": [world.customers[i].name for i in world.visit_order],
+        **({"network": world.network.source}
+           if world.network is not None and world.network.source not in ("", "synthetic") else {}),
         # physics params only when switched on, so older map files stay unchanged
         "params": {k: getattr(world, k) for k in WORLD_PARAMS
                    if k not in PHYSICS_PARAMS or getattr(world, k) != WORLD_PARAMS[k]},

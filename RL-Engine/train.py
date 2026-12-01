@@ -71,7 +71,23 @@ def env_kwargs(args) -> dict:
         # Track 3: physics of the random maps (a --map carries its own)
         **random_map_physics(args.city, args.demand_range, args.world_params),
         **window_scale_kwargs(args),
+        **traffic_kwargs(args),
     }
+
+
+def traffic_kwargs(args) -> dict:
+    """Track 4: road traffic and the cost of time (saved with the model)."""
+    out = {}
+    if args.traffic != "map":
+        out["traffic"] = args.traffic
+    if args.traffic == "synthetic":
+        out["traffic_days"] = args.traffic_days
+    if args.lambda_range:
+        out["lambda_range"] = [float(x) for x in args.lambda_range.split(",")]
+        out["lambda_obs"] = True
+    elif args.time_cost:
+        out["time_cost_per_hour"] = args.time_cost
+    return out
 
 
 def window_scale_kwargs(args) -> dict:
@@ -145,7 +161,8 @@ def make_model(train_env, seed, verbose=1, args=None):
         from envs.evrp_env import station_encoder_layout
         from policies.station_encoder import StationEncoderPolicy
         lay = station_encoder_layout(args.lookahead, args.route_horizon, args.max_stations,
-                                     getattr(args, "physics_obs", False))
+                                     getattr(args, "physics_obs", False),
+                                     bool(getattr(args, "lambda_range", None)))
         policy = StationEncoderPolicy
         policy_kwargs = dict(global_dim=lay["global_dim"], row_dim=lay["row_dim"],
                              slots=lay["slots"], encoder=args.encoder)
@@ -275,6 +292,16 @@ def main():
     parser.add_argument("--physics-obs", action="store_true",
                         help="Extra inputs for load, charging speed and service time "
                              "(Track 3, v7); needed for the model to see the physics")
+    parser.add_argument("--traffic", default="map", choices=("map", "synthetic", "off"),
+                        help="Road traffic (Track 4): the map's own network, generated "
+                             "multi-day traffic tables, or straight lines")
+    parser.add_argument("--traffic-days", type=int, default=4,
+                        help="--traffic synthetic: simulated days per map (one per episode)")
+    parser.add_argument("--time-cost", type=float, default=0.0,
+                        help="Lambda: $ per hour of route time added to the objective")
+    parser.add_argument("--lambda-range", default=None,
+                        help="'lo,hi': draw lambda per episode and give it to the model as an "
+                             "input (one model for the whole cost-time trade-off)")
     parser.add_argument("--tw-slack", default=None,
                         help="Random windows: deadline 'lo,hi' hours after a feasible arrival "
                              "(default 0.5,6; --city: 0.25,1.5)")

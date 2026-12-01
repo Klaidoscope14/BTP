@@ -554,12 +554,13 @@ before, so all trained models, tests and published numbers stay valid.
    (16.4% on the original map), against 43.0% for smart rule-based.
 5. **Experiments (AWS):** v6 zero-shot on physics maps (does it still beat the
    baselines when it can't see load?), then a physics-aware v7 trained with
-   load in the observation; test-set gaps to the exact optimum. Run 5
-   (v7 with the old, wide windows) is the first of these.
+   load in the observation; test-set gaps to the exact optimum. **Done**
+   for the original windows (run 5, results below).
 6. **One-day time windows and the km label.** **Code done, not yet tested**
    (testing is deferred until the other tracks are integrated); see
    "One-day time windows" below. v7 must be retrained with them.
-7. **Docs and results.**
+7. **Docs and results.** **Done** for run 5 (this section); to be extended
+   after the v7 retrain with one-day windows.
 
 ### One-day time windows (code done, testing deferred)
 The random windows were built for the old multi-day routes: a deadline 0.5–6 h
@@ -680,6 +681,205 @@ routes, test seeds, all proven optimal:
 
 v6 transfers, but it stops to charge about twice as often as the optimum (5.7
 vs 2.9 stops on 25–30-stop routes) and pays more per kWh ($0.081 vs $0.067).
+
+### Track 3 results: v7 (AWS run 5)
+Four models trained in parallel on one c8g.24xlarge spot instance (27 min of
+training, 2M steps each, `city_large_map.json`, curriculum 10 → 20 → 30
+stops, windows on half the routes; these used the original wide random
+windows, as the one-day windows came later):
+
+| Model | What it is |
+|---|---|
+| `v7_s1`, `v7_s2` | v7: station encoder + physics inputs, half the envs on random city maps |
+| `v7_known_s1` | v7 on the known city map only |
+| `v6city_s1` | control: the same training **without** physics inputs |
+| v6 | shipped model, never trained on city maps (zero-shot) |
+
+Test routes (gap to the exact optimum; in brackets the gap on the
+controllable cost, i.e. total minus the direct-route distance cost; every
+route proven optimal):
+
+| Model | 15–20 stops | 15–20 + windows | 25–30 stops | 25–30 + windows | Random city maps, 4 / 6 / 8 / 12 stations (ctrl) |
+|---|---|---|---|---|---|
+| Optimal (exact) | $14.51 | $14.50 | $24.28 | $24.31 | $17.12 / 17.29 / 17.26 / 17.25 |
+| **v7, seed 2** | **0.8% (13.5%)** | 1.2% (21.2%) | **0.9% (7.0%)** | **1.2% (9.8%)** | **9.9** / 12.8 / 13.2 / 10.9% |
+| v7, seed 1 | 0.9% (14.9%) | **1.0% (15.8%)** | 1.1% (8.7%) | 1.3% (10.0%) | 11.9 / **11.4** / **11.2** / **9.2%** |
+| v7, known map only | 1.0% (15.0%) | 1.2% (19.4%) | 1.1% (8.9%) | 1.4% (11.2%) | 20.5 / 14.0 / 16.5 / 16.1% |
+| v6 retrained, no physics inputs | 0.8% (14.1%) | 1.0% (16.4%) | 1.2% (9.1%) | 1.5% (12.1%) | 12.7 / 12.2 / 11.5 / 9.9% |
+| v6 zero-shot | 2.1% (35.1%) | 3.7% (62.6%) | 2.2% (18.0%) | 4.4% (34.6%) | 33.7 / 21.6 / 23.9 / 23.0% |
+| Smart rule-based | 5.3% (88.2%) | 5.2% (88.0%) | 9.4% (75.6%) | 10.6% (84.0%) | 86.3 / 69.9 / 85.6 / 64.3% |
+| Greedy cheapest | 13.0% (210%) | 14.1% (229%) | 17.2% (133%) | 20.3% (154%) | 103 / 75 / 70 / 69% |
+
+Validation totals (cost, the four city sets): v7 s2 100.56, v7 s1 100.54,
+v7 known 100.61, v6 retrained 100.58, v6 zero-shot 102.93. The trained
+models are within 0.1% of each other on validation.
+
+**Findings**
+1. **Training at city scale is what matters.** Every city-trained model is
+   within about 1% of the optimum on the total bill and 7–21% on the
+   controllable cost, against 18–63% for v6 zero-shot and 76–88% for the best
+   rule-based method.
+2. **Physics inputs help a little, consistently.** On long routes v7 (both
+   seeds) beats the same training without them: controllable gap 7.0–8.7% vs
+   9.1% without windows, 9.8–10.0% vs 12.1% with windows. On short routes the
+   difference is within seed noise. Charging stops on 25–30-stop routes with
+   windows: optimum 2.8, v7 4.0–4.5, v6 retrained 4.7, v6 zero-shot 6.0.
+3. **Mixed training maps matter for new maps.** v7 trained on the known map
+   only is as good there, but clearly worse on random city maps (14–21% vs
+   9–13%).
+4. Short city routes leave little to optimise (the van can often finish on
+   one battery), so the controllable gaps there are percentages of small
+   amounts.
+
+**Next:** retrain v7 with the one-day windows (code done; testing deferred
+until the other tracks are integrated) and check whether the physics inputs
+matter more when windows are tight.
+
+## Track 4: traffic with SUMO (plan)
+
+### Goals
+1. **Real road network** instead of straight lines (reverses the earlier
+   "no road graph for now" decision).
+2. **Speed and energy that depend on traffic**: the same leg takes longer
+   and uses a different amount of energy at 08:00 than at 14:00.
+3. **An objective that weighs cost against time**: a driver's hour has a
+   price, so a cheap but slow plan is not automatically best.
+
+### Core idea: SUMO offline, lookup tables online
+SUMO is far too slow to run inside the RL loop (millions of steps). So SUMO
+runs **once per city scenario, offline**, and produces tables; the
+environment, the exact solver and the agent only read those tables.
+
+```
+OSM extract ──netconvert──► SUMO network (.net.xml)
+                              │  + traffic demand for a whole day
+                              ▼
+                     SUMO day simulation (edgeData, 15-min intervals)
+                              │  per edge: mean speed, travel time
+                              ▼
+           time-dependent shortest paths between the map's nodes
+           (depot, customers, stations snapped to road edges)
+                              ▼
+   tables per departure slot h:  road distance D[i,j], travel time T[h,i,j],
+   energy factor F[h,i,j] (stop-and-go and speed along the path), path geometry
+                              ▼
+          map JSON + tables.npz  ──►  World  ──►  env / solver / agent
+```
+
+Optional check after planning: replay a plan in SUMO through TraCI with the
+SUMO battery device, and compare predicted vs simulated time and energy
+(the sim-to-model gap).
+
+### Model changes
+**One travel interface.** Every `w.dist(a, b)` and `d / w.speed` in the env
+and the Rust solver goes through `World`:
+
+| Call | Straight-line world (default) | Road world (tables) |
+|---|---|---|
+| `distance(a, b)` | Euclidean, as now | road distance D |
+| `travel_time(a, b, t)` | distance / speed | T[slot(t), a, b], FIFO-safe interpolation |
+| `leg_energy(a, b, t, leg)` | distance · rate[leg] | distance · rate[leg] · F[slot(t), a, b] |
+
+The straight-line world keeps exactly today's floating-point operations, so
+every existing model, test and result stays bit-identical (the same rule as
+Track 3).
+
+- **Speed-dependent energy becomes active.** F comes from the speed profile
+  along the path: the Track 3 term (1 − a) + a (v / v_ref)² per edge, plus a
+  stop-and-go factor for congested edges (calibrated against the SUMO battery
+  device).
+- **FIFO.** Leaving later must never mean arriving earlier, or plans could
+  "wait to arrive sooner". Travel time is interpolated between slots in the
+  FIFO-preserving way (Ichoua, Gendreau and Potvin, 2003).
+- **The safety mask.** Energy now depends on the departure time, so `need[j]`
+  uses each leg's **largest energy over the day**: still a safe guarantee,
+  slightly conservative. The exact solver searches the same masked actions,
+  so it stays the true optimum for the agent's action set. A time-dependent
+  need table is a later refinement if the conservatism costs too much.
+- **Solver bound.** Uses the **smallest** distance, time and energy over the
+  day for the remaining route, which remains a valid lower bound.
+- **Rust.** Receives the tables (about 60 nodes × 60 × 96 slots ≈ 350 k
+  floats per scenario) and uses the same interpolation.
+
+**Cost vs time objective.**
+
+    objective = distance cost + charging cost + lateness + λ · route duration
+
+- `time_cost_per_hour` λ, in $/h (a driver's wage, about $5–15/h); the
+  default 0 keeps today's objective exactly.
+- Route duration includes driving, charging, waiting and service, so a slow
+  cheap charge is now weighed against a fast expensive one.
+- **λ-conditioned policy:** train with λ drawn per episode and λ as an input,
+  so one model covers the whole cost–time trade-off (a Pareto front) instead
+  of one model per λ. The solver gives the exact front point for each λ.
+
+**Observation (traffic inputs, for a v8 model).** Every time estimate in the
+observation (arrival prices, window slack, price-view arrival times) uses
+the travel-time tables instead of distance / speed. Extra inputs: the
+current leg's congestion (time ÷ free-flow time), how that changes over the
+next hours, and λ.
+
+### Scenario data
+- **City:** an OpenStreetMap extract of New Delhi, about 12 km across
+  (matching the city scale of Track 3).
+- **Stations:** real public charging locations from OSM where they exist,
+  topped up with synthetic ones; hourly prices as now.
+- **Customers:** random points snapped to road edges (per-episode visit
+  orders, as now).
+- **Traffic:** SUMO demand for a full day with morning and evening peaks
+  (`randomTrips` or `activitygen`, scaled so peak speeds drop to a realistic
+  share of free-flow); several demand seeds, so the agent does not memorise
+  one day.
+- **Tools:** SUMO, sumolib and TraCI install from pip (`eclipse-sumo`); the
+  day simulations run on AWS (Track 7 compute), so the laptop only reads the
+  tables.
+
+### Integration (where the code changes)
+| Where | Change |
+|---|---|
+| `traffic/` (new) | `build_network.py` (OSM → .net.xml), `simulate_day.py` (SUMO day run → edge speeds), `build_tables.py` (snap nodes, shortest paths per slot → tables.npz), `replay.py` (TraCI check of a plan) |
+| `utils/world.py` | `RoadNetwork` (tables, interpolation, geometry) behind `distance`, `travel_time`, `leg_energy`; map JSON `"network": "tables.npz"`; `time_cost_per_hour` |
+| `envs/evrp_env.py` | the ~30 distance/speed uses go through the interface; time cost in the reward; λ sampling; traffic inputs (`traffic_obs`) |
+| `utils/optimal_solver.py`, `rust/evrp_core` | time-dependent transitions, λ term, bounds over the day |
+| `evaluate.py` | cost and duration reported separately; cost–time front per method; `--lambda` |
+| `utils/visualizer.py` | routes drawn along roads |
+| `tests/` | straight-line world bit-identical; FIFO; mask safety under traffic; Rust = Python on road scenarios; λ = 0 equals today |
+
+### Phases
+1. **Travel interface**, straight-line default bit-identical (env + Python
+   solver). **Code done.**
+2. **Time-dependent travel and energy** on synthetic tables (no SUMO yet:
+   a hand-made rush-hour profile), mask and bound over the day, Rust port.
+   **Code done.**
+3. **Cost vs time objective** (λ), λ-conditioned training option. **Code done.**
+
+Phases 1–3 are written but not yet tested (testing is batched after the
+other tracks). The one check run: the 724-value regression snapshot is still
+bit-identical with traffic off and λ = 0, in Python and Rust.
+
+### What phases 1–3 added (for testing later)
+| Piece | Where | What to test |
+|---|---|---|
+| `RoadNetwork`: tables (days × 96 slots × n × n), interpolation between slot midpoints, FIFO repair, best/worst over the day, `.npz` save/load | `utils/traffic.py` | leaving later never arrives earlier; interpolation continuity at midnight; save/load round trip |
+| `synthetic_network(world, days, seed)`: road distance = straight line × 1.15–1.45; free flow 1.25 × average speed; morning (≈09:00) and evening (≈18:30) rush whose depth and timing vary by day; per-road sensitivity; energy factor (1 − a) + a(v/v_ref)² + 0.3 × congestion | `utils/traffic.py` | rush-hour legs slower; deterministic per seed |
+| `World.travel_time`, `min_travel_time`, `energy_factor(_max/_min)`, `with_network`, `without_network`, `with_day`; map JSON `"network": "file.npz"` | `utils/world.py` | straight-line world unchanged; JSON round trip |
+| Env: `traffic="map"/"synthetic"/"off"`, `traffic_days`, a day drawn per episode; `_simulate_traffic` (each part of a leg timed at its own departure); need table, charge targets and clamp on the day's worst energy; deadlines on the fastest time; observation timing along the route with real travel times | `envs/evrp_env.py` | masked random play never dies under traffic; observation in [0, 1] |
+| Cost of time: `time_cost_per_hour` λ or `lambda_range` (drawn per episode) with `lambda_obs` (one input, λ squashed x/(x+10)); `Leg.time_cost = λ × hours from leaving to being ready to leave the next stop`; summary reports `time_cost`, `route_hours` | `envs/evrp_env.py` | λ = 0 identical; return = 50 − objective still holds |
+| Solver bounds: least energy and fastest time over the day; λ term in the bound | `utils/optimal_solver.py`, `rust/evrp_core` | solver = brute force under traffic and λ; Rust = Python (same node count) |
+| Flags: `--traffic`, `--traffic-days`, `--time-cost`, `--lambda-range` (train); `--traffic`, `--time-cost` (evaluate) | `train.py`, `evaluate.py` | configs saved and reloaded |
+4. **SUMO pipeline** for one city: network, day simulation, tables, replay check.
+5. **v8:** traffic inputs, training on AWS, evaluation against the exact
+   optimum and the cost–time front.
+6. **Docs and results.**
+
+Code first, testing batched once the other tracks are integrated (decided
+2 Dec 2026); phases 1–3 need no SUMO and can start straight away.
+
+### Decisions (2 Dec 2026)
+- **City:** New Delhi (OpenStreetMap extract, about the Track 3 city size).
+- **Days:** several simulated traffic days; each episode draws one.
+- **λ:** taken as a model input (λ-conditioned policy).
+- **Departure slots:** 15 minutes (96 per day).
 
 ## Performance (Track 1)
 Measured with `benchmarks/profile_engine.py` on an 8-core Apple laptop

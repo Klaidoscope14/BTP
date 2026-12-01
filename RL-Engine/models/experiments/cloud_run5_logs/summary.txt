@@ -1,0 +1,58 @@
+VALIDATION (cost): model | 15-20 | 15-20+TW | 25-30 | 25-30+TW
+v6 | 15.36 | 15.53 | 25.74 | 26.30 |
+v6city_s1 | 15.09 | 15.14 | 25.10 | 25.25 |
+v7_known_s1 | 15.14 | 15.11 | 25.17 | 25.19 |
+v7_s1 | 15.12 | 15.13 | 25.11 | 25.18 |
+v7_s2 | 15.10 | 15.13 | 25.14 | 25.19 |
+
+TEST (cost (gap, ctrl gap)): model | 15-20 | 15-20+TW | 25-30 | 25-30+TW | 4 6 8 12 stations
+v6 | 14.84 (2.1%, ctrl 35.1%) | 15.07 (3.7%, ctrl 62.6%) | 24.84 (2.2%, ctrl 18.0%) | 25.39 (4.4%, ctrl 34.6%) | 17.73 (3.5%, ctrl 33.7%) | 17.67 (2.2%, ctrl 21.6%) | 17.67 (2.3%, ctrl 23.9%) | 17.62 (2.1%, ctrl 23.0%) |
+v6city_s1 | 14.64 (0.8%, ctrl 14.1%) | 14.65 (1.0%, ctrl 16.4%) | 24.56 (1.2%, ctrl 9.1%) | 24.69 (1.5%, ctrl 12.1%) | 17.35 (1.3%, ctrl 12.7%) | 17.51 (1.2%, ctrl 12.2%) | 17.46 (1.1%, ctrl 11.5%) | 17.41 (0.9%, ctrl 9.9%) |
+v7_known_s1 | 14.65 (1.0%, ctrl 15.0%) | 14.67 (1.2%, ctrl 19.4%) | 24.56 (1.1%, ctrl 8.9%) | 24.66 (1.4%, ctrl 11.2%) | 17.49 (2.1%, ctrl 20.5%) | 17.54 (1.4%, ctrl 14.0%) | 17.54 (1.6%, ctrl 16.5%) | 17.51 (1.5%, ctrl 16.1%) |
+v7_s1 | 14.65 (0.9%, ctrl 14.9%) | 14.64 (1.0%, ctrl 15.8%) | 24.55 (1.1%, ctrl 8.7%) | 24.62 (1.3%, ctrl 10.0%) | 17.33 (1.3%, ctrl 11.9%) | 17.49 (1.1%, ctrl 11.4%) | 17.45 (1.1%, ctrl 11.2%) | 17.40 (0.8%, ctrl 9.2%) |
+v7_s2 | 14.64 (0.8%, ctrl 13.5%) | 14.69 (1.2%, ctrl 21.2%) | 24.50 (0.9%, ctrl 7.0%) | 24.62 (1.2%, ctrl 9.8%) | 17.30 (1.0%, ctrl 9.9%) | 17.52 (1.3%, ctrl 12.8%) | 17.49 (1.2%, ctrl 13.2%) | 17.43 (1.0%, ctrl 10.9%) |
+Optimal (exact) | 14.51 (0.0%, ctrl 0.0%) | 14.50 (0.0%, ctrl 0.0%) | 24.28 (0.0%, ctrl 0.0%) | 24.31 (0.0%, ctrl 0.0%) | 17.12 (0.0%, ctrl 0.0%) | 17.29 (0.0%, ctrl 0.0%) | 17.26 (0.0%, ctrl 0.0%) | 17.25 (0.0%, ctrl 0.0%) |
+Smart Rule-Based | 15.33 (5.3%, ctrl 88.2%) | 15.30 (5.2%, ctrl 88.0%) | 26.61 (9.4%, ctrl 75.6%) | 26.93 (10.6%, ctrl 84.0%) | 18.69 (9.1%, ctrl 86.3%) | 18.51 (7.0%, ctrl 69.9%) | 18.70 (8.2%, ctrl 85.6%) | 18.28 (5.8%, ctrl 64.3%) |
+Greedy Cheapest | 16.45 (13.0%, ctrl 209.8%) | 16.58 (14.1%, ctrl 228.7%) | 28.39 (17.2%, ctrl 133.4%) | 29.11 (20.3%, ctrl 154.1%) | 19.00 (11.0%, ctrl 103.0%) | 18.60 (7.6%, ctrl 75.0%) | 18.44 (6.7%, ctrl 70.1%) | 18.36 (6.5%, ctrl 69.0%) |
+
+solver proof status:
+test_v6_0.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_v6_1.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_v6_2.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_v6_3.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_v6city_s1_0.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_v6city_s1_1.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_v6city_s1_2.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_v6city_s1_3.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_v7_known_s1_0.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_v7_known_s1_1.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_v7_known_s1_2.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_v7_known_s1_3.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_v7_s1_0.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_v7_s1_1.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_v7_s1_2.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_v7_s1_3.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_v7_s2_0.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_v7_s2_1.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_v7_s2_2.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_v7_s2_3.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v6_12.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v6_4.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v6_6.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v6_8.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v6city_s1_12.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v6city_s1_4.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v6city_s1_6.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v6city_s1_8.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v7_known_s1_12.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v7_known_s1_4.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v7_known_s1_6.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v7_known_s1_8.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v7_s1_12.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v7_s1_4.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v7_s1_6.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v7_s1_8.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v7_s2_12.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v7_s2_4.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v7_s2_6.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_v7_s2_8.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)

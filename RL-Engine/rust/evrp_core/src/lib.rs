@@ -43,6 +43,17 @@ struct Problem {
     knee: f64,             // taper_soc * capacity
     taper_k: f64,          // (1 - taper_end_rate) / (capacity - knee)
     p_min: f64,            // cheapest price on the map (lower bound)
+    // Track 4: road traffic (this episode's day) and the cost of time
+    net: bool,             // false: straight lines at constant speed
+    slot_h: f64,           // hours per departure slot
+    nslots: usize,
+    tt: Vec<f64>,          // slots x n x n travel time (h), slot midpoints
+    ef: Vec<f64>,          // slots x n x n energy factor
+    fmax: Vec<f64>,        // n x n largest factor over the day
+    fmin: Vec<f64>,        // n x n smallest factor over the day
+    tmin: Vec<f64>,        // n x n fastest travel time over the day
+    lam: f64,              // $ per hour of route time (0 = off)
+    t_suffix: Vec<f64>,    // fastest time (+ service) of the direct route after leg j
 }
 
 #[derive(Clone, Copy)]
@@ -101,9 +112,50 @@ impl Problem {
         self.prices[s * 24 + hour]
     }
 
+    /// `World.travel_time` / `RoadNetwork._interp`: same operations, same order.
+    fn interp(&self, table: &[f64], a: usize, b: usize, t: f64) -> f64 {
+        let x = t.rem_euclid(24.0) / self.slot_h - 0.5;
+        let i = x.floor();
+        let f = x - i;
+        let s = self.nslots as i64;
+        let i0 = (i as i64).rem_euclid(s) as usize;
+        let i1 = ((i as i64) + 1).rem_euclid(s) as usize;
+        let n = self.n;
+        table[(i0 * n + a) * n + b] * (1.0 - f) + table[(i1 * n + a) * n + b] * f
+    }
+    fn travel_time(&self, a: usize, b: usize, t: f64) -> f64 {
+        if !self.net {
+            return self.d(a, b) / self.speed;
+        }
+        if a == b {
+            return 0.0;
+        }
+        self.interp(&self.tt, a, b, t)
+    }
+    /// `EVRPEnv.leg_energy_at`
+    fn leg_energy_at(&self, a: usize, b: usize, leg: usize, t: f64) -> f64 {
+        let e = self.leg_energy(self.d(a, b), leg);
+        if !self.net {
+            return e;
+        }
+        let f = if a == b { 1.0 } else { self.interp(&self.ef, a, b, t) };
+        e * f
+    }
+    /// `EVRPEnv.leg_energy_max`
+    fn leg_energy_max(&self, a: usize, b: usize, leg: usize) -> f64 {
+        let e = self.leg_energy(self.d(a, b), leg);
+        if !self.net {
+            return e;
+        }
+        e * self.fmax[a * self.n + b]
+    }
+    fn service_at(&self, leg: usize) -> f64 {
+        if leg + 1 < self.seq.len() { self.service } else { 0.0 }
+    }
+
     fn charge_target(&self, s: usize, level: usize, leg: usize) -> f64 {
         let target = self.seq[leg];
-        let enough = self.leg_energy(self.d(self.stations[s], target), leg) + self.need[leg];
+        let enough = self.leg_energy_max(self.stations[s], target, leg) + self.need[leg];
         let mut goal = self.cap.min((self.levels[level] * self.cap).max(enough));
         if self.clamp {
             let finish = self.e_station_to_end[leg * self.m() + s];
@@ -113,7 +165,7 @@ impl Problem {
     }
 
     /// `_arrive`: apply stop `leg`'s time window to a leg reaching it.
-    fn arrive(&self, leg: usize, cost: f64, arrival: f64, mut out: Leg) -> Leg {
+    fn arrive(&self, leg: usize, start: f64, cost: f64, arrival: f64, mut out: Leg) -> Leg {
         let early = self.tw_e[leg];
         let late = self.tw_l[leg];
         out.time = arrival.max(early);
@@ -127,11 +179,17 @@ impl Problem {
             0.0
         };
         out.objective = cost + penalty;
+        if self.lam != 0.0 {
+            out.objective = out.objective + self.lam * (out.time - start);
+        }
         out
     }
 
     /// `simulate`: drive leg `leg` from (node, battery, time) with `action`.
     fn simulate(&self, node: usize, battery: f64, time: f64, leg: usize, action: usize) -> Option<Leg> {
+        if self.net {
+            return self.simulate_traffic(node, battery, time, leg, action);
+        }
         let target = self.seq[leg];
         if action == 0 {
             let d = self.d(node, target);
@@ -142,7 +200,7 @@ impl Problem {
             let arrival = time + d / self.speed;
             let cost = d * self.dpc + 0.0;
             let leg_out = Leg { station: None, target, energy: 0.0, battery: battery - e, time: arrival, objective: 0.0 };
-            return Some(self.arrive(leg, cost, arrival, leg_out));
+            return Some(self.arrive(leg, time, cost, arrival, leg_out));
         }
         let nl = self.levels.len();
         let station = (action - 1) / nl;
@@ -168,7 +226,48 @@ impl Problem {
         let cost = d * self.dpc + price * energy;
         let arrival = t_leave + d2 / self.speed;
         let leg_out = Leg { station: Some(station), target, energy, battery: leave - e2, time: arrival, objective: 0.0 };
-        Some(self.arrive(leg, cost, arrival, leg_out))
+        Some(self.arrive(leg, time, cost, arrival, leg_out))
+    }
+
+    /// `EVRPEnv._simulate_traffic`: time-dependent travel and energy.
+    fn simulate_traffic(&self, node: usize, battery: f64, time: f64, leg: usize, action: usize) -> Option<Leg> {
+        let target = self.seq[leg];
+        if action == 0 {
+            let d = self.d(node, target);
+            let e = self.leg_energy_at(node, target, leg, time);
+            if e > battery + ENV_EPS {
+                return None;
+            }
+            let arrival = time + self.travel_time(node, target, time);
+            let cost = d * self.dpc + 0.0;
+            let leg_out = Leg { station: None, target, energy: 0.0, battery: battery - e, time: arrival, objective: 0.0 };
+            return Some(self.arrive(leg, time, cost, arrival, leg_out));
+        }
+        let nl = self.levels.len();
+        let station = (action - 1) / nl;
+        let level = (action - 1) % nl;
+        let s_glob = self.stations[station];
+        let d1 = self.d(node, s_glob);
+        let d2 = self.d(s_glob, target);
+        let e1 = self.leg_energy_at(node, s_glob, leg, time);
+        if e1 > battery + ENV_EPS {
+            return None;
+        }
+        let b_station = battery - e1;
+        let t_station = time + self.travel_time(node, s_glob, time);
+        let leave = b_station.max(self.charge_target(station, level, leg));
+        let energy = leave - b_station;
+        let price = self.price_at(station, t_station);
+        let t_leave = t_station + self.charge_time(energy, b_station);
+        let e2 = self.leg_energy_at(s_glob, target, leg, t_leave);
+        if e2 > leave + ENV_EPS {
+            return None;
+        }
+        let arrival = t_leave + self.travel_time(s_glob, target, t_leave);
+        let d = d1 + d2;
+        let cost = d * self.dpc + price * energy;
+        let leg_out = Leg { station: Some(station), target, energy, battery: leave - e2, time: arrival, objective: 0.0 };
+        Some(self.arrive(leg, time, cost, arrival, leg_out))
     }
 
     /// `valid_legs`: actions that keep the route finishable (and charge something).
@@ -216,12 +315,20 @@ impl<'a> Search<'a> {
         }
         let d0 = self.p.d(node, self.p.seq[leg]);
         let d = d0 + self.suffix[leg];
+        let target = self.p.seq[leg];
         let energy = if self.p.uniform {
             self.p.energy_for_dist(d)
-        } else {
+        } else if !self.p.net {
             self.p.leg_energy(d0, leg) + self.p.e_suffix[leg]
+        } else {
+            self.p.leg_energy(d0, leg) * self.p.fmin[node * self.p.n + target] + self.p.e_suffix[leg]
         };
-        cost + d * self.p.dpc + (energy - battery).max(0.0) * self.p.p_min
+        let mut lb = cost + d * self.p.dpc + (energy - battery).max(0.0) * self.p.p_min;
+        if self.p.lam != 0.0 {
+            let t0 = if self.p.net { self.p.tmin[node * self.p.n + target] } else { d0 / self.p.speed };
+            lb += self.p.lam * (t0 + self.p.service_at(leg) + self.p.t_suffix[leg]);
+        }
+        lb
     }
 
     fn dfs(&mut self, node: usize, battery: f64, t: f64, leg: usize, cost: f64) {
@@ -319,6 +426,16 @@ fn solve(problem: &Bound<'_, PyDict>) -> PyResult<(f64, Vec<usize>, bool, u64, f
         knee: get(problem, "knee")?,
         taper_k: get(problem, "taper_k")?,
         p_min: get(problem, "p_min")?,
+        net: get(problem, "net")?,
+        slot_h: get(problem, "slot_h")?,
+        nslots: get(problem, "nslots")?,
+        tt: get(problem, "tt")?,
+        ef: get(problem, "ef")?,
+        fmax: get(problem, "fmax")?,
+        fmin: get(problem, "fmin")?,
+        tmin: get(problem, "tmin")?,
+        lam: get(problem, "lam")?,
+        t_suffix: get(problem, "t_suffix")?,
     };
     let n_legs = p.seq.len();
     if p.dist.len() != p.n * p.n
@@ -329,6 +446,10 @@ fn solve(problem: &Bound<'_, PyDict>) -> PyResult<(f64, Vec<usize>, bool, u64, f
         || p.e_station_to_end.len() != n_legs * p.m()
         || p.rates.len() != n_legs
         || p.e_suffix.len() != n_legs
+        || p.t_suffix.len() != n_legs
+        || (p.net && (p.tt.len() != p.nslots * p.n * p.n || p.ef.len() != p.tt.len()
+                      || p.fmax.len() != p.n * p.n || p.fmin.len() != p.n * p.n
+                      || p.tmin.len() != p.n * p.n || p.nslots == 0))
     {
         return Err(PyValueError::new_err("inconsistent problem sizes"));
     }

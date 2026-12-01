@@ -230,6 +230,14 @@ def env_settings(args) -> dict:
         ek["tw_slack"] = [float(x) for x in args.tw_slack.split(",")]
     if args.tw_width:
         ek["tw_width"] = [float(x) for x in args.tw_width.split(",")]
+    # Track 4: traffic and lambda
+    if args.traffic:
+        ek["traffic"] = args.traffic
+        if args.traffic == "synthetic":
+            ek.setdefault("traffic_days", args.traffic_days)
+    if args.time_cost is not None:      # evaluate at one lambda (also for lambda-input models)
+        ek["time_cost_per_hour"] = args.time_cost
+        ek.pop("lambda_range", None)
     if args.map is None:        # random maps: physics from the flags, else from the model
         ek.update(random_map_physics(args.city, args.demand_range, args.world_params))
     else:                       # a map carries its own physics
@@ -420,6 +428,11 @@ def parse_args(argv=None):
                    help="Random maps in realistic units (CITY_PARAMS van, demands, +-12 km)")
     p.add_argument("--demand-range", default=None, help="Random maps: demand (kg) 'lo,hi'")
     p.add_argument("--tw-slack", default=None, help="Random windows: deadline slack 'lo,hi' h")
+    p.add_argument("--traffic", default=None, choices=("map", "synthetic", "off"),
+                   help="Override the model's traffic setting (Track 4)")
+    p.add_argument("--traffic-days", type=int, default=4)
+    p.add_argument("--time-cost", type=float, default=None,
+                   help="Lambda in $/h for the evaluation (cost of route time)")
     p.add_argument("--tw-width", default=None, help="Random windows: width 'lo,hi' h")
     p.add_argument("--world-params", default=None,
                    help="Random maps: JSON of WORLD_PARAMS overrides")

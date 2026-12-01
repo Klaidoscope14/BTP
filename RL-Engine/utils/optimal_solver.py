@@ -93,6 +93,8 @@ def _rust_problem(env, time_limit, max_nodes) -> dict:
         "cap": float(w.battery_capacity),
         "cons": float(w.consumption_per_dist),
         "rates": [float(r) for r in env.leg_rate],
+        # Track 4: road traffic tables (this episode's day) and the cost of time
+        **_traffic_problem(env),
         "uniform": bool(env.uniform_rate),
         "speed": float(w.speed),
         "charge_rate": float(w.charge_rate),
@@ -105,8 +107,9 @@ def _rust_problem(env, time_limit, max_nodes) -> dict:
         "service": float(w.service_time),
         "clamp": bool(getattr(env, "clamp_to_finish", False)),
         "e_station_to_end": np.asarray(env.e_station_to_end, dtype=np.float64).ravel().tolist(),
-        "e_suffix": [float(env.e_prefix[-1] - env.e_prefix[j + 1])
-                     for j in range(len(env.mandatory_sequence))],
+        "e_suffix": ([float(x) for x in env.e_suffix_min] if w.network is not None else
+                     [float(env.e_prefix[-1] - env.e_prefix[j + 1])
+                      for j in range(len(env.mandatory_sequence))]),
         "taper": bool(w.has_taper),
         "knee": float(w.taper_soc * w.battery_capacity),
         "taper_k": (float((1.0 - w.taper_end_rate) / (w.battery_capacity - w.taper_soc * w.battery_capacity))
@@ -119,6 +122,26 @@ def _rust_problem(env, time_limit, max_nodes) -> dict:
         "time_limit": float(time_limit),
         "max_nodes": None if max_nodes is None else int(max_nodes),
     }
+
+
+def _traffic_problem(env) -> dict:
+    """Road-network tables and lambda for the Rust solver (empty when off)."""
+    import numpy as np
+    w = env.world
+    n_legs = len(env.mandatory_sequence)
+    out = {"lam": float(env.time_cost),
+           "t_suffix": ([float(x) for x in env.t_suffix_min] if env.time_cost
+                        else [0.0] * n_legs)}
+    net = w.network
+    if net is None:
+        out.update(net=False, slot_h=0.25, nslots=0, tt=[], ef=[], fmax=[], fmin=[], tmin=[])
+    else:
+        out.update(net=True, slot_h=float(net.slot_hours), nslots=int(net.slots),
+                   tt=np.asarray(net.tt[net.day], dtype=np.float64).ravel().tolist(),
+                   ef=np.asarray(net.ef[net.day], dtype=np.float64).ravel().tolist(),
+                   fmax=net.fmax.ravel().tolist(), fmin=net.fmin.ravel().tolist(),
+                   tmin=net.tmin.ravel().tolist())
+    return out
 
 
 def _solve_rust(env, time_limit, max_nodes) -> SolveResult:
@@ -155,9 +178,16 @@ def _solve_python(env, time_limit: float = 60.0,
         d = d0 + suffix[leg]
         if env.uniform_rate:
             energy = w.energy_for_dist(d)
-        else:
+        elif w.network is None:
             energy = env.leg_energy(d0, leg) + e_suffix[leg]
-        return cost + d * dpc + max(0.0, energy - battery) * p_min
+        else:       # road traffic: least energy over the day (Track 4)
+            energy = (env.leg_energy(d0, leg) * w.energy_factor_min(node, seq[leg])
+                      + env.e_suffix_min[leg])
+        lb = cost + d * dpc + max(0.0, energy - battery) * p_min
+        if env.time_cost:   # cost of time: fastest possible rest of the route
+            lb += env.time_cost * (w.min_travel_time(node, seq[leg]) + env.service(leg)
+                                   + env.t_suffix_min[leg])
+        return lb
 
     best = SolveResult(float("inf"))
     memo = {}

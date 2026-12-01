@@ -139,3 +139,19 @@ ax.set_ylabel("Price ($/kWh)")
 ax.legend(ncol=3, fontsize=8.5, loc="upper left")
 ax.set_ylim(0, max(max(s["prices"]) for s in spec["stations"]) * 1.35)
 save(fig, "station_prices.pdf")
+
+# 8. v7 at city scale (run 5): controllable-cost gap, 25-30 stops
+meth = ["v7 (physics inputs)", "v6 retrained, no physics", "v6 zero-shot",
+        "Smart rule-based", "Greedy cheapest"]
+ctrl = [7.0, 9.1, 18.0, 75.6, 133.4]
+tot = [0.9, 1.2, 2.2, 9.4, 17.2]
+cols = [C["v6"], "#5f9bd1", C["v5"], C["smart"], C["greedy"]]
+fig, ax = plt.subplots(figsize=(8, 3.3))
+bars = ax.barh(meth[::-1], ctrl[::-1], color=cols[::-1])
+for b, t in zip(bars, tot[::-1]):
+    ax.text(b.get_width() + 1.5, b.get_y() + b.get_height() / 2,
+            f"{b.get_width():.1f}%   (bill: {t:.1f}%)", va="center", fontsize=9, color=INK)
+ax.set_xlabel("Gap on the controllable cost (%)")
+ax.set_xlim(0, 175)
+ax.grid(axis="y", visible=False)
+save(fig, "city_v7.pdf")

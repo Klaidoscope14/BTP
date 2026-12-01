@@ -69,6 +69,11 @@ A map is a JSON file — see [examples/sample_map.json](examples/sample_map.json
   `--city` also switches random time windows to one-day delivery slots
   (deadline 0.25–1.5 h after a feasible arrival, 1–4 h wide; override with
   `--tw-slack lo,hi` / `--tw-width lo,hi`), and route logs show km.
+- **Traffic and the cost of time (Track 4, not yet tested):** a map can
+  reference road-network tables (`"network": "file.npz"`, built by
+  `utils/traffic.py`); `--traffic synthetic` generates multi-day rush-hour
+  traffic for any map. `--time-cost 10` adds $10 per hour of route time to the
+  objective; `--lambda-range 0,20` trains one model that takes λ as an input.
 
 [examples/large_map.json](examples/large_map.json) is the sample map grown to
 40 customers (same stations and prices) for the 5 → 15 → 30 curriculum. Both
