@@ -102,6 +102,7 @@ def _rust_problem(env, time_limit, max_nodes) -> dict:
         "tw_latest": [float(x) for x in env.tw_latest],
         "late_fixed": float(env.late_penalty_fixed),
         "late_per_hour": float(env.late_penalty_per_hour),
+        "service": float(w.service_time),
         "clamp": bool(getattr(env, "clamp_to_finish", False)),
         "e_station_to_end": np.asarray(env.e_station_to_end, dtype=np.float64).ravel().tolist(),
         "e_suffix": [float(env.e_prefix[-1] - env.e_prefix[j + 1])

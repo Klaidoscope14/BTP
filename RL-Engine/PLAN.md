@@ -447,7 +447,28 @@ run 4 trains:
 - `v5_4M_s1`: the v5 recipe (warm start from v2 + clamp) with 4M steps;
 - `enc_ds_known_s2`: a second seed of v6.
 
-Results: *pending (run 4 in progress)*.
+Results (run 4: c8g.24xlarge, 3 trainings in 44 min, test sets with the
+exact optimum, every route proven optimal):
+
+| Test gap to optimum | Steps | Short | Short + windows | Long | Long + windows | 6 stations (random) |
+|---|---|---|---|---|---|---|
+| v5 recipe | 2M (+2M v2) | 16.0% | 25.3% | 25.0% | 30.9% | 29.2% |
+| v5 recipe (`v5_4M_s1`) | 4M (+2M v2) | 14.7% | 22.8% | 25.6% | 30.4% | 31.9% |
+| encoder (`enc_ds_known_2M_s1`) | 2M | 12.6% | 20.9% | 20.9% | 27.9% | 16.9% |
+| **v6** (encoder, seed 1) | 4M | **10.2%** | 20.8% | 21.4% | 28.7% | 17.8% |
+| encoder, seed 2 (`enc_ds_known_s2`) | 4M | 10.8% | **20.2%** | **19.4%** | **27.4%** | 17.9% |
+
+Validation cost (sum of the four sets): v6 277.30, seed 2 277.26, 2M encoder
+274.49, v5 at 4M 284.66.
+
+- **The gain is the architecture, not the extra steps.** Doubling v5's
+  budget barely moves it (long routes get slightly worse), while the encoder
+  at v5's 2M budget already beats v5-at-4M on every test set.
+- **Seeds agree:** the two 4M encoder seeds are within 2 points of each other
+  on every set, much tighter than the v2 seeds were (one failed at $164).
+- **4M vs 2M for the encoder is a wash** (short routes gain about 2 points,
+  the rest moves by under 1). The 2M model even has the lowest validation
+  total, so for future encoder runs 2M steps is enough.
 
 ## Track 3: richer physics (plan)
 
@@ -508,7 +529,7 @@ before, so all trained models, tests and published numbers stay valid.
 | `utils/optimal_solver.py` | Python solver: per-leg lower bound; the Rust problem dict carries `rates`, `e_station_to_end`, `e_suffix` and the taper parameters |
 | `rust/evrp_core` | Same changes, with floating-point operations in the same order |
 | `tests/` | Defaults give bit-identical results; Rust = Python with physics on; mask safety with loads; charge-time formula against numerical integration; payload validation |
-| `examples/` | `sample_map_physics.json` (demands, load factor, taper) |
+| `examples/` | `sample_map_physics.json` (demands, load factor, taper); `city_map.json`, `city_large_map.json` (realistic units) |
 | Training | Random maps can draw demands (`--demand-range`); optional observation inputs (current load, taper knee) for a physics-aware model (v7) |
 
 ### Phases
@@ -519,9 +540,12 @@ before, so all trained models, tests and published numbers stay valid.
 2. **Rust port** + equivalence tests with physics on. **Done.** With physics
    on, Rust and Python give the same optimum and visit the same number of
    search nodes, from the start and from mid-route.
-3. **Maps and CLI:** `examples/sample_map_physics.json` and random-map
-   demands (`EVRPEnv(demand_range=..., world_params=...)`) are **done**;
-   `train.py` / `evaluate.py` options and the observation inputs for v7 are next.
+3. **Maps and CLI.** **Done:** `examples/sample_map_physics.json`,
+   `city_map.json`, `city_large_map.json`, service time, random-map demands
+   and physics (`EVRPEnv(demand_range=..., world_params=...)`), and
+   `--city` / `--demand-range` / `--world-params` in `train.py` and
+   `evaluate.py`. **Next:** observation inputs for v7 (current load, the
+   taper knee, service time).
 
    First look, before any physics training (30 test routes, 4–12 customers,
    windows on): v6 zero-shot is 20.6% above the optimum on the physics map
@@ -531,11 +555,57 @@ before, so all trained models, tests and published numbers stay valid.
    load in the observation; test-set gaps to the exact optimum.
 5. **Docs and results.**
 
-Open question before phase 4: realistic units. Speed is 1.5 units/h, so a
-30-customer route takes about 36 days and the 24-hour price cycle repeats many
-times per route. The physics formulas don't depend on units, but realistic
-numbers (e.g. 1 unit = 1 km at 40 km/h) would change how prices and windows
-interact.
+### Realistic units (decided: Track 3 runs in km, hours and $)
+The original maps use abstract units: 1.5 units/h makes a 30-customer route
+last about 36 days, so the 24-hour price cycle repeats many times per route.
+Track 3 switches to a realistic **city scenario** (`CITY_PARAMS` in
+`utils/world.py`):
+
+| Quantity | Value | Why |
+|---|---|---|
+| Distance unit | 1 km | the example layouts scaled by 0.3: a city ±12 km |
+| Speed | 35 km/h | city average including stops at lights |
+| Battery | 40 kWh usable | small electric delivery van |
+| Consumption | 0.22 kWh/km empty, +25% at the full 800 kg payload | typical small eVan |
+| Charging | 50 kW DC, tapering above 80% to 30% power | typical DC fast-charge curve |
+| Running cost | $0.06/km | EV van maintenance and tyres (driver time not costed) |
+| Service | 6 min per delivery | unloading; starts once the window opens |
+| Demand | 5–25 kg per customer (example maps), 5–45 kg (random maps) | parcels |
+| Prices | unchanged hourly schedules, $0.06–0.40/kWh | now one price cycle per route |
+
+**Service time** (`service_time`, a new model parameter): after arriving (and
+waiting for the window), the vehicle spends that long at the customer. Lateness
+is judged on arrival. The tightened deadlines (`latest_arrival`) and the
+reference drive behind random windows include it, so random windows remain
+achievable. It is in the Rust solver too.
+
+Maps: `examples/city_map.json` (the sample map, route of 8 = 98 km) and
+`examples/city_large_map.json` (the large map, route of 30 = 401 km, about
+97 kWh, so 2–3 charges). Random city maps: `--city` in `train.py` /
+`evaluate.py` (with `--demand-range` and `--world-params` for variations).
+
+**What realistic units change:**
+- **Short routes no longer need charging.** A route of up to about 12 stops
+  (100–130 km) fits on one battery, and the van leaves full. Every method,
+  including the optimum, makes zero charge stops there. Charging decisions
+  matter from about 15 stops.
+- **Distance cost dominates.** The visit order is fixed, so most of the cost
+  is distance the agent cannot change. Percentage gaps shrink and hide the
+  part the agent controls (see open items).
+
+First look, v6 zero-shot (trained on the old scale, no physics inputs), city
+routes, test seeds, all proven optimal:
+
+| Gap to optimum | 15–20 stops | 25–30 stops | 25–30 stops + windows |
+|---|---|---|---|
+| Optimal (exact) | $13.76 | $23.70 | $23.71 |
+| **v6 zero-shot** | **2.5%** | **3.8%** | **5.0%** |
+| Smart rule-based | 3.9% | 9.6% | 10.1% |
+| Greedy cheapest | 9.8% | 15.6% | 19.2% |
+| Charge when forced | 15.5% | 40.9% | 38.8% |
+
+v6 transfers, but it stops to charge about twice as often as the optimum (5.7
+vs 2.9 stops on 25–30-stop routes) and pays more per kWh ($0.081 vs $0.067).
 
 ## Performance (Track 1)
 Measured with `benchmarks/profile_engine.py` on an 8-core Apple laptop

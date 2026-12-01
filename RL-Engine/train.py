@@ -49,7 +49,7 @@ from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecNorm
 
 from envs.evrp_env import (DEFAULT_CHARGE_LEVELS, DEFAULT_ROUTE_HORIZON,
                            EVAL_SEED_START, EVRPEnv)
-from utils.world import load_world
+from utils.world import CITY_GRID, load_world, random_map_physics
 
 
 def env_kwargs(args) -> dict:
@@ -66,6 +66,8 @@ def env_kwargs(args) -> dict:
         "clamp_to_finish": not args.no_clamp,
         **({"station_encoder": True, "max_stations": args.max_stations}
            if args.station_encoder else {}),
+        # Track 3: physics of the random maps (a --map carries its own)
+        **random_map_physics(args.city, args.demand_range, args.world_params),
     }
 
 
@@ -248,6 +250,14 @@ def main():
     parser.add_argument("--map-mix", type=float, default=0.5,
                         help="With --map and --station-encoder: share of envs on random maps "
                              "(the rest use the known map)")
+    parser.add_argument("--city", action="store_true",
+                        help="Random maps in realistic units: the CITY_PARAMS van (km, h, $), "
+                             "customer demands, a city +-12 km across (see utils/world.py)")
+    parser.add_argument("--demand-range", default=None,
+                        help="Random maps: customer demand (kg) drawn from 'lo,hi'")
+    parser.add_argument("--world-params", default=None,
+                        help="Random maps: JSON of WORLD_PARAMS overrides, "
+                             "e.g. '{\"load_factor\": 0.3, \"taper_soc\": 0.8}'")
     parser.add_argument("--no-graph-obs", action="store_true",
                         help="Old observation: only the next two legs, no map layout or "
                              "whole-route station view")
@@ -277,6 +287,8 @@ def main():
     args = parser.parse_args()
     args.charge_levels = [float(x) for x in args.charge_levels.split(",")]
     args.station_range = [int(x) for x in args.station_range.split(",")]
+    if args.city and args.grid == 40.0:
+        args.grid = CITY_GRID
     if args.station_encoder and args.init_from:
         sys.exit("--init-from can't be combined with --station-encoder (different network)")
 

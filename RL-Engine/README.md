@@ -56,8 +56,14 @@ A map is a JSON file — see [examples/sample_map.json](examples/sample_map.json
   `params` `load_factor` (extra consumption at full `payload_capacity`),
   `aero_share` / `speed_ref` (consumption grows with speed²), and
   `taper_soc` / `taper_end_rate` (charging slows above that state of charge).
+  `service_time` adds hours spent at each customer.
   See [examples/sample_map_physics.json](examples/sample_map_physics.json) and
   the Track 3 section of PLAN.md.
+- **Realistic units:** [examples/city_map.json](examples/city_map.json) and
+  [examples/city_large_map.json](examples/city_large_map.json) use km, hours
+  and $ (a 40 kWh electric van in a city ±12 km across; `CITY_PARAMS` in
+  utils/world.py). For random city maps add `--city` to `train.py` or
+  `evaluate.py`. The original example maps keep their abstract units.
 
 [examples/large_map.json](examples/large_map.json) is the sample map grown to
 40 customers (same stations and prices) for the 5 → 15 → 30 curriculum. Both

@@ -35,6 +35,7 @@ struct Problem {
     tw_l: Vec<f64>,        // window closes (inf = none)
     late_fixed: f64,
     late_per_hour: f64,
+    service: f64,          // hours at each customer (not at the final depot)
     clamp: bool,
     e_station_to_end: Vec<f64>, // legs x stations: energy station -> end of route, direct
     e_suffix: Vec<f64>,    // energy of the direct route after leg j
@@ -116,6 +117,9 @@ impl Problem {
         let early = self.tw_e[leg];
         let late = self.tw_l[leg];
         out.time = arrival.max(early);
+        if self.service != 0.0 && leg + 1 < self.seq.len() {
+            out.time = out.time + self.service;
+        }
         let late_h = arrival - late;
         let penalty = if late_h > ENV_EPS {
             self.late_fixed + self.late_per_hour * late_h
@@ -307,6 +311,7 @@ fn solve(problem: &Bound<'_, PyDict>) -> PyResult<(f64, Vec<usize>, bool, u64, f
         tw_l: get(problem, "tw_latest")?,
         late_fixed: get(problem, "late_fixed")?,
         late_per_hour: get(problem, "late_per_hour")?,
+        service: get(problem, "service")?,
         clamp: get(problem, "clamp")?,
         e_station_to_end: get(problem, "e_station_to_end")?,
         e_suffix: get(problem, "e_suffix")?,

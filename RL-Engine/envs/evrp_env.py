@@ -133,9 +133,10 @@ class Leg(NamedTuple):
     charge_hour: float           # time of arrival at the station (abs hours)
     battery: float               # battery on arrival at `target`
     arrival: float               # time the vehicle reaches `target`
-    time: float                  # time it can leave (after waiting for the window)
+    time: float                  # time it can leave (after waiting for the window and serving)
     late_hours: float = 0.0
     penalty: float = 0.0         # lateness penalty, $
+    service_hours: float = 0.0   # time spent serving the customer (in `time`)
 
     @property
     def cost(self) -> float:
@@ -143,7 +144,8 @@ class Leg(NamedTuple):
 
     @property
     def wait(self) -> float:
-        return self.time - self.arrival
+        """Hours spent waiting for the window to open (service time excluded)."""
+        return self.time - self.arrival - self.service_hours
 
     @property
     def objective(self) -> float:
@@ -577,6 +579,7 @@ class EVRPEnv(gym.Env):
         slack after its reference arrival; the window opens a random width
         before the deadline (so arriving early sometimes means waiting)."""
         self.latest_arrival = [float("inf")] * len(self.mandatory_sequence)
+        w_service = self.world.service_time
         node, b, t = self.current_node_idx, self.battery, self.time
         for j in range(len(self.mandatory_sequence) - 1):
             legs = self.valid_legs(node, b, t, j)
@@ -588,17 +591,21 @@ class EVRPEnv(gym.Env):
                            latest - float(rng.uniform(*self.tw_width)))
             self.tw_earliest[j], self.tw_latest[j] = earliest, latest
             node, b, t = r.target, r.battery, max(r.arrival, earliest)
+            if w_service:
+                t = t + self.service(j)
 
     def _compute_latest_arrival(self) -> None:
         """latest_arrival[j] = latest time to reach stop j and still be able
         to reach every later stop on time (driving direct, the fastest way).
         A necessary condition, used to keep the mask from walking into a
-        deadline it can no longer meet."""
+        deadline it can no longer meet. Includes the service time at stop j."""
         w = self.world
         seq = self.mandatory_sequence
         la = list(self.tw_latest)
         for j in range(len(seq) - 2, -1, -1):
             nxt = la[j + 1] - w.dist(seq[j], seq[j + 1]) / w.speed
+            if w.service_time:
+                nxt = nxt - self.service(j)
             if nxt < self.tw_earliest[j]:
                 nxt = float("inf")     # the next stop is late whatever we do here
             la[j] = min(la[j], nxt)
@@ -671,10 +678,20 @@ class EVRPEnv(gym.Env):
                                 leave - e2, t_leave + d2 / w.speed,
                                 t_leave + d2 / w.speed), leg)
 
+    def service(self, leg: int) -> float:
+        """Hours spent at stop `leg` (customers only, not the final depot)."""
+        return self.world.service_time if leg < len(self.mandatory_sequence) - 1 else 0.0
+
     def _arrive(self, r: Leg, leg: int) -> Leg:
-        """Apply the time window of stop `leg` to a leg that reaches it."""
+        """Apply the time window of stop `leg` to a leg that reaches it:
+        wait for the window to open, then serve the customer (service_time).
+        Lateness is judged on arrival."""
         early, late = self.tw_earliest[leg], self.tw_latest[leg]
         t = max(r.arrival, early)
+        if self.world.service_time:
+            sv = self.service(leg)
+            t = t + sv
+            r = r._replace(service_hours=sv)
         late_h = r.arrival - late
         if late_h > EPS:
             pen = self.late_penalty_fixed + self.late_penalty_per_hour * late_h

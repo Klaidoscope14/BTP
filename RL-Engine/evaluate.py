@@ -28,7 +28,7 @@ import numpy as np
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from envs.evrp_env import TEST_SEED_START, VAL_SEED_START, EVRPEnv, env_kwargs_from_config
-from utils.world import load_world
+from utils.world import CITY_GRID, load_world, random_map_physics
 
 DEFAULT_MODEL = "models/saved_weights/ppo_evrp_final.zip"
 DEFAULT_NORM = "models/saved_weights/vec_normalize.pkl"
@@ -220,6 +220,11 @@ def env_settings(args) -> dict:
         with open(cfg_path) as f:
             cfg = json.load(f)
     ek = env_kwargs_from_config(cfg)
+    if args.map is None:        # random maps: physics from the flags, else from the model
+        ek.update(random_map_physics(args.city, args.demand_range, args.world_params))
+    else:                       # a map carries its own physics
+        ek.pop("demand_range", None)
+        ek.pop("world_params", None)
     if args.lookahead is not None:
         ek["price_lookahead"] = args.lookahead
     if args.charge_levels is not None:
@@ -390,6 +395,11 @@ def parse_args(argv=None):
     p.add_argument("--ns", type=int, default=6)
     p.add_argument("--nv", type=int, default=None, help="Customers visited per random test map")
     p.add_argument("--grid", type=float, default=40.0)
+    p.add_argument("--city", action="store_true",
+                   help="Random maps in realistic units (CITY_PARAMS van, demands, +-12 km)")
+    p.add_argument("--demand-range", default=None, help="Random maps: demand (kg) 'lo,hi'")
+    p.add_argument("--world-params", default=None,
+                   help="Random maps: JSON of WORLD_PARAMS overrides")
     p.add_argument("--lookahead", type=int, default=None,
                    help="Default: the value in the model's train_config.json, else 4")
     p.add_argument("--charge-levels", type=str, default=None,
@@ -417,6 +427,8 @@ def parse_args(argv=None):
     args = p.parse_args(argv)
     if args.jobs == 0:
         args.jobs = os.cpu_count() or 1
+    if args.city and args.grid == 40.0:
+        args.grid = CITY_GRID
     return args
 
 

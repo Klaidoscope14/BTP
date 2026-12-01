@@ -43,6 +43,8 @@ Physics (Track 3; the defaults switch all of it off):
     (1 - aero_share) + aero_share * (speed / speed_ref)^2
   - non-linear charging: full charge_rate below taper_soc * capacity, then
     falling linearly to taper_end_rate * charge_rate at a full battery
+  - service_time: hours spent at each customer (starts when the window opens)
+CITY_PARAMS is a realistic preset (km, hours, $); see PLAN.md, Track 3.
 """
 
 from __future__ import annotations
@@ -71,9 +73,50 @@ WORLD_PARAMS = {
     "speed_ref": 0.0,                # speed consumption_per_dist was measured at (0 = speed)
     "taper_soc": 1.0,                # charging slows down above this state of charge
     "taper_end_rate": 1.0,           # charge rate at a full battery, as a share of charge_rate
+    "service_time": 0.0,             # hours spent at each customer (unloading)
 }
+
+# Realistic city scenario (Track 3): 1 distance unit = 1 km, time in hours, $.
+# A small electric delivery van in a city about 24 km across.
+CITY_PARAMS = {
+    "battery_capacity": 40.0,        # kWh usable
+    "consumption_per_dist": 0.22,    # kWh/km, empty, at speed_ref
+    "charge_rate": 50.0,             # kW (DC fast charger)
+    "speed": 35.0,                   # km/h, city average including stops at lights
+    "distance_cost_per_unit": 0.06,  # $/km (EV van maintenance, tyres)
+    "start_time": 6.0,
+    "payload_capacity": 800.0,       # kg
+    "load_factor": 0.25,             # +25% consumption with a full payload
+    "taper_soc": 0.8,                # DC charging slows down above 80% ...
+    "taper_end_rate": 0.3,           # ... to 30% of full power at 100%
+    "service_time": 0.1,             # 6 minutes per delivery
+}
+CITY_GRID = 12.0                     # random city maps: customers within +-12 km
+CITY_DEMAND = (5.0, 45.0)            # kg per customer
+
+
+def random_map_physics(city: bool = False, demand_range: Optional[str] = None,
+                       world_params: Optional[str] = None) -> dict:
+    """EVRPEnv kwargs for random maps from command-line strings (train.py and
+    evaluate.py): --city (the CITY_PARAMS van, CITY_DEMAND), --demand-range
+    "lo,hi" and --world-params '{"load_factor": 0.3}' (applied on top)."""
+    out = {}
+    params = dict(CITY_PARAMS) if city else {}
+    if world_params:
+        extra = json.loads(world_params)
+        unknown = set(extra) - set(WORLD_PARAMS)
+        if unknown:
+            raise ValueError(f"Unknown world params: {sorted(unknown)}")
+        params.update({k: float(v) for k, v in extra.items()})
+    if params:
+        out["world_params"] = params
+    if demand_range:
+        out["demand_range"] = [float(x) for x in demand_range.split(",")]
+    elif city:
+        out["demand_range"] = list(CITY_DEMAND)
+    return out
 PHYSICS_PARAMS = ("payload_capacity", "load_factor", "aero_share", "speed_ref",
-                  "taper_soc", "taper_end_rate")
+                  "taper_soc", "taper_end_rate", "service_time")
 DEFAULT_PRICE_MIN = 0.06
 DEFAULT_PRICE_MAX = 0.40
 
@@ -113,6 +156,7 @@ class World:
     speed_ref: float = WORLD_PARAMS["speed_ref"]
     taper_soc: float = WORLD_PARAMS["taper_soc"]
     taper_end_rate: float = WORLD_PARAMS["taper_end_rate"]
+    service_time: float = WORLD_PARAMS["service_time"]
     price_min: float = DEFAULT_PRICE_MIN
     price_max: float = DEFAULT_PRICE_MAX
 

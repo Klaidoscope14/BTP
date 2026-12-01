@@ -464,7 +464,8 @@ def test_station_encoder_save_load_roundtrip(tmp_path):
 
 # ── Track 3: load/speed-dependent energy and non-linear charging ────────────
 PHYSICS = {"load_factor": 0.4, "payload_capacity": 2000.0, "taper_soc": 0.8,
-           "taper_end_rate": 0.25, "aero_share": 0.3, "speed_ref": 1.2}
+           "taper_end_rate": 0.25, "aero_share": 0.3, "speed_ref": 1.2,
+           "service_time": 0.5}
 
 
 def physics_map(seed=0, params=PHYSICS, demand=(20.0, 120.0)):
@@ -493,7 +494,7 @@ def test_default_physics_is_the_original_model():
         assert MAP.charge_time(e, 20.0) == e / MAP.charge_rate
     assert {k: WORLD_PARAMS[k] for k in PHYSICS} == {
         "load_factor": 0.0, "payload_capacity": 1000.0, "taper_soc": 1.0,
-        "taper_end_rate": 1.0, "aero_share": 0.0, "speed_ref": 0.0}
+        "taper_end_rate": 1.0, "aero_share": 0.0, "speed_ref": 0.0, "service_time": 0.0}
 
 
 def test_leg_loads_and_rates():
@@ -633,3 +634,51 @@ def test_physics_random_maps_rust_and_mid_route():
             if env.leg_index < len(env.mandatory_sequence) - 1:
                 env.step(int(rng.choice(np.flatnonzero(env.action_masks()))))
         _rust_vs_python(env)
+
+
+def test_service_time_is_spent_at_customers_only():
+    env = pmake(0, (3, 3))
+    env.reset()
+    sv = env.world.service_time
+    t0 = env.time
+    while env.leg_index < len(env.mandatory_sequence):
+        a = int(np.flatnonzero(env.action_masks())[0])
+        leg = env.simulate(env.current_node_idx, env.battery, env.time, env.leg_index, a)
+        last = env.leg_index == len(env.mandatory_sequence) - 1
+        assert leg.service_hours == (0.0 if last else sv)
+        assert leg.time == pytest.approx(max(leg.arrival, env.tw_earliest[env.leg_index])
+                                         + leg.service_hours)
+        assert leg.wait == pytest.approx(0.0)       # no windows: no waiting
+        env.step(a)
+    assert env.time > t0
+
+
+def test_random_windows_are_achievable_with_service_time():
+    for ep in range(15):
+        env = pmake(ep, (4, 10), time_windows="random", late_penalty_fixed=1e4)
+        info = run_episode(env, make_optimal_policy(30))
+        assert info["late_stops"] == 0
+
+
+def test_city_scenario():
+    from utils.world import CITY_PARAMS, random_map_physics
+    for name in ("city_map.json", "city_large_map.json"):
+        w = load_world(os.path.join(ROOT, "examples", name))
+        assert w.battery_capacity == CITY_PARAMS["battery_capacity"] and w.has_taper
+        assert sum(w.demand(i) for i in range(w.num_customers)) <= w.payload_capacity
+        assert w.distance_matrix.max() < 40.0             # a city, in km
+    kw = random_map_physics(city=True, world_params='{"load_factor": 0.5}')
+    assert kw["world_params"]["load_factor"] == 0.5
+    assert kw["world_params"]["battery_capacity"] == CITY_PARAMS["battery_capacity"]
+    rng = np.random.default_rng(2)
+    for ep in range(20):
+        env = EVRPEnv(num_customers=40, num_visit=15, grid_size=12.0, world_seed_pool=[ep],
+                      time_windows="random", **kw)
+        env.reset()
+        assert env.world.demands is not None
+        done = False
+        while not done:
+            _, _, done, _, info = env.step(rng.choice(np.flatnonzero(env.action_masks())))
+        assert not info.get("dead")
+    with pytest.raises(ValueError, match="Unknown"):
+        random_map_physics(world_params='{"warp_drive": 1}')

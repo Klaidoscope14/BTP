@@ -18,6 +18,14 @@ Build the derived example maps from sample_map.json:
                       the load (+30% for a full 1,000 kg van), and charging
                       that slows down above 80% (to 25% power at full).
 
+  city_map.json       realistic units (Track 3): the sample map scaled to a
+  city_large_map.json city about 24 km across (1 unit = 1 km), the same
+                      stations and price schedules, a demand (kg) on every
+                      customer, and the CITY_PARAMS van (40 kWh, 0.22 kWh/km
+                      +25% at full payload, 50 kW charging tapering above
+                      80%, 35 km/h, 6 min per delivery). city_large_map is
+                      large_map scaled the same way, for the curriculum.
+
     python examples/make_example_maps.py
 """
 
@@ -32,13 +40,15 @@ sys.path.insert(0, os.path.dirname(HERE))
 import numpy as np  # noqa: E402
 
 from envs.evrp_env import EVRPEnv  # noqa: E402
-from utils.world import load_world, save_world, with_windows  # noqa: E402
+from utils.world import CITY_PARAMS, load_world, save_world, with_windows  # noqa: E402
 
 EXTRA_CUSTOMERS = 25
 SEED = 2024
 HALF_SIZE = 40.0
 TW_SEED = 7
 PHYSICS_SEED = 11
+CITY_SCALE = 0.3          # +-40 units -> +-12 km
+CITY_SEED = 5
 PHYSICS_PARAMS = {"payload_capacity": 1000.0, "load_factor": 0.3,
                   "taper_soc": 0.8, "taper_end_rate": 0.25}
 
@@ -91,7 +101,31 @@ def make_physics_map():
     print(f"Wrote {out}: {load:.0f} kg on the route, payload {w.payload_capacity:.0f} kg")
 
 
+def make_city_map(src, dst):
+    """src scaled to city size, with demands and the CITY_PARAMS van."""
+    with open(os.path.join(HERE, src)) as f:
+        spec = json.load(f)
+    rng = random.Random(CITY_SEED)
+    for node in [spec.get("depot", {"x": 0, "y": 0})] + spec["customers"] + spec["stations"]:
+        node["x"] = round(node["x"] * CITY_SCALE, 2)
+        node["y"] = round(node["y"] * CITY_SCALE, 2)
+    for c in spec["customers"]:
+        c["demand"] = round(rng.uniform(5.0, 25.0), 1)     # 40 customers stay under 800 kg
+    spec["params"] = dict(CITY_PARAMS)
+    out = os.path.join(HERE, dst)
+    with open(out, "w") as f:
+        json.dump(spec, f, indent=2)
+    w = load_world(out)
+    route = sum(w.dist(a, b) for a, b in zip(
+        [w.depot.index] + [w.customers[i].index for i in w.visit_order],
+        [w.customers[i].index for i in w.visit_order] + [w.depot.index]))
+    print(f"Wrote {out}: {w.num_customers} customers, route of {len(w.visit_order)} "
+          f"= {route:.0f} km, {sum(w.demand(i) for i in w.visit_order):.0f} kg")
+
+
 if __name__ == "__main__":
     make_large_map()
     make_tw_map()
     make_physics_map()
+    make_city_map("sample_map.json", "city_map.json")
+    make_city_map("large_map.json", "city_large_map.json")
