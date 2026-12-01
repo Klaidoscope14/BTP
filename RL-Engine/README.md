@@ -66,6 +66,9 @@ A map is a JSON file — see [examples/sample_map.json](examples/sample_map.json
   `evaluate.py`. The original example maps keep their abstract units.
   `train.py --physics-obs` gives the model inputs for load, charging speed
   and service time (v7); without it a model only sees physics indirectly.
+  `--city` also switches random time windows to one-day delivery slots
+  (deadline 0.25–1.5 h after a feasible arrival, 1–4 h wide; override with
+  `--tw-slack lo,hi` / `--tw-width lo,hi`), and route logs show km.
 
 [examples/large_map.json](examples/large_map.json) is the sample map grown to
 40 customers (same stations and prices) for the 5 → 15 → 30 curriculum. Both

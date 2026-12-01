@@ -29,16 +29,29 @@ finish() {
 trap 'finish "script error at line $LINENO"' ERR
 set -e
 
-# Run 4 (Track 2 fairness + seeds). Earlier batches: see git history
-# (run 1 = v5 seed check + warm starts, run 2 = station encoder variants).
-COMMON="--map examples/large_map.json --steps 4000000 --tw-prob 0.5 --envs 8 --subproc"
-CUR="--curriculum 5,15,30"
-ENC="--station-encoder --max-stations 12 --station-range 3,10 --encoder deepsets --map-mix 0"
+# Run 5 (Track 3: v7 in realistic city units). Earlier batches: see git history
+# (run 1 = v5 seed check, run 2 = station encoder variants, run 4 = Track 2 controls).
+COMMON="--map examples/city_large_map.json --steps 2000000 --tw-prob 0.5 --envs 8 --subproc --city"
+CUR="--curriculum 10,20,30"
+ENC="--station-encoder --max-stations 12 --station-range 3,10 --encoder deepsets"
 declare -A JOBS=(
-  [enc_ds_known_s2]="$CUR $ENC --seed 2"                                  # v6, second seed
-  [enc_ds_known_2M_s1]="$CUR $ENC --seed 1 --steps 2000000"               # v6 recipe, v5's step budget
-  [v5_4M_s1]="$CUR --graph-version 2 --init-from models/experiments/v2_clamp --seed 1"  # v5 recipe, v6's budget
+  [v7_s1]="$CUR $ENC --physics-obs --map-mix 0.5 --seed 1"     # v7: physics inputs, city + random city maps
+  [v7_s2]="$CUR $ENC --physics-obs --map-mix 0.5 --seed 2"
+  [v7_known_s1]="$CUR $ENC --physics-obs --map-mix 0 --seed 1" # v7 on the known city map only
+  [v6city_s1]="$CUR $ENC --map-mix 0.5 --seed 1"               # control: city training, no physics inputs
 )
+# evaluated too, not trained: v6 as shipped (zero-shot on the city scale)
+declare -A EVAL_ONLY=(
+  [v6]=models/saved_weights
+)
+# evaluation sets: map lo hi episodes tw-prob (city routes need >= ~15 stops to charge)
+SETS=("city_large_map.json 15 20 100 0" "city_large_map.json 15 20 100 1"
+      "city_large_map.json 25 30 50 0" "city_large_map.json 25 30 50 1")
+SET_NAMES="15-20 | 15-20+TW | 25-30 | 25-30+TW"
+# random city maps (40 customers, routes of 20) with unseen station counts
+GEN=(4 6 8 12)
+GEN_ARGS="--city --nc 40 --nv 20 --episodes 50"
+OMP_TRAIN=12
 
 status "setup: installing python, rust + packages"
 dnf install -y -q python3-pip tar gcc >/dev/null
@@ -60,7 +73,7 @@ SYNC_PID=$!
 
 status "training ${#JOBS[@]} models"
 for name in "${!JOBS[@]}"; do
-  OMP_NUM_THREADS=16 MKL_NUM_THREADS=16 .venv/bin/python train.py $COMMON ${JOBS[$name]} --save-dir models/experiments/$name \
+  OMP_NUM_THREADS=$OMP_TRAIN MKL_NUM_THREADS=$OMP_TRAIN .venv/bin/python train.py $COMMON ${JOBS[$name]} --save-dir models/experiments/$name \
       > /opt/logs/train_$name.log 2>&1 &
 done
 set +e
@@ -72,13 +85,14 @@ done
 
 # val_*: validation routes (choose); test_* / gen_*: test routes with the exact optimum (report)
 status "evaluating"
-SETS=("sample_map.json 4 12 100 0" "sample_map.json 4 12 100 1" "large_map.json 25 30 50 0" "large_map.json 25 30 50 1")
-GEN=(4 6 8 12)
 OPT="--optimal --solver-backend rust --optimal-time 300"
+declare -A MODELS=()
+for name in "${!JOBS[@]}"; do MODELS[$name]=models/experiments/$name; done
+for name in "${!EVAL_ONLY[@]}"; do MODELS[$name]=${EVAL_ONLY[$name]}; done
 set +e
 PIDS=""
-for name in "${!JOBS[@]}"; do
-  D=models/experiments/$name
+for name in "${!MODELS[@]}"; do
+  D=${MODELS[$name]}
   [ -f $D/ppo_evrp_final.zip ] || continue
   M="--model $D/ppo_evrp_final.zip --norm $D/vec_normalize.pkl --jobs 4"
   for i in 0 1 2 3; do
@@ -91,7 +105,7 @@ for name in "${!JOBS[@]}"; do
   done
   for ns in "${GEN[@]}"; do
     grep -q '"station_encoder": true' $D/train_config.json || [ "$ns" = 6 ] || continue   # fixed-slot models: 6 stations only
-    OMP_NUM_THREADS=1 .venv/bin/python evaluate.py $M --nc 40 --ns $ns --nv 15 --episodes 50 $OPT \
+    OMP_NUM_THREADS=1 .venv/bin/python evaluate.py $M $GEN_ARGS --ns $ns $OPT \
         > /opt/logs/gen_${name}_$ns.txt 2>&1 &
     PIDS="$PIDS $!"
   done
@@ -104,15 +118,22 @@ cell() {  # file method -> "cost (gap)"; the gap column exists only where the op
   grep -m1 "$2" $1 2>/dev/null | awk -v g=$g '{for(i=1;i<=NF;i++) if($i=="$") {c=$(i+1); break}; print c (g ? " ("$(NF-1)", ctrl "$NF")" : "")}'
 }
 {
-  echo "VALIDATION (cost): model | short | short+TW | long | long+TW"
-  for name in $(echo "${!JOBS[@]}" | tr ' ' '\n' | sort); do
+  echo "VALIDATION (cost): model | $SET_NAMES"
+  for name in $(echo "${!MODELS[@]}" | tr ' ' '\n' | sort); do
     row="$name |"; for i in 0 1 2 3; do row="$row $(cell /opt/logs/val_${name}_$i.txt 'PPO Agent') |"; done; echo "$row"
   done
-  echo; echo "TEST (cost (gap to optimum)): model | short | short+TW | long | long+TW | 4 st | 6 st | 8 st | 12 st"
-  for name in $(echo "${!JOBS[@]}" | tr ' ' '\n' | sort); do
+  echo; echo "TEST (cost (gap, ctrl gap)): model | $SET_NAMES | ${GEN[*]} stations"
+  for name in $(echo "${!MODELS[@]}" | tr ' ' '\n' | sort); do
     row="$name |"
     for i in 0 1 2 3; do row="$row $(cell /opt/logs/test_${name}_$i.txt 'PPO Agent') |"; done
     for ns in "${GEN[@]}"; do row="$row $(cell /opt/logs/gen_${name}_$ns.txt 'PPO Agent') |"; done
+    echo "$row"
+  done
+  any=$(echo "${!JOBS[@]}" | cut -d' ' -f1)
+  for method in "Optimal (exact)" "Smart Rule-Based" "Greedy Cheapest"; do
+    row="$method |"
+    for i in 0 1 2 3; do row="$row $(cell /opt/logs/test_${any}_$i.txt "$method") |"; done
+    for ns in "${GEN[@]}"; do row="$row $(cell /opt/logs/gen_${any}_$ns.txt "$method") |"; done
     echo "$row"
   done
   echo; echo "solver proof status:"; grep -H "proven optimality" /opt/logs/test_*.txt /opt/logs/gen_*.txt | sed 's#/opt/logs/##'

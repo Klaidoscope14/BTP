@@ -182,6 +182,7 @@ class EVRPEnv(gym.Env):
         tw_prob: float = 1.0,
         tw_slack: Tuple[float, float] = (0.5, 6.0),
         tw_width: Tuple[float, float] = (4.0, 16.0),
+        tw_obs_scale: float = 12.0,
         late_penalty_fixed: float = 5.0,
         late_penalty_per_hour: float = 2.0,
         graph_obs: bool = True,
@@ -225,6 +226,9 @@ class EVRPEnv(gym.Env):
         self.tw_prob = tw_prob
         self.tw_slack = tuple(tw_slack)
         self.tw_width = tuple(tw_width)
+        # hours over which the slack/wait inputs saturate (12 = multi-day
+        # routes, the original scale; the city scenario uses 2)
+        self.tw_obs_scale = float(tw_obs_scale)
         self.late_penalty_fixed = late_penalty_fixed
         self.late_penalty_per_hour = late_penalty_per_hour
         self.graph_obs = bool(graph_obs)
@@ -759,7 +763,7 @@ class EVRPEnv(gym.Env):
             s_glob = w.station_global_index(leg.station)
             s_name = w.all_nodes[s_glob].name
             d1 = w.dist(self.current_node_idx, s_glob)
-            self.log.append(f"{frm} -> {s_name}: {d1:.1f}u, "
+            self.log.append(f"{frm} -> {s_name}: {d1:.1f}{w.unit}, "
                             f"bat={self.battery - self.leg_energy(d1, self.leg_index):.1f}, "
                             f"t={leg.charge_hour:.1f}h")
             self.log.append(f"  CHARGE {s_name}: +{leg.energy_charged:.1f}kWh "
@@ -779,7 +783,7 @@ class EVRPEnv(gym.Env):
         if np.isfinite(self.tw_latest[self.leg_index]):
             note = (f"  window [{self.tw_earliest[self.leg_index]:.1f}, "
                     f"{self.tw_latest[self.leg_index]:.1f}]" + note)
-        self.log.append(f"{frm} -> {dst}: {d2:.1f}u, bat={leg.battery:.1f}, "
+        self.log.append(f"{frm} -> {dst}: {d2:.1f}{w.unit}, bat={leg.battery:.1f}, "
                         f"t={leg.arrival:.1f}h{note}")
         self.path.append(leg.target)
 
@@ -1003,8 +1007,9 @@ class EVRPEnv(gym.Env):
             t_direct = self.time + dist_to_next / w.speed
             la = self.latest_arrival[self.leg_index]
             if np.isfinite(la):
-                tw_slack = 0.5 + 0.5 * float(np.tanh((la - t_direct) / 12.0))
-            tw_wait = _squash(self.tw_earliest[self.leg_index] - t_direct, 6.0)
+                tw_slack = 0.5 + 0.5 * float(np.tanh((la - t_direct) / self.tw_obs_scale))
+            tw_wait = _squash(self.tw_earliest[self.leg_index] - t_direct,
+                              self.tw_obs_scale / 2.0)
 
         current_prices = np.zeros(M, dtype=np.float32)
         arrival_prices = np.zeros(M, dtype=np.float32)

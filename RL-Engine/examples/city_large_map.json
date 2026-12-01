@@ -477,6 +477,7 @@
     "load_factor": 0.25,
     "taper_soc": 0.8,
     "taper_end_rate": 0.3,
-    "service_time": 0.1
+    "service_time": 0.1,
+    "unit": "km"
   }
 }

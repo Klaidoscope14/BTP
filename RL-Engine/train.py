@@ -49,7 +49,8 @@ from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecNorm
 
 from envs.evrp_env import (DEFAULT_CHARGE_LEVELS, DEFAULT_ROUTE_HORIZON,
                            EVAL_SEED_START, EVRPEnv)
-from utils.world import CITY_GRID, load_world, random_map_physics
+from utils.world import (CITY_GRID, CITY_TW_OBS_SCALE, CITY_WINDOWS, load_world,
+                         random_map_physics)
 
 
 def env_kwargs(args) -> dict:
@@ -69,7 +70,23 @@ def env_kwargs(args) -> dict:
         **({"physics_obs": True} if args.physics_obs else {}),
         # Track 3: physics of the random maps (a --map carries its own)
         **random_map_physics(args.city, args.demand_range, args.world_params),
+        **window_scale_kwargs(args),
     }
+
+
+def window_scale_kwargs(args) -> dict:
+    """Time-window sampling and observation scale (saved with the model, so
+    evaluate.py samples the same kind of windows and the model reads them the
+    same way). --city: one-day delivery slots; --tw-slack / --tw-width override."""
+    out = {}
+    if args.city:
+        out.update({k: list(v) for k, v in CITY_WINDOWS.items()})
+        out["tw_obs_scale"] = CITY_TW_OBS_SCALE
+    if args.tw_slack:
+        out["tw_slack"] = [float(x) for x in args.tw_slack.split(",")]
+    if args.tw_width:
+        out["tw_width"] = [float(x) for x in args.tw_width.split(",")]
+    return out
 
 
 def window_kwargs(args) -> dict:
@@ -258,6 +275,11 @@ def main():
     parser.add_argument("--physics-obs", action="store_true",
                         help="Extra inputs for load, charging speed and service time "
                              "(Track 3, v7); needed for the model to see the physics")
+    parser.add_argument("--tw-slack", default=None,
+                        help="Random windows: deadline 'lo,hi' hours after a feasible arrival "
+                             "(default 0.5,6; --city: 0.25,1.5)")
+    parser.add_argument("--tw-width", default=None,
+                        help="Random windows: width 'lo,hi' hours (default 4,16; --city: 1,4)")
     parser.add_argument("--demand-range", default=None,
                         help="Random maps: customer demand (kg) drawn from 'lo,hi'")
     parser.add_argument("--world-params", default=None,

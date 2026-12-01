@@ -74,7 +74,9 @@ WORLD_PARAMS = {
     "taper_soc": 1.0,                # charging slows down above this state of charge
     "taper_end_rate": 1.0,           # charge rate at a full battery, as a share of charge_rate
     "service_time": 0.0,             # hours spent at each customer (unloading)
+    "unit": "u",                     # distance unit shown in logs ("km" for city maps)
 }
+STRING_PARAMS = ("unit",)
 
 # Realistic city scenario (Track 3): 1 distance unit = 1 km, time in hours, $.
 # A small electric delivery van in a city about 24 km across.
@@ -90,9 +92,16 @@ CITY_PARAMS = {
     "taper_soc": 0.8,                # DC charging slows down above 80% ...
     "taper_end_rate": 0.3,           # ... to 30% of full power at 100%
     "service_time": 0.1,             # 6 minutes per delivery
+    "unit": "km",
 }
 CITY_GRID = 12.0                     # random city maps: customers within +-12 km
 CITY_DEMAND = (5.0, 45.0)            # kg per customer
+# Random delivery windows for one working day (EVRPEnv kwargs): the deadline
+# is 0.25-1.5 h after a feasible reference arrival and the window is 1-4 h
+# wide (delivery slots); tw_obs_scale sets how the observation squashes slack
+# and waiting hours, so hour-long differences stay visible to the model.
+CITY_WINDOWS = {"tw_slack": (0.25, 1.5), "tw_width": (1.0, 4.0)}
+CITY_TW_OBS_SCALE = 2.0
 
 
 def random_map_physics(city: bool = False, demand_range: Optional[str] = None,
@@ -107,7 +116,8 @@ def random_map_physics(city: bool = False, demand_range: Optional[str] = None,
         unknown = set(extra) - set(WORLD_PARAMS)
         if unknown:
             raise ValueError(f"Unknown world params: {sorted(unknown)}")
-        params.update({k: float(v) for k, v in extra.items()})
+        params.update({k: (str(v) if k in STRING_PARAMS else float(v))
+                       for k, v in extra.items()})
     if params:
         out["world_params"] = params
     if demand_range:
@@ -116,7 +126,7 @@ def random_map_physics(city: bool = False, demand_range: Optional[str] = None,
         out["demand_range"] = list(CITY_DEMAND)
     return out
 PHYSICS_PARAMS = ("payload_capacity", "load_factor", "aero_share", "speed_ref",
-                  "taper_soc", "taper_end_rate", "service_time")
+                  "taper_soc", "taper_end_rate", "service_time", "unit")
 DEFAULT_PRICE_MIN = 0.06
 DEFAULT_PRICE_MAX = 0.40
 
@@ -157,6 +167,7 @@ class World:
     taper_soc: float = WORLD_PARAMS["taper_soc"]
     taper_end_rate: float = WORLD_PARAMS["taper_end_rate"]
     service_time: float = WORLD_PARAMS["service_time"]
+    unit: str = WORLD_PARAMS["unit"]
     price_min: float = DEFAULT_PRICE_MIN
     price_max: float = DEFAULT_PRICE_MAX
 
@@ -328,7 +339,8 @@ def _build_world(depot, customers, stations, visit_order, price_schedule,
         unknown = set(params) - set(WORLD_PARAMS)
         if unknown:
             raise ValueError(f"Unknown world params: {sorted(unknown)}")
-        p.update({k: float(v) for k, v in params.items()})
+        p.update({k: (str(v) if k in STRING_PARAMS else float(v))
+                  for k, v in params.items()})
 
     price_schedule = np.asarray(price_schedule, dtype=np.float32)
     return World(

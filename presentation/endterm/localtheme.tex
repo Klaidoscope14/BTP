@@ -1,0 +1,46 @@
+% Used only when beamerthemeSimpleDarkBlue.sty is not present (local builds).
+% On Overleaf, inside the IIT Patna SimpleDarkBlue template, the real theme is used.
+\usetheme{default}
+\definecolor{darkblue}{RGB}{16, 37, 84}
+\definecolor{midblue}{RGB}{43, 108, 176}
+\definecolor{paleblue}{RGB}{235, 241, 250}
+\setbeamercolor{structure}{fg=darkblue}
+\setbeamercolor{frametitle}{fg=white, bg=darkblue}
+\setbeamercolor{title}{fg=white, bg=darkblue}
+\setbeamercolor{block title}{fg=white, bg=darkblue}
+\setbeamercolor{block body}{bg=paleblue}
+\setbeamercolor{block title alerted}{fg=white, bg=orange!85!black}
+\setbeamercolor{block body alerted}{bg=orange!8}
+\setbeamercolor{item}{fg=midblue}
+\setbeamercolor{footline}{fg=white, bg=darkblue}
+\setbeamerfont{frametitle}{size=\large, series=\bfseries}
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth, ht=2.4ex, dp=1.2ex, leftskip=1.2em]{frametitle}
+    \usebeamerfont{frametitle}\insertframetitle
+  \end{beamercolorbox}}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{enumerate items}[default]
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{%
+  \leavevmode\hbox{%
+  \begin{beamercolorbox}[wd=.5\paperwidth, ht=2.4ex, dp=1ex, leftskip=1em]{footline}
+    \tiny\insertshortauthor\ --- \insertshorttitle
+  \end{beamercolorbox}%
+  \begin{beamercolorbox}[wd=.5\paperwidth, ht=2.4ex, dp=1ex, right, rightskip=1em]{footline}
+    \tiny\insertframenumber\,/\,\inserttotalframenumber
+  \end{beamercolorbox}}}
+\setbeamertemplate{title page}{%
+  \vfill
+  \begin{beamercolorbox}[wd=\textwidth, sep=10pt, center, rounded=true]{title}
+    {\Large\bfseries\inserttitle\par}
+    \vspace{4pt}{\normalsize\insertsubtitle\par}
+  \end{beamercolorbox}
+  \vspace{14pt}
+  \begin{center}
+    {\normalsize\insertauthor\par}\vspace{6pt}
+    {\small\insertinstitute\par}\vspace{6pt}
+    {\small\insertdate\par}
+  \end{center}
+  \vfill}

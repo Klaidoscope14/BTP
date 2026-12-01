@@ -554,8 +554,38 @@ before, so all trained models, tests and published numbers stay valid.
    (16.4% on the original map), against 43.0% for smart rule-based.
 5. **Experiments (AWS):** v6 zero-shot on physics maps (does it still beat the
    baselines when it can't see load?), then a physics-aware v7 trained with
-   load in the observation; test-set gaps to the exact optimum.
-6. **Docs and results.**
+   load in the observation; test-set gaps to the exact optimum. Run 5
+   (v7 with the old, wide windows) is the first of these.
+6. **One-day time windows and the km label.** **Code done, not yet tested**
+   (testing is deferred until the other tracks are integrated); see
+   "One-day time windows" below. v7 must be retrained with them.
+7. **Docs and results.**
+
+### One-day time windows (code done, testing deferred)
+The random windows were built for the old multi-day routes: a deadline 0.5–6 h
+after a feasible reference arrival and a window 4–16 h wide. A city route
+lasts about a working day, so with `--city` (in `train.py` and
+`evaluate.py`) windows are delivery slots:
+
+| | Deadline after the reference arrival | Window width | Observation scale |
+|---|---|---|---|
+| Original (default) | 0.5–6 h | 4–16 h | 12 h |
+| City (`--city`) | 0.25–1.5 h | 1–4 h | 2 h |
+
+- Windows are still built around a feasible reference drive, so an on-time
+  plan always exists.
+- `--tw-slack lo,hi` and `--tw-width lo,hi` override either range.
+- `tw_obs_scale`: the slack and waiting inputs are squashed with
+  tanh(h / scale) and h / (h + scale / 2). With 12 h, slots an hour apart
+  looked almost the same to the model, so city models use 2 h. It is saved in
+  the model's `train_config.json`; older models keep 12 h and are unchanged.
+- In `evaluate.py`, `--city` samples city windows for any model but keeps the
+  model's own observation scale (so v6 zero-shot reads them as it was
+  trained to).
+
+**Distance unit.** A map's `params.unit` (`"u"` by default, `"km"` in
+`CITY_PARAMS` and the city maps) is printed in route logs instead of a bare
+"u".
 
 ### Physics inputs (`physics_obs=True`, `train.py --physics-obs`)
 v6 sees the physics only indirectly: its energy features already use the
@@ -612,6 +642,10 @@ Track 3 switches to a realistic **city scenario** (`CITY_PARAMS` in
 | Service | 6 min per delivery | unloading; starts once the window opens |
 | Demand | 5–25 kg per customer (example maps), 5–45 kg (random maps) | parcels |
 | Prices | unchanged hourly schedules, $0.06–0.40/kWh | now one price cycle per route |
+
+**Assumption (decided): the van leaves the depot fully charged** (charged
+overnight at the depot). En-route charging only tops up what the route needs
+beyond one battery.
 
 **Service time** (`service_time`, a new model parameter): after arriving (and
 waiting for the window), the vehicle spends that long at the customer. Lateness

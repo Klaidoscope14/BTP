@@ -28,7 +28,7 @@ import numpy as np
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from envs.evrp_env import TEST_SEED_START, VAL_SEED_START, EVRPEnv, env_kwargs_from_config
-from utils.world import CITY_GRID, load_world, random_map_physics
+from utils.world import CITY_GRID, CITY_WINDOWS, load_world, random_map_physics
 
 DEFAULT_MODEL = "models/saved_weights/ppo_evrp_final.zip"
 DEFAULT_NORM = "models/saved_weights/vec_normalize.pkl"
@@ -222,6 +222,14 @@ def env_settings(args) -> dict:
     ek = env_kwargs_from_config(cfg)
     if args.map is None and args.grid == 40.0 and cfg.get("grid"):
         args.grid = float(cfg["grid"])      # random maps of the size the model trained on
+    # window sampling: --city gives one-day delivery slots on any map; the
+    # flags override; the model's own tw_obs_scale (how it reads them) is kept
+    if args.city:
+        ek.update({k: list(v) for k, v in CITY_WINDOWS.items()})
+    if args.tw_slack:
+        ek["tw_slack"] = [float(x) for x in args.tw_slack.split(",")]
+    if args.tw_width:
+        ek["tw_width"] = [float(x) for x in args.tw_width.split(",")]
     if args.map is None:        # random maps: physics from the flags, else from the model
         ek.update(random_map_physics(args.city, args.demand_range, args.world_params))
     else:                       # a map carries its own physics
@@ -411,6 +419,8 @@ def parse_args(argv=None):
     p.add_argument("--city", action="store_true",
                    help="Random maps in realistic units (CITY_PARAMS van, demands, +-12 km)")
     p.add_argument("--demand-range", default=None, help="Random maps: demand (kg) 'lo,hi'")
+    p.add_argument("--tw-slack", default=None, help="Random windows: deadline slack 'lo,hi' h")
+    p.add_argument("--tw-width", default=None, help="Random windows: width 'lo,hi' h")
     p.add_argument("--world-params", default=None,
                    help="Random maps: JSON of WORLD_PARAMS overrides")
     p.add_argument("--lookahead", type=int, default=None,
