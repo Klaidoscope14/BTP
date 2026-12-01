@@ -64,6 +64,8 @@ A map is a JSON file — see [examples/sample_map.json](examples/sample_map.json
   and $ (a 40 kWh electric van in a city ±12 km across; `CITY_PARAMS` in
   utils/world.py). For random city maps add `--city` to `train.py` or
   `evaluate.py`. The original example maps keep their abstract units.
+  `train.py --physics-obs` gives the model inputs for load, charging speed
+  and service time (v7); without it a model only sees physics indirectly.
 
 [examples/large_map.json](examples/large_map.json) is the sample map grown to
 40 customers (same stations and prices) for the 5 → 15 → 30 curriculum. Both
@@ -128,7 +130,9 @@ between models without touching the test set, add `--validation` (a separate
 set of routes). With the Rust solver the exact optimum of a 30-customer route
 takes about 4 s on average, so `--optimal` works on long routes too; the Python
 solver manages about 14 customers in a second and ~24 in a minute.
-`--solver-backend rust|python` picks one explicitly. A route that hits
+`--solver-backend rust|python` picks one explicitly. `CtrlGap` is the gap
+on the cost a charging plan can change (total minus the distance cost of the
+direct route), which matters in realistic units where distance dominates. A route that hits
 `--optimal-time` is reported as "best found" rather than optimal.
 
 `--jobs N` (or `--jobs 0` for one per core) runs benchmark episodes in parallel

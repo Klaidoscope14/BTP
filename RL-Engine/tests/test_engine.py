@@ -682,3 +682,95 @@ def test_city_scenario():
         assert not info.get("dead")
     with pytest.raises(ValueError, match="Unknown"):
         random_map_physics(world_params='{"warp_drive": 1}')
+
+
+# ── Track 3: physics inputs (v7) and the controllable-cost gap ──────────────
+def test_physics_obs_layout_and_values():
+    from envs.evrp_env import PHYSICS_GLOBAL, PHYSICS_ROW, station_encoder_layout
+    w = physics_map(3)
+    M = w.num_stations
+    plain = EVRPEnv(fixed_world=w, randomize_order=True, visit_range=(4, 10), world_seed_pool=[1])
+    phys = EVRPEnv(fixed_world=w, randomize_order=True, visit_range=(4, 10), world_seed_pool=[1],
+                   physics_obs=True)
+    assert phys.obs_dim == plain.obs_dim + PHYSICS_GLOBAL + PHYSICS_ROW * M
+    L0, L1 = station_encoder_layout(4, 5, 12), station_encoder_layout(4, 5, 12, physics=True)
+    assert L1["global_dim"] == L0["global_dim"] + PHYSICS_GLOBAL
+    assert L1["row_dim"] == L0["row_dim"] + PHYSICS_ROW
+    e = EVRPEnv(fixed_world=w, randomize_order=True, visit_range=(4, 10), world_seed_pool=[1],
+                station_encoder=True, max_stations=12, physics_obs=True)
+    obs, _ = e.reset()
+    rows = _rows(e, obs)
+    assert (rows[:M, -1] == 1).all() and (rows[M:] == 0).all()      # present flag stays last
+    # the classic observation is unchanged, the physics part is appended
+    o0, _ = plain.reset()
+    o1, _ = phys.reset()
+    np.testing.assert_array_equal(o1[:plain.obs_dim], o0)
+    loads = []
+    done = False
+    while not done:
+        g = o1[plain.obs_dim:plain.obs_dim + PHYSICS_GLOBAL]
+        assert phys.observation_space.contains(o1)
+        loads.append(g[0])
+        assert g[2] == pytest.approx(PHYSICS["taper_soc"])
+        assert g[3] == pytest.approx(PHYSICS["taper_end_rate"])
+        o1, _, done, _, _ = phys.step(int(np.flatnonzero(phys.action_masks())[0]))
+    assert loads[0] > 0 and loads == sorted(loads, reverse=True) and loads[-1] == 0.0
+
+
+def test_physics_obs_off_without_physics_is_harmless():
+    """physics_obs on a map without physics: constant values (taper 1, load 0)."""
+    from envs.evrp_env import PHYSICS_GLOBAL, PHYSICS_ROW
+    env = make(0, physics_obs=True)
+    obs, _ = env.reset()
+    start = env.obs_dim - PHYSICS_GLOBAL - PHYSICS_ROW * env.world.num_stations
+    g = obs[start:start + PHYSICS_GLOBAL]
+    assert g[0] == 0.0 and g[1] == 0.0 and g[2] == 1.0 and g[3] == 1.0 and g[5] == 0.0
+
+
+def test_physics_encoder_policy_ignores_station_order():
+    import torch
+    from types import SimpleNamespace
+    from stable_baselines3.common.vec_env import DummyVecEnv
+    from train import make_model
+    from utils.world import permute_stations
+    w = physics_map(4)
+    order = [2, 5, 0, 4, 1, 3]
+    W2 = permute_stations(w, order)
+
+    def penc(world, ep):
+        return EVRPEnv(fixed_world=world, randomize_order=True, visit_range=(4, 12),
+                       world_seed_pool=[1000 + ep], station_encoder=True, max_stations=12,
+                       physics_obs=True)
+    args = SimpleNamespace(station_encoder=True, lookahead=4, route_horizon=5,
+                           max_stations=12, encoder="deepsets", physics_obs=True)
+    model = make_model(DummyVecEnv([lambda: penc(w, 0)]), seed=0, verbose=0, args=args)
+    L = 5
+    for ep in range(4):
+        a, b = penc(w, ep), penc(W2, ep)
+        oa, ob = a.reset()[0], b.reset()[0]
+        with torch.no_grad():
+            pa = model.policy.get_distribution(torch.as_tensor(oa[None]),
+                                               action_masks=a.action_masks()[None]
+                                               ).distribution.probs[0].numpy()
+            pb = model.policy.get_distribution(torch.as_tensor(ob[None]),
+                                               action_masks=b.action_masks()[None]
+                                               ).distribution.probs[0].numpy()
+        assert pb[0] == pytest.approx(pa[0], abs=1e-5)
+        for s_b, s_a in enumerate(order):
+            np.testing.assert_allclose(pb[1 + s_b * L:1 + (s_b + 1) * L],
+                                       pa[1 + s_a * L:1 + (s_a + 1) * L], atol=1e-5)
+
+
+def test_controllable_cost_gap():
+    import evaluate
+    env = pmake(0)
+    env.reset()
+    direct = sum(env.leg_len) * env.world.distance_cost_per_unit
+    info = run_episode(pmake(0), BASELINES["Charge When Forced"])
+    assert info["route_distance_cost"] == pytest.approx(direct)
+    assert info["objective"] >= info["route_distance_cost"] - 1e-9
+    methods = {evaluate.OPTIMAL: make_optimal_policy(30), **BASELINES}
+    res = evaluate.benchmark(lambda ep=0: pmake(ep, (8, 12)), methods, 4)
+    opt = res[evaluate.OPTIMAL]["ctrl"]
+    for name in BASELINES:
+        assert sum(res[name]["ctrl"].values()) >= sum(opt.values()) - 1e-6

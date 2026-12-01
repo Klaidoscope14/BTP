@@ -84,8 +84,14 @@ DEFAULT_ROUTE_HORIZON = 5
 EPS = 1e-6
 
 
+# physics_obs=True (Track 3): extra inputs, appended to the global part
+PHYSICS_GLOBAL = 7      # load, extra consumption, taper knee, taper end rate,
+                        # time to charge to full, service time, service still to do
+PHYSICS_ROW = 1         # per station: time to charge "just enough" there
+
+
 def station_encoder_layout(price_lookahead: int = 4, route_horizon: int = DEFAULT_ROUTE_HORIZON,
-                           max_stations: int = 12) -> dict:
+                           max_stations: int = 12, physics: bool = False) -> dict:
     """Observation layout when station_encoder=True:
         [ global (global_dim) | slot_0 (row_dim) | ... | slot_{slots-1} (row_dim) ]
     global  = the 11 base values, vehicle (x, y), next `route_horizon` legs (2 each),
@@ -93,9 +99,11 @@ def station_encoder_layout(price_lookahead: int = 4, route_horizon: int = DEFAUL
     each row = current price, arrival price, next K hourly prices, detour,
               "just enough" charge, valid, station (x, y), reach price, reach legs
               ahead, reach detour, later price, present (1 = real station, 0 = padding)
+    physics=True adds PHYSICS_GLOBAL values to the global part and PHYSICS_ROW
+    to each row (before the present flag, which always stays last).
     """
-    global_dim = 11 + 2 + 2 * route_horizon + 4
-    row_dim = 11 + price_lookahead + 1
+    global_dim = 11 + 2 + 2 * route_horizon + 4 + (PHYSICS_GLOBAL if physics else 0)
+    row_dim = 11 + price_lookahead + 1 + (PHYSICS_ROW if physics else 0)
     return {"global_dim": global_dim, "row_dim": row_dim, "slots": max_stations,
             "obs_dim": global_dim + max_stations * row_dim}
 
@@ -185,6 +193,7 @@ class EVRPEnv(gym.Env):
         station_range: Optional[Tuple[int, int]] = None,
         demand_range: Optional[Tuple[float, float]] = None,
         world_params: Optional[dict] = None,
+        physics_obs: bool = False,
     ):
         super().__init__()
 
@@ -204,6 +213,8 @@ class EVRPEnv(gym.Env):
         # customer demands drawn from demand_range, other WORLD_PARAMS overrides
         self.demand_range = tuple(demand_range) if demand_range else None
         self.world_params = dict(world_params) if world_params else None
+        # extra inputs about load, charging speed and service time (v7)
+        self.physics_obs = bool(physics_obs)
         self.visit_range = visit_range
         self.world_seed_pool = list(world_seed_pool) if world_seed_pool else None
         self._pool_pos = 0
@@ -250,13 +261,15 @@ class EVRPEnv(gym.Env):
         self.action_space = spaces.Discrete(1 + M * self.num_levels)
         self.obs_dim = 11 + M * (5 + K)
         if self.station_encoder:
-            self.layout = station_encoder_layout(K, self.route_horizon, M)
+            self.layout = station_encoder_layout(K, self.route_horizon, M, self.physics_obs)
             self.obs_dim = self.layout["obs_dim"]
         elif self.graph_obs:
             # map layout (2 + 2M) + next H legs (2H) + whole-route station view (4M)
             self.obs_dim += 2 + 2 * M + 2 * self.route_horizon + 4 * M
             if self.graph_version == 2:
                 self.obs_dim += 4          # route-wide cheapest-price summary
+        if self.physics_obs and not self.station_encoder:
+            self.obs_dim += PHYSICS_GLOBAL + PHYSICS_ROW * M
         self.observation_space = spaces.Box(
             low=0.0, high=1.0, shape=(self.obs_dim,), dtype=np.float32
         )
@@ -380,6 +393,7 @@ class EVRPEnv(gym.Env):
         )
         # kWh per distance unit on each leg (load / speed dependent, Track 3);
         # every value is exactly consumption_per_dist when the physics is off
+        self.leg_load = w.leg_loads()
         self.leg_rate = w.leg_rates()
         self.uniform_rate = all(r == w.consumption_per_dist for r in self.leg_rate)
         self.min_battery_on_arrival = self._compute_min_battery()
@@ -525,7 +539,11 @@ class EVRPEnv(gym.Env):
         if j0 >= n_legs:
             return out
         d = (self.leg_prefix[j0:n_legs] - self.leg_prefix[j0])[:, None] + self.to_station[j0:]
-        hours = ((self.time + d / w.speed) % 24.0).astype(int) % 24
+        t_at = self.time + d / w.speed
+        if w.service_time:
+            # customers served on the way: one per leg already passed
+            t_at = t_at + w.service_time * np.arange(n_legs - j0)[:, None]
+        hours = (t_at % 24.0).astype(int) % 24
         prices = (w.price_schedule[np.arange(M)[None, :], hours] - w.price_min) / (
             w.price_max - w.price_min + EPS)
         if self.uniform_rate:
@@ -811,6 +829,9 @@ class EVRPEnv(gym.Env):
             "avg_price_paid": avg_paid,
             "market_avg_price": w.avg_price(),
             "finish_time": self.time,
+            # distance cost of driving the whole route direct: the part of
+            # the cost no charging plan can change (the visit order is fixed)
+            "route_distance_cost": float(self.leg_prefix[-1]) * w.distance_cost_per_unit,
         }
 
     def _death_penalty(self) -> float:
@@ -892,22 +913,56 @@ class EVRPEnv(gym.Env):
     # ------------------------------------------------------------------ #
     # Observation
     # ------------------------------------------------------------------ #
+    def _physics_features(self, has_next: bool):
+        """physics_obs=True: (global values, per-station values) in [0, 1].
+        Global: load carried now (÷ payload), extra consumption on this leg
+        (rate ÷ base − 1), taper knee, taper end rate, hours to charge to full
+        from here (squashed), service time per stop, service hours still to do.
+        Per station: hours a "just enough" charge would take there."""
+        w = self.world
+        M, j = w.num_stations, self.leg_index
+        cap = w.battery_capacity
+        n_cust = len(self.mandatory_sequence) - 1
+        load = self.leg_load[j] / w.payload_capacity if has_next else 0.0
+        extra = (self.leg_rate[j] / w.consumption_per_dist - 1.0) if has_next else 0.0
+        full_h = w.charge_time(max(0.0, cap - self.battery), self.battery)
+        glob = np.array([
+            load, min(1.0, max(0.0, extra)),
+            w.taper_soc if w.has_taper else 1.0,
+            w.taper_end_rate if w.has_taper else 1.0,
+            _squash(full_h, 1.0),
+            _squash(w.service_time, 0.25),
+            _squash(w.service_time * max(0, n_cust - j), 4.0),
+        ], dtype=np.float32)
+        rows = np.zeros(M, dtype=np.float32)
+        if has_next:
+            for s in range(M):
+                b = self.battery - self.leg_energy(
+                    w.dist(self.current_node_idx, w.station_global_index(s)), j)
+                add = self.charge_target(s, 0, j) - b
+                if b >= 0 and add > 0:
+                    rows[s] = _squash(w.charge_time(add, b), 0.5)
+        return glob, rows
+
     def _encoder_obs(self, base, max_dist, pnorm, current_prices, arrival_prices,
-                     future_prices, detour_dists, min_charge, reachable) -> np.ndarray:
+                     future_prices, detour_dists, min_charge, reachable,
+                     phys=None) -> np.ndarray:
         """station_encoder=True: global features, then one row of the same
         features per station slot (see station_encoder_layout)."""
         w = self.world
         M, S, K = w.num_stations, self.max_stations, self.price_lookahead
         pv = self._price_view(max_dist, pnorm)            # 4M per-station + 4 route-wide
         glob = np.concatenate([base, np.array(self._xy(self.current_node_idx), dtype=np.float32),
-                               self._legs_ahead(max_dist), pv[4 * M:4 * M + 4]])
+                               self._legs_ahead(max_dist), pv[4 * M:4 * M + 4]]
+                              + ([phys[0]] if phys is not None else []))
         rows = np.zeros((S, self.layout["row_dim"]), dtype=np.float32)
         for s in range(M):
             x, y = self._xy(w.station_global_index(s))
             rows[s] = np.concatenate([
                 [current_prices[s], arrival_prices[s]], future_prices[s * K:(s + 1) * K],
                 [detour_dists[s], min_charge[s], reachable[s], x, y,
-                 pv[s], pv[M + s], pv[2 * M + s], pv[3 * M + s], 1.0]])
+                 pv[s], pv[M + s], pv[2 * M + s], pv[3 * M + s]],
+                [phys[1][s]] if phys is not None else [], [1.0]])
         obs = np.concatenate([glob, rows.ravel()])
         return np.clip(obs, 0.0, 1.0).astype(np.float32)
 
@@ -986,9 +1041,10 @@ class EVRPEnv(gym.Env):
             tw_slack,
             tw_wait,
         ], dtype=np.float32)
+        phys = self._physics_features(has_next) if self.physics_obs else None
         if self.station_encoder:
             return self._encoder_obs(base, max_dist, pnorm, current_prices, arrival_prices,
-                                     future_prices, detour_dists, min_charge, reachable)
+                                     future_prices, detour_dists, min_charge, reachable, phys)
 
         parts = [
             np.array([
@@ -1013,5 +1069,7 @@ class EVRPEnv(gym.Env):
         ]
         if self.graph_obs:
             parts.append(self._graph_features(max_dist, pnorm))
+        if phys is not None:
+            parts.extend(phys)
         obs = np.concatenate(parts)
         return np.clip(obs, 0.0, 1.0).astype(np.float32)

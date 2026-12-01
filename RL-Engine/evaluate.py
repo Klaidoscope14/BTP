@@ -220,6 +220,8 @@ def env_settings(args) -> dict:
         with open(cfg_path) as f:
             cfg = json.load(f)
     ek = env_kwargs_from_config(cfg)
+    if args.map is None and args.grid == 40.0 and cfg.get("grid"):
+        args.grid = float(cfg["grid"])      # random maps of the size the model trained on
     if args.map is None:        # random maps: physics from the flags, else from the model
         ek.update(random_map_physics(args.city, args.demand_range, args.world_params))
     else:                       # a map carries its own physics
@@ -324,7 +326,7 @@ def benchmark(env_factory, methods, episodes, jobs=1, args=None):
     included, the 'Gap' column is each method's mean extra cost over the
     optimum, on the episodes the solver proved optimal. jobs > 1 runs the
     episodes in that many processes (needs `args` to rebuild the methods)."""
-    results = {n: {"obj": {}, "paid": [], "charges": [], "deaths": 0,
+    results = {n: {"obj": {}, "ctrl": {}, "paid": [], "charges": [], "deaths": 0,
                    "late": 0, "windowed": 0} for n in methods}
     proven = set()
     for ep, infos in enumerate(run_episodes(env_factory, methods, episodes, jobs, args)):
@@ -335,6 +337,7 @@ def benchmark(env_factory, methods, episodes, jobs=1, args=None):
                 r["deaths"] += 1
                 continue
             r["obj"][ep] = info["objective"]
+            r["ctrl"][ep] = info["objective"] - info["route_distance_cost"]
             r["late"] += info["late_stops"]
             r["windowed"] += info["windowed_stops"]
             r["charges"].append(info["num_charges"])
@@ -347,8 +350,9 @@ def benchmark(env_factory, methods, episodes, jobs=1, args=None):
     tw = any(r["windowed"] for r in results.values())
     print(f"  {'Method':<20} {'Avg Cost':>9} {'Std':>7} {'$/kWh':>7} "
           f"{'Stops':>6} {'Deaths':>7} {'Feasible':>9}"
-          + (f" {'Late':>7}" if tw else "") + (f" {'Gap':>8}" if opt else ""))
-    print(f"  {'-' * (69 + (8 if tw else 0) + (9 if opt else 0))}")
+          + (f" {'Late':>7}" if tw else "") + (f" {'Gap':>8} {'CtrlGap':>8}" if opt else ""))
+    print(f"  {'-' * (69 + (8 if tw else 0) + (18 if opt else 0))}")
+    opt_ctrl = results.get(OPTIMAL, {}).get("ctrl", {})
     for name, r in results.items():
         costs = list(r["obj"].values())
         n_ok = len(costs)
@@ -359,6 +363,13 @@ def benchmark(env_factory, methods, episodes, jobs=1, args=None):
         if opt:
             g = [r["obj"][e] / opt[e] - 1 for e in proven if e in r["obj"] and opt[e] > 0]
             gap += f" {100 * np.mean(g):>7.1f}%" if g else f" {'-':>8}"
+            # controllable cost: everything above driving the route direct
+            # (charging, detours, lateness); ratio of totals, so routes that
+            # need no charging (optimum ~0) don't blow up the mean
+            eps = [e for e in proven if e in r["ctrl"]]
+            base = sum(opt_ctrl[e] for e in eps)
+            gap += (f" {100 * (sum(r['ctrl'][e] for e in eps) / base - 1):>7.1f}%"
+                    if eps and base > 1e-6 else f" {'-':>8}")
         if n_ok:
             paid = f"{np.mean(r['paid']):.3f}" if r["paid"] else "  -  "
             print(f"  {name:<20} ${np.mean(costs):>8.2f} ${np.std(costs):>6.2f} "
@@ -373,6 +384,8 @@ def benchmark(env_factory, methods, episodes, jobs=1, args=None):
     if opt:
         print(f"\n  Gap = extra cost over the exact optimum "
               f"(on the {len(proven)}/{episodes} episodes solved to proven optimality)")
+        print("  CtrlGap = the same on the cost a charging plan can change: total minus "
+              "the distance cost of driving the route direct (ratio of totals)")
     return results
 
 

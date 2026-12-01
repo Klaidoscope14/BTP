@@ -79,7 +79,7 @@ set -e
 
 # summary: PPO cost (gap) per set, then the optimum and smart rule-based (from v6's run)
 cell() {  # file method -> "cost (gap)"
-  grep -m1 "$2" $1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="$") {c=$(i+1); break}; print c" ("$NF")"}'
+  grep -m1 "$2" $1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="$") {c=$(i+1); break}; print c" ("$(NF-1)", ctrl "$NF")"}'
 }
 {
   echo "model | short | short+TW | long | long+TW | 4 st | 6 st | 8 st | 12 st   (cost (gap to optimum))"

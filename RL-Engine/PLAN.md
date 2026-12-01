@@ -544,16 +544,56 @@ before, so all trained models, tests and published numbers stay valid.
    `city_map.json`, `city_large_map.json`, service time, random-map demands
    and physics (`EVRPEnv(demand_range=..., world_params=...)`), and
    `--city` / `--demand-range` / `--world-params` in `train.py` and
-   `evaluate.py`. **Next:** observation inputs for v7 (current load, the
-   taper knee, service time).
+   `evaluate.py`.
+4. **Physics inputs (v7) and the controllable-cost gap.** **Done** (below).
+   **Next:** train v7 on AWS and compare it with v6 zero-shot on the city
+   test sets.
 
    First look, before any physics training (30 test routes, 4–12 customers,
    windows on): v6 zero-shot is 20.6% above the optimum on the physics map
    (16.4% on the original map), against 43.0% for smart rule-based.
-4. **Experiments (AWS):** v6 zero-shot on physics maps (does it still beat the
+5. **Experiments (AWS):** v6 zero-shot on physics maps (does it still beat the
    baselines when it can't see load?), then a physics-aware v7 trained with
    load in the observation; test-set gaps to the exact optimum.
-5. **Docs and results.**
+6. **Docs and results.**
+
+### Physics inputs (`physics_obs=True`, `train.py --physics-obs`)
+v6 sees the physics only indirectly: its energy features already use the
+per-leg rates. v7 also gets, all in [0, 1]:
+
+| Input | Where | Meaning |
+|---|---|---|
+| load | global | load carried on the current leg ÷ payload |
+| extra consumption | global | this leg's rate ÷ base rate − 1 |
+| taper knee, taper end rate | global | where charging slows down and how much (1, 1 = linear) |
+| time to full | global | hours to charge from the current battery to full, squashed x/(x+1) |
+| service time | global | hours per stop, squashed x/(x+0.25) |
+| service still to do | global | service hours left on the route, squashed x/(x+4) |
+| charge time | per station | hours a "just enough" charge would take there, squashed x/(x+0.5) |
+
+That is 7 global inputs and 1 per station (encoder: before the present flag,
+which stays last), so permutation invariance is kept (tested). Off by
+default; older models are unchanged. Also on maps with a service time, the
+price-arrival estimates in the route summary now add the service time of the
+stops on the way (every observation is unchanged when service time is 0).
+
+### Controllable-cost gap (`CtrlGap` in `evaluate.py --optimal`)
+With a fixed visit order, the distance cost of driving the route direct is
+the same for every plan. In realistic units it is most of the cost, so the
+normal gap looks small. `CtrlGap` compares only the rest (charging, detours,
+lateness): Σ(method − route distance cost) ÷ Σ(optimum − route distance cost)
+− 1, over the proven episodes. It is a ratio of totals, so routes where the
+optimum spends nothing don't divide by zero. Example (6 test routes of 25–30
+stops on `city_large_map.json`, v6 zero-shot):
+
+| Method | Gap | CtrlGap |
+|---|---|---|
+| v6 zero-shot | 3.9% | 28.7% |
+| Smart rule-based | 12.1% | 90.1% |
+| Greedy cheapest | 14.7% | 111.3% |
+| Charge when forced | 43.0% | 335.2% |
+
+The cloud summaries now print both, e.g. `24.60 (3.8%, ctrl 28.7%)`.
 
 ### Realistic units (decided: Track 3 runs in km, hours and $)
 The original maps use abstract units: 1.5 units/h makes a 30-customer route

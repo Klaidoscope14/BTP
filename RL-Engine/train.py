@@ -66,6 +66,7 @@ def env_kwargs(args) -> dict:
         "clamp_to_finish": not args.no_clamp,
         **({"station_encoder": True, "max_stations": args.max_stations}
            if args.station_encoder else {}),
+        **({"physics_obs": True} if args.physics_obs else {}),
         # Track 3: physics of the random maps (a --map carries its own)
         **random_map_physics(args.city, args.demand_range, args.world_params),
     }
@@ -126,7 +127,8 @@ def make_model(train_env, seed, verbose=1, args=None):
     if args is not None and getattr(args, "station_encoder", False):
         from envs.evrp_env import station_encoder_layout
         from policies.station_encoder import StationEncoderPolicy
-        lay = station_encoder_layout(args.lookahead, args.route_horizon, args.max_stations)
+        lay = station_encoder_layout(args.lookahead, args.route_horizon, args.max_stations,
+                                     getattr(args, "physics_obs", False))
         policy = StationEncoderPolicy
         policy_kwargs = dict(global_dim=lay["global_dim"], row_dim=lay["row_dim"],
                              slots=lay["slots"], encoder=args.encoder)
@@ -253,6 +255,9 @@ def main():
     parser.add_argument("--city", action="store_true",
                         help="Random maps in realistic units: the CITY_PARAMS van (km, h, $), "
                              "customer demands, a city +-12 km across (see utils/world.py)")
+    parser.add_argument("--physics-obs", action="store_true",
+                        help="Extra inputs for load, charging speed and service time "
+                             "(Track 3, v7); needed for the model to see the physics")
     parser.add_argument("--demand-range", default=None,
                         help="Random maps: customer demand (kg) drawn from 'lo,hi'")
     parser.add_argument("--world-params", default=None,
@@ -289,6 +294,8 @@ def main():
     args.station_range = [int(x) for x in args.station_range.split(",")]
     if args.city and args.grid == 40.0:
         args.grid = CITY_GRID
+    if args.physics_obs and args.init_from:
+        sys.exit("--init-from can't be combined with --physics-obs (different input size)")
     if args.station_encoder and args.init_from:
         sys.exit("--init-from can't be combined with --station-encoder (different network)")
 

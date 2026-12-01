@@ -101,7 +101,7 @@ set -e
 
 cell() {  # file method -> "cost (gap)"; the gap column exists only where the optimum was run
   local g=0; grep -q "Gap = extra cost" $1 2>/dev/null && g=1
-  grep -m1 "$2" $1 2>/dev/null | awk -v g=$g '{for(i=1;i<=NF;i++) if($i=="$") {c=$(i+1); break}; print c (g ? " ("$NF")" : "")}'
+  grep -m1 "$2" $1 2>/dev/null | awk -v g=$g '{for(i=1;i<=NF;i++) if($i=="$") {c=$(i+1); break}; print c (g ? " ("$(NF-1)", ctrl "$NF")" : "")}'
 }
 {
   echo "VALIDATION (cost): model | short | short+TW | long | long+TW"
