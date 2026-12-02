@@ -8,3 +8,8 @@ models/archive/*/ppo_evrp_vecnormalize_*_steps.pkl
 models/experiments/*/ppo_evrp_*_steps.zip
 models/experiments/*/ppo_evrp_vecnormalize_*_steps.pkl
 .venv/
+
+# SUMO outputs (large; kept in S3: run8sumo/out/traffic/). examples/delhi_map.* is tracked.
+traffic/*.net.xml
+traffic/*.edgedata.xml*
+traffic/*.osm*

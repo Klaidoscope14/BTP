@@ -76,6 +76,21 @@ run-6 models with today's code (Rust mask, tighter λ bound), uploads the models
 caps each evaluation at 3 h (λ > 0 sets: 30 routes, 120 s solver limit); `run7sumo` (`i-07f8fcd0bf230a340`)
 repeats New Delhi with `pyproj` installed. Results: `s3://btp-evrp-runs-65b699/run7/`, `.../run7sumo/out/`.
 
+## 3c. State at 2 Dec 2026, 20:20 IST (latest)
+- **run8 done** (all 5 models + every evaluation, `models/experiments/cloud_run8_logs/summary.txt`;
+  results in PLAN.md "AWS run 8 results"). v7w reproduced run 6 exactly. With a price on time,
+  v8 is 3.4–5.7% from the optimum vs v7w 8.5–11.4% and the rule 18–20%.
+- **run8sumo done**: New Delhi tables + map in `examples/delhi_map.{json,npz}` (49 nodes, 6 days).
+  Big SUMO files stay in S3 (`run8sumo/out/traffic/`, git-ignored).
+- **Speed work done today**: parallel exact solver (`--solver-threads`, 2.7× on 4 cores), Rust road
+  tables for `build_tables.py` (24–55×), and **plan A**: `train.py --vec rust` (batched Rust env,
+  bit-identical to the Python env; 15–21% less training time). Plans: `docs/PLAN_A_RUST_ENV.md`,
+  `docs/PLAN_CPP_TRAINER.md` (option B, not started). 114 tests pass.
+- Plan A accepted: run10 (`--vec rust`) reproduced run8's v7w_s1 exactly (same weights). Use
+  `--vec rust` instead of `--subproc` for station-encoder trainings from now on (15–21% faster).
+  run9 differed only because of float32 rewards (fixed). No instances left running.
+- The AWS account has a GPU quota of 0 (G/VT instances); request one before any GPU work.
+
 ## 4. Next steps, in order
 1. Collect run 6 and run6sumo5 (section 3b); add results to docs and decks.
 2. Train v8 on the New Delhi tables (`--map examples/delhi_map.json --traffic map

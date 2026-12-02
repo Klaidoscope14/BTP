@@ -154,11 +154,11 @@ every feature combination), so training gives the same model. Measured on an
 
 | | `--subproc` | `--vec rust` | Time saved |
 |---|---|---|---|
-| City maps, no traffic (v7w) | 15.0 s | 12.5 s | 17% |
-| Synthetic traffic + λ input (v8) | 18.5 s | 14.9 s | 19% (28% against the code before the Rust traffic tables) |
+| City maps, no traffic (v7w) | 15.0–16.1 s | 12.5–13.7 s | 15–17% |
+| Synthetic traffic + λ input (v8) | 18.5–20.1 s | 14.9–15.9 s | 19–21% |
 
-The PPO update (~9 s of each) is unchanged; the gain is in collecting
-experience (rollout 5.8 → 3.4 s and 9.2 → 5.7 s). Synthetic traffic tables are
+The PPO update (~9–10 s of each) is unchanged; the gain is in collecting
+experience, 1.7× faster (no traffic 5.9 → 3.5 s, traffic 10.0 → 5.8 s). Synthetic traffic tables are
 built in Rust whenever the extension is built (`utils.traffic.SYNTHETIC_BACKEND`),
 for every env type, with bit-identical values. To run many at once
 (seeds, variants) on an AWS spot instance, see [cloud/README.md](cloud/README.md).

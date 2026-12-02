@@ -1,0 +1,1 @@
+Wrote examples/delhi_map.npz (6 days, 49 nodes) and examples/delhi_map.json

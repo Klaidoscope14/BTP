@@ -1,0 +1,302 @@
+Loaded agent from models/experiments/v7w_s1/ppo_evrp_final.zip (+ models/experiments/v7w_s1/vec_normalize.pkl)
+
+========================================================================
+BENCHMARK: 50 episodes, random visit orders on examples/city_large_map.json, 4 processes
+========================================================================
+  Method                Avg Cost     Std   $/kWh  Stops  Deaths  Feasible    Late      Gap  CtrlGap
+  -----------------------------------------------------------------------------------------------
+  Optimal (exact)      $   24.52 $  3.19   0.071    3.0       0    50/50    0.0%     0.0%     0.0%
+  PPO Agent            $   24.84 $  3.38   0.075    4.7       0    50/50    0.0%     1.2%     9.5%
+  Charge When Forced   $   33.83 $  6.52   0.280    1.9       0    50/50    0.0%    37.3%   280.5%
+  Greedy Nearest       $   32.05 $  5.04   0.235    2.8       0    50/50    0.0%    30.7%   226.9%
+  Greedy Cheapest      $   32.12 $  9.44   0.153    4.1       0    50/50    1.5%    31.5%   228.8%
+  Smart Rule-Based     $   29.69 $  8.23   0.119    5.3       0    50/50    1.1%    21.0%   155.7%
+
+  Avg Cost includes lateness penalties; Late = share of time-windowed customers reached late
+
+  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+  CtrlGap = the same on the cost a charging plan can change: total minus the distance cost of driving the route direct (ratio of totals)
+
+========================================================================
+DETAIL OF FIRST TEST EPISODE
+========================================================================
+Visit order (30 of 40 customers): Depot -> C17 -> C36 -> C25 -> C27 -> C20 -> C13 -> C28 -> C23 -> C04 -> C01 -> C19 -> C08 -> C37 -> C03 -> C05 -> C33 -> C11 -> C40 -> C38 -> C26 -> C09 -> C22 -> C18 -> C32 -> C12 -> C06 -> C31 -> C35 -> C07 -> C15 -> Depot
+
+--- Optimal (exact) ---
+  Total cost: $28.36 (distance $24.40, charging $3.96 for 56.2 kWh, 4 charge stops, 0.0 kWh left at the end)
+  Time windows: 0/30 customers late (0.0h, penalty $0.00), waited 1.1h -> objective $28.36
+  proven optimal in 0.02s
+    Depot -> C17: 10.4km, bat=37.4, t=6.3h  window [6.0, 7.0]
+    C17 -> C36: 17.1km, bat=33.0, t=6.9h  window [7.2, 8.4]  early, waits 0.3h
+    C36 -> C25: 13.3km, bat=29.7, t=7.7h  window [6.0, 8.8]
+    C25 -> S3: 6.6km, bat=28.0, t=7.9h
+      CHARGE S3: +2.0kWh @$0.060 = $0.12
+    S3 -> C27: 15.9km, bat=26.0, t=8.4h  window [8.1, 9.5]
+    C27 -> C20: 8.5km, bat=23.9, t=8.8h  window [6.4, 9.9]
+    C20 -> C13: 18.5km, bat=19.3, t=9.4h  window [8.4, 9.7]
+    C13 -> C28: 7.3km, bat=17.5, t=9.7h  window [8.1, 10.6]
+    C28 -> S4: 1.9km, bat=17.0, t=9.9h
+      CHARGE S4: +3.0kWh @$0.201 = $0.60
+    S4 -> C23: 10.5km, bat=17.4, t=10.2h  window [8.2, 10.5]
+    C23 -> C04: 15.5km, bat=13.6, t=10.8h  window [8.1, 11.1]
+    C04 -> C01: 10.7km, bat=11.0, t=11.2h  window [8.3, 11.3]
+    C01 -> C19: 2.7km, bat=10.4, t=11.4h  window [9.4, 11.5]
+    C19 -> C08: 3.4km, bat=9.6, t=11.6h  window [8.5, 12.4]
+    C08 -> C37: 15.6km, bat=5.8, t=12.1h  window [10.3, 12.4]
+    C37 -> C03: 17.2km, bat=1.7, t=12.7h  window [9.6, 13.2]
+    C03 -> S5: 5.3km, bat=0.4, t=12.9h
+      CHARGE S5: +39.6kWh @$0.062 = $2.45
+    S5 -> C05: 7.9km, bat=38.1, t=14.1h  window [13.3, 14.4]
+    C05 -> C33: 3.9km, bat=37.2, t=14.3h  window [11.7, 14.3]
+    C33 -> C11: 20.7km, bat=32.3, t=15.0h  window [11.7, 15.4]
+    C11 -> C40: 13.4km, bat=29.2, t=15.5h  window [14.5, 16.6]
+    C40 -> C38: 11.3km, bat=26.5, t=15.9h  window [14.4, 17.3]
+    C38 -> C26: 13.0km, bat=23.5, t=16.4h  window [14.0, 17.9]
+    C26 -> C09: 6.9km, bat=21.9, t=16.7h  window [14.7, 17.9]
+    C09 -> C22: 17.3km, bat=18.0, t=17.2h  window [17.4, 18.8]  early, waits 0.1h
+    C22 -> C18: 16.5km, bat=14.2, t=17.9h  window [15.7, 18.9]
+    C18 -> C32: 8.9km, bat=12.2, t=18.3h  window [17.9, 19.4]
+    C32 -> C12: 11.3km, bat=9.6, t=18.7h  window [17.1, 20.1]
+    C12 -> S1: 6.6km, bat=8.1, t=19.0h
+      CHARGE S1: +11.7kWh @$0.068 = $0.79
+    S1 -> C06: 18.7km, bat=15.6, t=19.8h  window [18.6, 21.4]
+    C06 -> C31: 22.8km, bat=10.4, t=20.5h  window [20.5, 21.7]
+    C31 -> C35: 13.1km, bat=7.5, t=21.0h  window [18.9, 21.9]
+    C35 -> C07: 17.8km, bat=3.6, t=21.6h  window [22.3, 23.3]  early, waits 0.7h
+    C07 -> C15: 8.3km, bat=1.7, t=22.6h  window [21.0, 23.6]
+    C15 -> Depot: 7.9km, bat=0.0, t=23.0h
+
+--- PPO Agent ---
+  Total cost: $29.49 (distance $24.70, charging $4.79 for 57.4 kWh, 5 charge stops, 0.0 kWh left at the end)
+  Time windows: 0/30 customers late (0.0h, penalty $0.00), waited 0.9h -> objective $29.49
+  Gap to optimal: +4.0%
+    Depot -> C17: 10.4km, bat=37.4, t=6.3h  window [6.0, 7.0]
+    C17 -> C36: 17.1km, bat=33.0, t=6.9h  window [7.2, 8.4]  early, waits 0.3h
+    C36 -> C25: 13.3km, bat=29.7, t=7.7h  window [6.0, 8.8]
+    C25 -> S3: 6.6km, bat=28.0, t=7.9h
+      CHARGE S3: +2.0kWh @$0.060 = $0.12
+    S3 -> C27: 15.9km, bat=26.0, t=8.4h  window [8.1, 9.5]
+    C27 -> C20: 8.5km, bat=23.9, t=8.8h  window [6.4, 9.9]
+    C20 -> S6: 6.7km, bat=22.2, t=9.1h
+      CHARGE S6: +7.8kWh @$0.153 = $1.19
+    S6 -> C13: 11.9km, bat=27.0, t=9.6h  window [8.4, 9.7]
+    C13 -> C28: 7.3km, bat=25.2, t=9.9h  window [8.1, 10.6]
+    C28 -> C23: 12.1km, bat=22.3, t=10.3h  window [8.2, 10.5]
+    C23 -> C04: 15.5km, bat=18.5, t=10.9h  window [8.1, 11.1]
+    C04 -> C01: 10.7km, bat=15.9, t=11.3h  window [8.3, 11.3]
+    C01 -> C19: 2.7km, bat=15.2, t=11.4h  window [9.4, 11.5]
+    C19 -> C08: 3.4km, bat=14.4, t=11.6h  window [8.5, 12.4]
+    C08 -> C37: 15.6km, bat=10.7, t=12.2h  window [10.3, 12.4]
+    C37 -> S5: 15.7km, bat=6.9, t=12.7h
+      CHARGE S5: +13.1kWh @$0.062 = $0.81
+    S5 -> C03: 5.3km, bat=18.7, t=13.2h  window [9.6, 13.2]
+    C03 -> C05: 12.1km, bat=15.9, t=13.6h  window [13.3, 14.4]
+    C05 -> C33: 3.9km, bat=14.9, t=13.8h  window [11.7, 14.3]
+    C33 -> S3: 8.8km, bat=12.9, t=14.2h
+      CHARGE S3: +27.1kWh @$0.078 = $2.12
+    S3 -> C11: 19.4km, bat=35.4, t=15.4h  window [11.7, 15.4]
+    C11 -> C40: 13.4km, bat=32.3, t=15.9h  window [14.5, 16.6]
+    C40 -> C38: 11.3km, bat=29.7, t=16.3h  window [14.4, 17.3]
+    C38 -> C26: 13.0km, bat=26.7, t=16.7h  window [14.0, 17.9]
+    C26 -> C09: 6.9km, bat=25.1, t=17.0h  window [14.7, 17.9]
+    C09 -> C22: 17.3km, bat=21.1, t=17.6h  window [17.4, 18.8]
+    C22 -> C18: 16.5km, bat=17.3, t=18.2h  window [15.7, 18.9]
+    C18 -> C32: 8.9km, bat=15.3, t=18.6h  window [17.9, 19.4]
+    C32 -> C12: 11.3km, bat=12.7, t=19.0h  window [17.1, 20.1]
+    C12 -> C06: 19.5km, bat=8.3, t=19.6h  window [18.6, 21.4]
+    C06 -> S4: 10.2km, bat=6.0, t=20.0h
+      CHARGE S4: +7.4kWh @$0.074 = $0.55
+    S4 -> C31: 13.4km, bat=10.4, t=20.6h  window [20.5, 21.7]
+    C31 -> C35: 13.1km, bat=7.5, t=21.0h  window [18.9, 21.9]
+    C35 -> C07: 17.8km, bat=3.6, t=21.7h  window [22.3, 23.3]  early, waits 0.7h
+    C07 -> C15: 8.3km, bat=1.7, t=22.6h  window [21.0, 23.6]
+    C15 -> Depot: 7.9km, bat=0.0, t=23.0h
+
+--- Charge When Forced ---
+  Total cost: $38.72 (distance $24.68, charging $14.05 for 57.3 kWh, 3 charge stops, 0.0 kWh left at the end)
+  Time windows: 0/30 customers late (0.0h, penalty $0.00), waited 1.1h -> objective $38.72
+  Gap to optimal: +36.5%
+    Depot -> C17: 10.4km, bat=37.4, t=6.3h  window [6.0, 7.0]
+    C17 -> C36: 17.1km, bat=33.0, t=6.9h  window [7.2, 8.4]  early, waits 0.3h
+    C36 -> C25: 13.3km, bat=29.7, t=7.7h  window [6.0, 8.8]
+    C25 -> C27: 21.6km, bat=24.3, t=8.4h  window [8.1, 9.5]
+    C27 -> C20: 8.5km, bat=22.1, t=8.7h  window [6.4, 9.9]
+    C20 -> C13: 18.5km, bat=17.5, t=9.3h  window [8.4, 9.7]
+    C13 -> C28: 7.3km, bat=15.7, t=9.7h  window [8.1, 10.6]
+    C28 -> C23: 12.1km, bat=12.8, t=10.1h  window [8.2, 10.5]
+    C23 -> C04: 15.5km, bat=9.0, t=10.6h  window [8.1, 11.1]
+    C04 -> C01: 10.7km, bat=6.4, t=11.0h  window [8.3, 11.3]
+    C01 -> C19: 2.7km, bat=5.7, t=11.2h  window [9.4, 11.5]
+    C19 -> C08: 3.4km, bat=4.9, t=11.4h  window [8.5, 12.4]
+    C08 -> S5: 5.2km, bat=3.6, t=11.7h
+      CHARGE S5: +16.4kWh @$0.319 = $5.22
+    S5 -> C37: 15.7km, bat=16.2, t=12.4h  window [10.3, 12.4]
+    C37 -> C03: 17.2km, bat=12.1, t=13.0h  window [9.6, 13.2]
+    C03 -> C05: 12.1km, bat=9.2, t=13.5h  window [13.3, 14.4]
+    C05 -> C33: 3.9km, bat=8.3, t=13.7h  window [11.7, 14.3]
+    C33 -> C11: 20.7km, bat=3.4, t=14.4h  window [11.7, 15.4]
+    C11 -> S6: 11.3km, bat=0.7, t=14.8h
+      CHARGE S6: +39.3kWh @$0.210 = $8.25
+    S6 -> C40: 6.5km, bat=38.5, t=15.9h  window [14.5, 16.6]
+    C40 -> C38: 11.3km, bat=35.8, t=16.3h  window [14.4, 17.3]
+    C38 -> C26: 13.0km, bat=32.8, t=16.8h  window [14.0, 17.9]
+    C26 -> C09: 6.9km, bat=31.2, t=17.1h  window [14.7, 17.9]
+    C09 -> C22: 17.3km, bat=27.3, t=17.7h  window [17.4, 18.8]
+    C22 -> C18: 16.5km, bat=23.5, t=18.3h  window [15.7, 18.9]
+    C18 -> C32: 8.9km, bat=21.5, t=18.6h  window [17.9, 19.4]
+    C32 -> C12: 11.3km, bat=18.9, t=19.0h  window [17.1, 20.1]
+    C12 -> C06: 19.5km, bat=14.5, t=19.7h  window [18.6, 21.4]
+    C06 -> C31: 22.8km, bat=9.4, t=20.4h  window [20.5, 21.7]  early, waits 0.0h
+    C31 -> C35: 13.1km, bat=6.5, t=21.0h  window [18.9, 21.9]
+    C35 -> C07: 17.8km, bat=2.5, t=21.6h  window [22.3, 23.3]  early, waits 0.7h
+    C07 -> S3: 3.8km, bat=1.7, t=22.5h
+      CHARGE S3: +1.7kWh @$0.346 = $0.58
+    S3 -> C15: 7.3km, bat=1.7, t=22.8h  window [21.0, 23.6]
+    C15 -> Depot: 7.9km, bat=0.0, t=23.1h
+
+--- Greedy Nearest ---
+  Total cost: $37.92 (distance $24.97, charging $12.95 for 58.5 kWh, 6 charge stops, 0.0 kWh left at the end)
+  Time windows: 0/30 customers late (0.0h, penalty $0.00), waited 0.9h -> objective $37.92
+  Gap to optimal: +33.7%
+    Depot -> C17: 10.4km, bat=37.4, t=6.3h  window [6.0, 7.0]
+    C17 -> C36: 17.1km, bat=33.0, t=6.9h  window [7.2, 8.4]  early, waits 0.3h
+    C36 -> C25: 13.3km, bat=29.7, t=7.7h  window [6.0, 8.8]
+    C25 -> C27: 21.6km, bat=24.3, t=8.4h  window [8.1, 9.5]
+    C27 -> C20: 8.5km, bat=22.1, t=8.7h  window [6.4, 9.9]
+    C20 -> C13: 18.5km, bat=17.5, t=9.3h  window [8.4, 9.7]
+    C13 -> C28: 7.3km, bat=15.7, t=9.7h  window [8.1, 10.6]
+    C28 -> C23: 12.1km, bat=12.8, t=10.1h  window [8.2, 10.5]
+    C23 -> C04: 15.5km, bat=9.0, t=10.6h  window [8.1, 11.1]
+    C04 -> S4: 5.2km, bat=7.7, t=10.9h
+      CHARGE S4: +2.3kWh @$0.212 = $0.49
+    S4 -> C01: 7.7km, bat=8.1, t=11.2h  window [8.3, 11.3]
+    C01 -> S5: 3.3km, bat=7.3, t=11.3h
+      CHARGE S5: +2.7kWh @$0.319 = $0.85
+    S5 -> C19: 1.9km, bat=9.5, t=11.5h  window [9.4, 11.5]
+    C19 -> S5: 1.9km, bat=9.1, t=11.6h
+      CHARGE S5: +0.9kWh @$0.319 = $0.29
+    S5 -> C08: 5.2km, bat=8.7, t=11.8h  window [8.5, 12.4]
+    C08 -> C37: 15.6km, bat=5.0, t=12.3h  window [10.3, 12.4]
+    C37 -> S4: 11.3km, bat=2.3, t=12.7h
+      CHARGE S4: +7.7kWh @$0.331 = $2.55
+    S4 -> C03: 6.8km, bat=8.4, t=13.1h  window [9.6, 13.2]
+    C03 -> S6: 1.7km, bat=8.0, t=13.2h
+      CHARGE S6: +22.0kWh @$0.127 = $2.80
+    S6 -> C05: 13.6km, bat=26.8, t=14.1h  window [13.3, 14.4]
+    C05 -> C33: 3.9km, bat=25.8, t=14.3h  window [11.7, 14.3]
+    C33 -> C11: 20.7km, bat=20.9, t=15.0h  window [11.7, 15.4]
+    C11 -> C40: 13.4km, bat=17.8, t=15.5h  window [14.5, 16.6]
+    C40 -> C38: 11.3km, bat=15.2, t=15.9h  window [14.4, 17.3]
+    C38 -> C26: 13.0km, bat=12.2, t=16.4h  window [14.0, 17.9]
+    C26 -> C09: 6.9km, bat=10.6, t=16.6h  window [14.7, 17.9]
+    C09 -> S3: 7.6km, bat=8.8, t=17.0h
+      CHARGE S3: +22.9kWh @$0.261 = $5.97
+    S3 -> C22: 14.7km, bat=28.3, t=17.8h  window [17.4, 18.8]
+    C22 -> C18: 16.5km, bat=24.6, t=18.4h  window [15.7, 18.9]
+    C18 -> C32: 8.9km, bat=22.5, t=18.8h  window [17.9, 19.4]
+    C32 -> C12: 11.3km, bat=20.0, t=19.2h  window [17.1, 20.1]
+    C12 -> C06: 19.5km, bat=15.6, t=19.9h  window [18.6, 21.4]
+    C06 -> C31: 22.8km, bat=10.4, t=20.6h  window [20.5, 21.7]
+    C31 -> C35: 13.1km, bat=7.5, t=21.1h  window [18.9, 21.9]
+    C35 -> C07: 17.8km, bat=3.6, t=21.7h  window [22.3, 23.3]  early, waits 0.6h
+    C07 -> C15: 8.3km, bat=1.7, t=22.6h  window [21.0, 23.6]
+    C15 -> Depot: 7.9km, bat=0.0, t=23.0h
+
+--- Greedy Cheapest ---
+  Total cost: $32.61 (distance $25.61, charging $7.00 for 61.0 kWh, 7 charge stops, -0.0 kWh left at the end)
+  Time windows: 0/30 customers late (0.0h, penalty $0.00), waited 0.4h -> objective $32.61
+  Gap to optimal: +15.0%
+    Depot -> C17: 10.4km, bat=37.4, t=6.3h  window [6.0, 7.0]
+    C17 -> C36: 17.1km, bat=33.0, t=6.9h  window [7.2, 8.4]  early, waits 0.3h
+    C36 -> C25: 13.3km, bat=29.7, t=7.7h  window [6.0, 8.8]
+    C25 -> C27: 21.6km, bat=24.3, t=8.4h  window [8.1, 9.5]
+    C27 -> C20: 8.5km, bat=22.1, t=8.7h  window [6.4, 9.9]
+    C20 -> C13: 18.5km, bat=17.5, t=9.3h  window [8.4, 9.7]
+    C13 -> C28: 7.3km, bat=15.7, t=9.7h  window [8.1, 10.6]
+    C28 -> C23: 12.1km, bat=12.8, t=10.1h  window [8.2, 10.5]
+    C23 -> C04: 15.5km, bat=9.0, t=10.6h  window [8.1, 11.1]
+    C04 -> S4: 5.2km, bat=7.7, t=10.9h
+      CHARGE S4: +2.3kWh @$0.212 = $0.49
+    S4 -> C01: 7.7km, bat=8.1, t=11.2h  window [8.3, 11.3]
+    C01 -> S5: 3.3km, bat=7.3, t=11.3h
+      CHARGE S5: +2.7kWh @$0.319 = $0.85
+    S5 -> C19: 1.9km, bat=9.5, t=11.5h  window [9.4, 11.5]
+    C19 -> S5: 1.9km, bat=9.1, t=11.6h
+      CHARGE S5: +0.9kWh @$0.319 = $0.29
+    S5 -> C08: 5.2km, bat=8.7, t=11.8h  window [8.5, 12.4]
+    C08 -> C37: 15.6km, bat=5.0, t=12.3h  window [10.3, 12.4]
+    C37 -> S5: 15.7km, bat=1.2, t=12.9h
+      CHARGE S5: +0.4kWh @$0.062 = $0.03
+    S5 -> C03: 5.3km, bat=0.4, t=13.0h  window [9.6, 13.2]
+    C03 -> S6: 1.7km, bat=-0.0, t=13.2h
+      CHARGE S6: +20.0kWh @$0.127 = $2.54
+    S6 -> C05: 13.6km, bat=16.8, t=14.0h  window [13.3, 14.4]
+    C05 -> C33: 3.9km, bat=15.8, t=14.2h  window [11.7, 14.3]
+    C33 -> C11: 20.7km, bat=10.9, t=14.9h  window [11.7, 15.4]
+    C11 -> S5: 16.5km, bat=7.1, t=15.4h
+      CHARGE S5: +32.9kWh @$0.079 = $2.60
+    S5 -> C40: 4.7km, bat=38.9, t=16.4h  window [14.5, 16.6]
+    C40 -> C38: 11.3km, bat=36.3, t=16.8h  window [14.4, 17.3]
+    C38 -> C26: 13.0km, bat=33.3, t=17.2h  window [14.0, 17.9]
+    C26 -> C09: 6.9km, bat=31.7, t=17.5h  window [14.7, 17.9]
+    C09 -> C22: 17.3km, bat=27.7, t=18.1h  window [17.4, 18.8]
+    C22 -> C18: 16.5km, bat=23.9, t=18.7h  window [15.7, 18.9]
+    C18 -> C32: 8.9km, bat=21.9, t=19.1h  window [17.9, 19.4]
+    C32 -> C12: 11.3km, bat=19.3, t=19.5h  window [17.1, 20.1]
+    C12 -> C06: 19.5km, bat=14.9, t=20.1h  window [18.6, 21.4]
+    C06 -> C31: 22.8km, bat=9.8, t=20.9h  window [20.5, 21.7]
+    C31 -> S6: 11.1km, bat=7.3, t=21.3h
+      CHARGE S6: +1.7kWh @$0.116 = $0.20
+    S6 -> C35: 7.0km, bat=7.5, t=21.5h  window [18.9, 21.9]
+    C35 -> C07: 17.8km, bat=3.6, t=22.2h  window [22.3, 23.3]  early, waits 0.1h
+    C07 -> C15: 8.3km, bat=1.7, t=22.6h  window [21.0, 23.6]
+    C15 -> Depot: 7.9km, bat=-0.0, t=23.0h
+
+--- Smart Rule-Based ---
+  Total cost: $31.53 (distance $25.73, charging $5.80 for 61.5 kWh, 6 charge stops, 0.0 kWh left at the end)
+  Time windows: 0/30 customers late (0.0h, penalty $0.00), waited 0.5h -> objective $31.53
+  Gap to optimal: +11.2%
+    Depot -> C17: 10.4km, bat=37.4, t=6.3h  window [6.0, 7.0]
+    C17 -> C36: 17.1km, bat=33.0, t=6.9h  window [7.2, 8.4]  early, waits 0.3h
+    C36 -> C25: 13.3km, bat=29.7, t=7.7h  window [6.0, 8.8]
+    C25 -> C27: 21.6km, bat=24.3, t=8.4h  window [8.1, 9.5]
+    C27 -> C20: 8.5km, bat=22.1, t=8.7h  window [6.4, 9.9]
+    C20 -> S1: 2.4km, bat=21.5, t=8.9h
+      CHARGE S1: +8.5kWh @$0.151 = $1.28
+    S1 -> C13: 16.8km, bat=25.8, t=9.5h  window [8.4, 9.7]
+    C13 -> C28: 7.3km, bat=24.0, t=9.8h  window [8.1, 10.6]
+    C28 -> C23: 12.1km, bat=21.0, t=10.3h  window [8.2, 10.5]
+    C23 -> C04: 15.5km, bat=17.2, t=10.8h  window [8.1, 11.1]
+    C04 -> C01: 10.7km, bat=14.6, t=11.2h  window [8.3, 11.3]
+    C01 -> C19: 2.7km, bat=14.0, t=11.4h  window [9.4, 11.5]
+    C19 -> C08: 3.4km, bat=13.2, t=11.6h  window [8.5, 12.4]
+    C08 -> C37: 15.6km, bat=9.4, t=12.2h  window [10.3, 12.4]
+    C37 -> S5: 15.7km, bat=5.6, t=12.7h
+      CHARGE S5: +14.4kWh @$0.062 = $0.89
+    S5 -> C03: 5.3km, bat=18.7, t=13.1h  window [9.6, 13.2]
+    C03 -> S1: 5.7km, bat=17.4, t=13.4h
+      CHARGE S1: +2.6kWh @$0.082 = $0.22
+    S1 -> C05: 16.4km, bat=16.1, t=13.9h  window [13.3, 14.4]
+    C05 -> C33: 3.9km, bat=15.2, t=14.1h  window [11.7, 14.3]
+    C33 -> S3: 8.8km, bat=13.1, t=14.5h
+      CHARGE S3: +6.9kWh @$0.078 = $0.54
+    S3 -> C11: 19.4km, bat=15.4, t=15.2h  window [11.7, 15.4]
+    C11 -> S5: 16.5km, bat=11.6, t=15.8h
+      CHARGE S5: +18.4kWh @$0.079 = $1.46
+    S5 -> C40: 4.7km, bat=28.9, t=16.3h  window [14.5, 16.6]
+    C40 -> C38: 11.3km, bat=26.3, t=16.7h  window [14.4, 17.3]
+    C38 -> S1: 5.8km, bat=24.9, t=16.9h
+      CHARGE S1: +10.7kWh @$0.133 = $1.42
+    S1 -> C26: 7.4km, bat=33.9, t=17.4h  window [14.0, 17.9]
+    C26 -> C09: 6.9km, bat=32.3, t=17.7h  window [14.7, 17.9]
+    C09 -> C22: 17.3km, bat=28.3, t=18.3h  window [17.4, 18.8]
+    C22 -> C18: 16.5km, bat=24.6, t=18.8h  window [15.7, 18.9]
+    C18 -> C32: 8.9km, bat=22.5, t=19.2h  window [17.9, 19.4]
+    C32 -> C12: 11.3km, bat=20.0, t=19.6h  window [17.1, 20.1]
+    C12 -> C06: 19.5km, bat=15.6, t=20.3h  window [18.6, 21.4]
+    C06 -> C31: 22.8km, bat=10.4, t=21.0h  window [20.5, 21.7]
+    C31 -> C35: 13.1km, bat=7.5, t=21.5h  window [18.9, 21.9]
+    C35 -> C07: 17.8km, bat=3.6, t=22.1h  window [22.3, 23.3]  early, waits 0.2h
+    C07 -> C15: 8.3km, bat=1.7, t=22.6h  window [21.0, 23.6]
+    C15 -> Depot: 7.9km, bat=0.0, t=23.0h
+

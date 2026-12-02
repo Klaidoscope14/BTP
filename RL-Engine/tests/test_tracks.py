@@ -603,13 +603,14 @@ BATCH_KINDS = ["abstract", "abstract_random", "map_windows", "city", "city_rando
 @needs_batch
 @pytest.mark.parametrize("kind", BATCH_KINDS)
 def test_rust_vec_env_matches_python(kind):
-    """RustVecEnv and DummyVecEnv over the Python env, same seeds and
-    actions: same observations, masks, rewards, dones, terminal observations
-    and end-of-episode summaries, over many episodes, bit for bit."""
-    from stable_baselines3.common.vec_env import DummyVecEnv
+    """RustVecEnv and SubprocVecEnv over the Python env (what --subproc
+    trains with), same seeds and actions: same observations, masks, rewards,
+    dones, terminal observations and end-of-episode summaries, over many
+    episodes, bit for bit."""
+    from stable_baselines3.common.vec_env import SubprocVecEnv
     from envs.rust_vec_env import RustVecEnv
     n = 3
-    py = DummyVecEnv([_batch_env_fn(kind, i) for i in range(n)])
+    py = SubprocVecEnv([_batch_env_fn(kind, i) for i in range(n)])
     rs = RustVecEnv([_batch_env_fn(kind, i) for i in range(n)])
     o_py, o_rs = py.reset(), rs.reset()
     assert np.array_equal(o_rs, o_py)
@@ -623,7 +624,7 @@ def test_rust_vec_env_matches_python(kind):
         o_py, r_py, d_py, i_py = py.step(acts)
         o_rs, r_rs, d_rs, i_rs = rs.step(acts)
         assert np.array_equal(d_py, d_rs)
-        assert np.array_equal(r_rs, r_py), f"reward differs at step {step}"
+        assert r_rs.dtype == r_py.dtype and np.array_equal(r_rs, r_py), f"reward differs at step {step}"
         assert np.array_equal(o_rs, o_py), f"observation differs at step {step}"
         for a, b in zip(i_py, i_rs):
             if "terminal_observation" in a:
@@ -639,6 +640,7 @@ def test_rust_vec_env_matches_python(kind):
                     else:
                         assert b[k] == pytest.approx(v, abs=1e-9), k
     assert episodes >= 10
+    py.close()
 
 
 @needs_batch
@@ -661,17 +663,17 @@ def test_rust_vec_env_death_and_visit_range():
 
 @needs_batch
 def test_rust_vec_env_same_training():
-    """Two short PPO updates through RustVecEnv give the same network as
-    through the Python envs (same seed)."""
+    """Short PPO training through RustVecEnv gives the same network as
+    through SubprocVecEnv (same seed)."""
     import torch
     from sb3_contrib import MaskablePPO
-    from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+    from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
     from envs.rust_vec_env import RustVecEnv
     from envs.evrp_env import station_encoder_layout
     from policies.station_encoder import StationEncoderPolicy
     lay = station_encoder_layout(physics=True)
     params = {}
-    for name, cls in (("py", DummyVecEnv), ("rs", RustVecEnv)):
+    for name, cls in (("py", SubprocVecEnv), ("rs", RustVecEnv)):
         venv = VecNormalize(cls([_batch_env_fn("city_random", i) for i in range(4)]),
                             norm_obs=False, norm_reward=True, clip_obs=10.0)
         torch.manual_seed(0)
@@ -681,4 +683,5 @@ def test_rust_vec_env_same_training():
                                                slots=12))
         model.learn(total_timesteps=512)
         params[name] = torch.cat([p.detach().flatten() for p in model.policy.parameters()])
-    assert torch.allclose(params["py"], params["rs"], atol=1e-5)
+        venv.close()
+    assert torch.equal(params["py"], params["rs"])

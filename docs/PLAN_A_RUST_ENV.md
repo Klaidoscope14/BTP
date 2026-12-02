@@ -1,6 +1,9 @@
 # Plan A: batched Rust simulator for training (SB3 and PPO unchanged)
 
-Status: **proposal, waiting for approval**. Nothing below is implemented yet.
+Status: **done, 2 Dec 2026** (A1–A6). AWS acceptance (run 10): the Rust-env model is
+identical to the SB3 `--subproc` model (same weights, same results).
+Results: RL-Engine/PLAN.md, section "Plan A: batched Rust training env". Measured gain:
+15–17% (no traffic) and 19–21% (traffic) less training time; outputs bit-identical.
 
 ## 1. Goal
 Make training faster by replacing the 8 Python simulator processes (and the

@@ -1,0 +1,603 @@
+{
+  "settings": {
+    "model": "models/experiments/v7w_s1/ppo_evrp_final.zip",
+    "norm": "models/experiments/v7w_s1/vec_normalize.pkl",
+    "train_config_sha256": "452a146ff293",
+    "city": true,
+    "visit": 15,
+    "episodes": 30,
+    "tw_prob": 0.0,
+    "traffic": null,
+    "time_cost": null,
+    "solver": "rust",
+    "optimal_time": 180.0,
+    "seeds": "5000000 + (round(10*half)*100 + stations)*1000 + route"
+  },
+  "cells": [
+    {
+      "half_size": 8.0,
+      "stations": 3,
+      "stop_density": 0.05859375,
+      "station_density": 0.01171875,
+      "episodes": 30,
+      "proven": 30,
+      "skipped": 0,
+      "energy_ratio": 0.7247104298298663,
+      "opt_charges": 0.0,
+      "gap": {
+        "PPO Agent": 0.0,
+        "Charge When Forced": 0.0,
+        "Greedy Nearest": 0.0,
+        "Greedy Cheapest": 0.0,
+        "Smart Rule-Based": 0.0
+      },
+      "gap_se": {
+        "PPO Agent": 0.0,
+        "Charge When Forced": 0.0,
+        "Greedy Nearest": 0.0,
+        "Greedy Cheapest": 0.0,
+        "Smart Rule-Based": 0.0
+      },
+      "ctrl_gap": {
+        "PPO Agent": null,
+        "Charge When Forced": null,
+        "Greedy Nearest": null,
+        "Greedy Cheapest": null,
+        "Smart Rule-Based": null
+      },
+      "deaths": {
+        "PPO Agent": 0,
+        "Charge When Forced": 0,
+        "Greedy Nearest": 0,
+        "Greedy Cheapest": 0,
+        "Smart Rule-Based": 0
+      },
+      "paired": {
+        "Charge When Forced": {
+          "n": 30,
+          "mean": 0.0,
+          "ci95": 0.0,
+          "agent_cheaper": 0.0
+        },
+        "Greedy Nearest": {
+          "n": 30,
+          "mean": 0.0,
+          "ci95": 0.0,
+          "agent_cheaper": 0.0
+        },
+        "Greedy Cheapest": {
+          "n": 30,
+          "mean": 0.0,
+          "ci95": 0.0,
+          "agent_cheaper": 0.0
+        },
+        "Smart Rule-Based": {
+          "n": 30,
+          "mean": 0.0,
+          "ci95": 0.0,
+          "agent_cheaper": 0.0
+        }
+      }
+    },
+    {
+      "half_size": 8.0,
+      "stations": 6,
+      "stop_density": 0.05859375,
+      "station_density": 0.0234375,
+      "episodes": 30,
+      "proven": 30,
+      "skipped": 0,
+      "energy_ratio": 0.7522070831855936,
+      "opt_charges": 0.0,
+      "gap": {
+        "PPO Agent": 0.0,
+        "Charge When Forced": 0.0,
+        "Greedy Nearest": 0.0,
+        "Greedy Cheapest": 0.0,
+        "Smart Rule-Based": 0.0
+      },
+      "gap_se": {
+        "PPO Agent": 0.0,
+        "Charge When Forced": 0.0,
+        "Greedy Nearest": 0.0,
+        "Greedy Cheapest": 0.0,
+        "Smart Rule-Based": 0.0
+      },
+      "ctrl_gap": {
+        "PPO Agent": null,
+        "Charge When Forced": null,
+        "Greedy Nearest": null,
+        "Greedy Cheapest": null,
+        "Smart Rule-Based": null
+      },
+      "deaths": {
+        "PPO Agent": 0,
+        "Charge When Forced": 0,
+        "Greedy Nearest": 0,
+        "Greedy Cheapest": 0,
+        "Smart Rule-Based": 0
+      },
+      "paired": {
+        "Charge When Forced": {
+          "n": 30,
+          "mean": 0.0,
+          "ci95": 0.0,
+          "agent_cheaper": 0.0
+        },
+        "Greedy Nearest": {
+          "n": 30,
+          "mean": 0.0,
+          "ci95": 0.0,
+          "agent_cheaper": 0.0
+        },
+        "Greedy Cheapest": {
+          "n": 30,
+          "mean": 0.0,
+          "ci95": 0.0,
+          "agent_cheaper": 0.0
+        },
+        "Smart Rule-Based": {
+          "n": 30,
+          "mean": 0.0,
+          "ci95": 0.0,
+          "agent_cheaper": 0.0
+        }
+      }
+    },
+    {
+      "half_size": 8.0,
+      "stations": 12,
+      "stop_density": 0.05859375,
+      "station_density": 0.046875,
+      "episodes": 30,
+      "proven": 30,
+      "skipped": 0,
+      "energy_ratio": 0.7706000394753585,
+      "opt_charges": 0.0,
+      "gap": {
+        "PPO Agent": 0.0,
+        "Charge When Forced": 0.0,
+        "Greedy Nearest": 0.0,
+        "Greedy Cheapest": 0.0,
+        "Smart Rule-Based": 0.0
+      },
+      "gap_se": {
+        "PPO Agent": 0.0,
+        "Charge When Forced": 0.0,
+        "Greedy Nearest": 0.0,
+        "Greedy Cheapest": 0.0,
+        "Smart Rule-Based": 0.0
+      },
+      "ctrl_gap": {
+        "PPO Agent": null,
+        "Charge When Forced": null,
+        "Greedy Nearest": null,
+        "Greedy Cheapest": null,
+        "Smart Rule-Based": null
+      },
+      "deaths": {
+        "PPO Agent": 0,
+        "Charge When Forced": 0,
+        "Greedy Nearest": 0,
+        "Greedy Cheapest": 0,
+        "Smart Rule-Based": 0
+      },
+      "paired": {
+        "Charge When Forced": {
+          "n": 30,
+          "mean": 0.0,
+          "ci95": 0.0,
+          "agent_cheaper": 0.0
+        },
+        "Greedy Nearest": {
+          "n": 30,
+          "mean": 0.0,
+          "ci95": 0.0,
+          "agent_cheaper": 0.0
+        },
+        "Greedy Cheapest": {
+          "n": 30,
+          "mean": 0.0,
+          "ci95": 0.0,
+          "agent_cheaper": 0.0
+        },
+        "Smart Rule-Based": {
+          "n": 30,
+          "mean": 0.0,
+          "ci95": 0.0,
+          "agent_cheaper": 0.0
+        }
+      }
+    },
+    {
+      "half_size": 12.0,
+      "stations": 3,
+      "stop_density": 0.026041666666666668,
+      "station_density": 0.005208333333333333,
+      "episodes": 30,
+      "proven": 30,
+      "skipped": 0,
+      "energy_ratio": 1.0827185407000357,
+      "opt_charges": 0.9,
+      "gap": {
+        "PPO Agent": 0.004303524818194538,
+        "Charge When Forced": 0.05788557308671937,
+        "Greedy Nearest": 0.08516897981414348,
+        "Greedy Cheapest": 0.0674264036182285,
+        "Smart Rule-Based": 0.03987760607784148
+      },
+      "gap_se": {
+        "PPO Agent": 0.001781651552036061,
+        "Charge When Forced": 0.014741289398734017,
+        "Greedy Nearest": 0.018026075149600668,
+        "Greedy Cheapest": 0.015254771080758565,
+        "Smart Rule-Based": 0.009557857400352648
+      },
+      "ctrl_gap": {
+        "PPO Agent": 0.12195327113389487,
+        "Charge When Forced": 1.811050071313666,
+        "Greedy Nearest": 2.6945448090359765,
+        "Greedy Cheapest": 2.0639852317950274,
+        "Smart Rule-Based": 1.1791832073471817
+      },
+      "deaths": {
+        "PPO Agent": 0,
+        "Charge When Forced": 0,
+        "Greedy Nearest": 0,
+        "Greedy Cheapest": 0,
+        "Smart Rule-Based": 0
+      },
+      "paired": {
+        "Charge When Forced": {
+          "n": 30,
+          "mean": 0.053582048268524834,
+          "ci95": 0.03006381053273826,
+          "agent_cheaper": 0.5333333333333333
+        },
+        "Greedy Nearest": {
+          "n": 30,
+          "mean": 0.08086545499594892,
+          "ci95": 0.037267977724032425,
+          "agent_cheaper": 0.6666666666666666
+        },
+        "Greedy Cheapest": {
+          "n": 30,
+          "mean": 0.06312287880003396,
+          "ci95": 0.03192570763660972,
+          "agent_cheaper": 0.6333333333333333
+        },
+        "Smart Rule-Based": {
+          "n": 30,
+          "mean": 0.03557408125964692,
+          "ci95": 0.020480196226620354,
+          "agent_cheaper": 0.5333333333333333
+        }
+      }
+    },
+    {
+      "half_size": 12.0,
+      "stations": 6,
+      "stop_density": 0.026041666666666668,
+      "station_density": 0.010416666666666666,
+      "episodes": 30,
+      "proven": 30,
+      "skipped": 0,
+      "energy_ratio": 1.1273380267409734,
+      "opt_charges": 0.9666666666666667,
+      "gap": {
+        "PPO Agent": 0.01148013462020255,
+        "Charge When Forced": 0.09260467970772683,
+        "Greedy Nearest": 0.08136125101332305,
+        "Greedy Cheapest": 0.05384474784573331,
+        "Smart Rule-Based": 0.0407611262200917
+      },
+      "gap_se": {
+        "PPO Agent": 0.0028739971117450703,
+        "Charge When Forced": 0.01713531892935865,
+        "Greedy Nearest": 0.013299905161218999,
+        "Greedy Cheapest": 0.01121518776090552,
+        "Smart Rule-Based": 0.008749376455683008
+      },
+      "ctrl_gap": {
+        "PPO Agent": 0.30599060374388576,
+        "Charge When Forced": 2.7046509188309305,
+        "Greedy Nearest": 2.3077488448171137,
+        "Greedy Cheapest": 1.4401852523780638,
+        "Smart Rule-Based": 1.1219712440888738
+      },
+      "deaths": {
+        "PPO Agent": 0,
+        "Charge When Forced": 0,
+        "Greedy Nearest": 0,
+        "Greedy Cheapest": 0,
+        "Smart Rule-Based": 0
+      },
+      "paired": {
+        "Charge When Forced": {
+          "n": 30,
+          "mean": 0.08112454508752429,
+          "ci95": 0.035697396562988065,
+          "agent_cheaper": 0.8333333333333334
+        },
+        "Greedy Nearest": {
+          "n": 30,
+          "mean": 0.06988111639312052,
+          "ci95": 0.02828716836337681,
+          "agent_cheaper": 0.7666666666666667
+        },
+        "Greedy Cheapest": {
+          "n": 30,
+          "mean": 0.04236461322553077,
+          "ci95": 0.023570729717277437,
+          "agent_cheaper": 0.7
+        },
+        "Smart Rule-Based": {
+          "n": 30,
+          "mean": 0.02928099159988916,
+          "ci95": 0.01816361969763086,
+          "agent_cheaper": 0.6
+        }
+      }
+    },
+    {
+      "half_size": 12.0,
+      "stations": 12,
+      "stop_density": 0.026041666666666668,
+      "station_density": 0.020833333333333332,
+      "episodes": 30,
+      "proven": 30,
+      "skipped": 0,
+      "energy_ratio": 1.13749932492888,
+      "opt_charges": 1.0,
+      "gap": {
+        "PPO Agent": 0.004841134877831673,
+        "Charge When Forced": 0.10002600311039564,
+        "Greedy Nearest": 0.07834250509205197,
+        "Greedy Cheapest": 0.04697504361045402,
+        "Smart Rule-Based": 0.03011021655600154
+      },
+      "gap_se": {
+        "PPO Agent": 0.0008574757763351586,
+        "Charge When Forced": 0.019418472099002916,
+        "Greedy Nearest": 0.014590987557981999,
+        "Greedy Cheapest": 0.008192341917299702,
+        "Smart Rule-Based": 0.0059623843335112605
+      },
+      "ctrl_gap": {
+        "PPO Agent": 0.13679973762109365,
+        "Charge When Forced": 3.13373743152071,
+        "Greedy Nearest": 2.417501855760148,
+        "Greedy Cheapest": 1.3808482113972183,
+        "Smart Rule-Based": 0.852358036248047
+      },
+      "deaths": {
+        "PPO Agent": 0,
+        "Charge When Forced": 0,
+        "Greedy Nearest": 0,
+        "Greedy Cheapest": 0,
+        "Smart Rule-Based": 0
+      },
+      "paired": {
+        "Charge When Forced": {
+          "n": 30,
+          "mean": 0.09518486823256395,
+          "ci95": 0.0397747564611205,
+          "agent_cheaper": 0.7666666666666667
+        },
+        "Greedy Nearest": {
+          "n": 30,
+          "mean": 0.0735013702142203,
+          "ci95": 0.030028295765088798,
+          "agent_cheaper": 0.8333333333333334
+        },
+        "Greedy Cheapest": {
+          "n": 30,
+          "mean": 0.04213390873262233,
+          "ci95": 0.01641037428831834,
+          "agent_cheaper": 0.8333333333333334
+        },
+        "Smart Rule-Based": {
+          "n": 30,
+          "mean": 0.02526908167816988,
+          "ci95": 0.011909923887965732,
+          "agent_cheaper": 0.7666666666666667
+        }
+      }
+    },
+    {
+      "half_size": 18.0,
+      "stations": 3,
+      "stop_density": 0.011574074074074073,
+      "station_density": 0.0023148148148148147,
+      "episodes": 30,
+      "proven": 30,
+      "skipped": 0,
+      "energy_ratio": 1.6786180420372825,
+      "opt_charges": 1.7666666666666666,
+      "gap": {
+        "PPO Agent": 0.029478750187183385,
+        "Charge When Forced": 0.21066995762656057,
+        "Greedy Nearest": 0.23782457072930271,
+        "Greedy Cheapest": 0.1358658160628901,
+        "Smart Rule-Based": 0.07411729116247834
+      },
+      "gap_se": {
+        "PPO Agent": 0.007311099531034512,
+        "Charge When Forced": 0.026776823070575974,
+        "Greedy Nearest": 0.029484211389148307,
+        "Greedy Cheapest": 0.022366263920183867,
+        "Smart Rule-Based": 0.010708160986928162
+      },
+      "ctrl_gap": {
+        "PPO Agent": 0.21631589863671796,
+        "Charge When Forced": 1.5388187472671877,
+        "Greedy Nearest": 1.7322205587108983,
+        "Greedy Cheapest": 1.0124593426834272,
+        "Smart Rule-Based": 0.5246358876009753
+      },
+      "deaths": {
+        "PPO Agent": 0,
+        "Charge When Forced": 0,
+        "Greedy Nearest": 0,
+        "Greedy Cheapest": 0,
+        "Smart Rule-Based": 0
+      },
+      "paired": {
+        "Charge When Forced": {
+          "n": 30,
+          "mean": 0.1811912074393772,
+          "ci95": 0.05824060177873294,
+          "agent_cheaper": 0.8666666666666667
+        },
+        "Greedy Nearest": {
+          "n": 30,
+          "mean": 0.2083458205421194,
+          "ci95": 0.06730445786032725,
+          "agent_cheaper": 0.8333333333333334
+        },
+        "Greedy Cheapest": {
+          "n": 30,
+          "mean": 0.10638706587570675,
+          "ci95": 0.04944658473722894,
+          "agent_cheaper": 0.7
+        },
+        "Smart Rule-Based": {
+          "n": 30,
+          "mean": 0.04463854097529497,
+          "ci95": 0.026967808304184007,
+          "agent_cheaper": 0.6666666666666666
+        }
+      }
+    },
+    {
+      "half_size": 18.0,
+      "stations": 6,
+      "stop_density": 0.011574074074074073,
+      "station_density": 0.004629629629629629,
+      "episodes": 30,
+      "proven": 30,
+      "skipped": 0,
+      "energy_ratio": 1.6413665018139427,
+      "opt_charges": 1.7666666666666666,
+      "gap": {
+        "PPO Agent": 0.013666917095064497,
+        "Charge When Forced": 0.20215101185849138,
+        "Greedy Nearest": 0.20858275816442262,
+        "Greedy Cheapest": 0.10023292644263954,
+        "Smart Rule-Based": 0.09179580515509661
+      },
+      "gap_se": {
+        "PPO Agent": 0.003960792067852237,
+        "Charge When Forced": 0.02486692423500277,
+        "Greedy Nearest": 0.026794205527055512,
+        "Greedy Cheapest": 0.01420730691584584,
+        "Smart Rule-Based": 0.01365944059828719
+      },
+      "ctrl_gap": {
+        "PPO Agent": 0.11551668873352217,
+        "Charge When Forced": 1.7886761083895029,
+        "Greedy Nearest": 1.8725536292508567,
+        "Greedy Cheapest": 0.8694586020304014,
+        "Smart Rule-Based": 0.8116021786990621
+      },
+      "deaths": {
+        "PPO Agent": 0,
+        "Charge When Forced": 0,
+        "Greedy Nearest": 0,
+        "Greedy Cheapest": 0,
+        "Smart Rule-Based": 0
+      },
+      "paired": {
+        "Charge When Forced": {
+          "n": 30,
+          "mean": 0.1884840947634269,
+          "ci95": 0.05321282438664304,
+          "agent_cheaper": 0.9666666666666667
+        },
+        "Greedy Nearest": {
+          "n": 30,
+          "mean": 0.19491584106935816,
+          "ci95": 0.05739249366997793,
+          "agent_cheaper": 0.9666666666666667
+        },
+        "Greedy Cheapest": {
+          "n": 30,
+          "mean": 0.086566009347575,
+          "ci95": 0.028428521240207533,
+          "agent_cheaper": 0.8666666666666667
+        },
+        "Smart Rule-Based": {
+          "n": 30,
+          "mean": 0.07812888806003213,
+          "ci95": 0.029128270700720816,
+          "agent_cheaper": 1.0
+        }
+      }
+    },
+    {
+      "half_size": 18.0,
+      "stations": 12,
+      "stop_density": 0.011574074074074073,
+      "station_density": 0.009259259259259259,
+      "episodes": 30,
+      "proven": 30,
+      "skipped": 0,
+      "energy_ratio": 1.7273462509481556,
+      "opt_charges": 1.9666666666666666,
+      "gap": {
+        "PPO Agent": 0.009135767848259735,
+        "Charge When Forced": 0.21402652186579363,
+        "Greedy Nearest": 0.2231452542758748,
+        "Greedy Cheapest": 0.08750105764742025,
+        "Smart Rule-Based": 0.0754635669384706
+      },
+      "gap_se": {
+        "PPO Agent": 0.0017263586621931667,
+        "Charge When Forced": 0.029383219613982256,
+        "Greedy Nearest": 0.024076219682543053,
+        "Greedy Cheapest": 0.014494847831132652,
+        "Smart Rule-Based": 0.011737420111314052
+      },
+      "ctrl_gap": {
+        "PPO Agent": 0.08379304373299612,
+        "Charge When Forced": 1.903878135199422,
+        "Greedy Nearest": 2.0373319525782208,
+        "Greedy Cheapest": 0.8040119617684376,
+        "Smart Rule-Based": 0.6959733551241891
+      },
+      "deaths": {
+        "PPO Agent": 0,
+        "Charge When Forced": 0,
+        "Greedy Nearest": 0,
+        "Greedy Cheapest": 0,
+        "Smart Rule-Based": 0
+      },
+      "paired": {
+        "Charge When Forced": {
+          "n": 30,
+          "mean": 0.2048907540175339,
+          "ci95": 0.06263310664423297,
+          "agent_cheaper": 0.9666666666666667
+        },
+        "Greedy Nearest": {
+          "n": 30,
+          "mean": 0.214009486427615,
+          "ci95": 0.04969484094629787,
+          "agent_cheaper": 0.9666666666666667
+        },
+        "Greedy Cheapest": {
+          "n": 30,
+          "mean": 0.07836528979916052,
+          "ci95": 0.03059011902752983,
+          "agent_cheaper": 0.8666666666666667
+        },
+        "Smart Rule-Based": {
+          "n": 30,
+          "mean": 0.06632779909021085,
+          "ci95": 0.024576411760301765,
+          "agent_cheaper": 0.9
+        }
+      }
+    }
+  ]
+}

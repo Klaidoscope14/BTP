@@ -26,34 +26,26 @@ finish() {
   aws s3 cp $LOG $S3/run.log --quiet
   status "DONE ($1)"
   shutdown -h now
+  exit 0
 }
 trap 'finish "script error at line $LINENO"' ERR
 set -e
 
-# Run 8 = run 7 again (run 7 stopped during setup); run 7 = rerun of run 6 (its models were lost to the failsafe), with the models
-# uploaded right after training and every evaluation capped at 3 h.
-# Run 6 (Track 3 retrain with one-day windows = v7w; Track 4 = v8 on synthetic
-# traffic with lambda as an input; Track 5 = full density run). Earlier batches:
-# see git history (run 1 = v5 seed check, run 2 = encoder variants, run 4 = Track 2
-# controls, run 5 = v7).
-COMMON="--map examples/city_large_map.json --steps 2000000 --tw-prob 0.5 --envs 8 --subproc --city"
+# Run 10 (= run 9 with float64 rewards, as SubprocVecEnv) and run 9 = plan A acceptance (docs/PLAN_A_RUST_ENV.md): v7w seed 1 retrained with the
+# batched Rust env (--vec rust). Training is deterministic, so its test results should
+# equal run 8's v7w_s1 (models/experiments/cloud_run8_logs/summary.txt).
+# Run 8 = run 7 again (run 7 stopped during setup); run 7 = rerun of run 6.
+# Earlier batches: see git history.
+COMMON="--map examples/city_large_map.json --steps 2000000 --tw-prob 0.5 --envs 8 --city"
 CUR="--curriculum 10,20,30"
 ENC="--station-encoder --max-stations 12 --station-range 3,10 --encoder deepsets --map-mix 0.5"
 TRAF="--traffic synthetic --traffic-days 4"
 declare -A JOBS=(
-  [v7w_s1]="$CUR $ENC --physics-obs --seed 1"                         # v7 + one-day delivery windows
-  [v7w_s2]="$CUR $ENC --physics-obs --seed 2"
-  [v8_s1]="$CUR $ENC --physics-obs $TRAF --lambda-range 0,20 --seed 1" # v8: traffic + lambda input
-  [v8_s2]="$CUR $ENC --physics-obs $TRAF --lambda-range 0,20 --seed 2"
-  [v8_lam10_s1]="$CUR $ENC --physics-obs $TRAF --time-cost 10 --seed 1" # control: one fixed lambda
+  [v7w_s1_rust]="$CUR $ENC --physics-obs --seed 1 --vec rust"   # = run 8 v7w_s1 with the Rust env
 )
-# model families -> which evaluation sets they get. Not trained here: v7_s2 (run 5,
-# before the one-day windows) for the before/after comparison.
-CITY_MODELS="v7w_s1 v7w_s2 v7_s2"
-TRAFFIC_MODELS="v8_s1 v8_s2 v8_lam10_s1 v7w_s1"   # v7w_s1 = no traffic inputs (zero-shot)
-declare -A EVAL_ONLY=(
-  [v7_s2]=models/experiments/v7_s2
-)
+CITY_MODELS="v7w_s1_rust"
+TRAFFIC_MODELS=""
+declare -A EVAL_ONLY=()
 # city sets (no traffic): map lo hi episodes tw-prob; --city = one-day windows for every model
 CITY_SETS=("15 20 100 0" "15 20 100 1" "25 30 50 0" "25 30 50 1")
 CITY_NAMES="15-20 | 15-20+TW | 25-30 | 25-30+TW"
@@ -182,9 +174,10 @@ table() {  # title prefix nsets "gen list" models refmodel
   echo
 }
 {
-  table "CITY ($CITY_NAMES)" city 4 "${GEN[*]}" "$CITY_MODELS" v7w_s1
+  table "CITY ($CITY_NAMES)" city 4 "${GEN[*]}" "$CITY_MODELS" v7w_s1_rust
   table "TRAFFIC ($TRAF_NAMES)" traf 5 "${GEN_TRAF[*]}" "$TRAFFIC_MODELS" v8_s1
   for d in density_v7w density_v7w_tw density_v8_traffic; do
+    [ -f /opt/logs/$d.txt ] || continue      # density run not part of this batch
     echo "== $d"; cat /opt/logs/$d.md 2>/dev/null || tail -5 /opt/logs/$d.txt; echo
   done
   echo "solver proof status:"; grep -H "proven optimality" /opt/logs/test_*.txt /opt/logs/gen_*.txt | sed 's#/opt/logs/##'

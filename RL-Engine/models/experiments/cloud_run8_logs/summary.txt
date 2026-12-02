@@ -1,0 +1,424 @@
+VALIDATION CITY (15-20 | 15-20+TW | 25-30 | 25-30+TW) (PPO cost): model | sets 0..3
+v7w_s1 | 15.14 | 15.25 | 25.22 | 25.67 |
+v7w_s2 | 15.17 | 15.19 | 25.13 | 25.77 |
+
+TEST CITY (15-20 | 15-20+TW | 25-30 | 25-30+TW) (cost (gap, ctrl gap)): model | sets 0..3 | gen 4 6 8 12 stations
+v7w_s1 | 14.64 (0.9%, ctrl 13.9%) | 14.70 (1.0%, ctrl 15.5%) | 24.53 (1.0%, ctrl 7.9%) | 24.84 (1.2%, ctrl 9.5%) | 17.34 (1.3%, ctrl 12.2%) | 17.50 (1.1%, ctrl 11.8%) | 17.51 (1.5%, ctrl 14.9%) | 17.45 (1.1%, ctrl 12.3%) |
+v7w_s2 | 14.65 (0.9%, ctrl 14.6%) | 14.71 (1.0%, ctrl 16.1%) | 24.50 (0.9%, ctrl 7.1%) | 24.92 (1.5%, ctrl 11.9%) | 17.29 (1.0%, ctrl 9.6%) | 17.51 (1.2%, ctrl 12.3%) | 17.43 (1.0%, ctrl 10.1%) | 17.43 (1.0%, ctrl 10.9%) |
+v7_s2 | 14.64 (0.8%, ctrl 13.5%) | 14.78 (1.5%, ctrl 23.9%) | 24.50 (0.9%, ctrl 7.0%) | 25.07 (2.2%, ctrl 16.5%) | 17.30 (1.0%, ctrl 9.9%) | 17.52 (1.3%, ctrl 12.8%) | 17.49 (1.2%, ctrl 13.2%) | 17.43 (1.0%, ctrl 10.9%) |
+Optimal (exact) | 14.51 (0.0%, ctrl 0.0%) | 14.55 (0.0%, ctrl 0.0%) | 24.28 (0.0%, ctrl 0.0%) | 24.52 (0.0%, ctrl 0.0%) | 17.12 (0.0%, ctrl 0.0%) | 17.29 (0.0%, ctrl 0.0%) | 17.26 (0.0%, ctrl 0.0%) | 17.25 (0.0%, ctrl 0.0%) |
+Smart Rule-Based | 15.33 (5.3%, ctrl 88.2%) | 15.55 (6.2%, ctrl 103.5%) | 26.61 (9.4%, ctrl 75.6%) | 29.69 (21.0%, ctrl 155.7%) | 18.69 (9.1%, ctrl 86.3%) | 18.51 (7.0%, ctrl 69.9%) | 18.70 (8.2%, ctrl 85.6%) | 18.28 (5.8%, ctrl 64.3%) |
+Greedy Cheapest | 16.45 (13.0%, ctrl 209.8%) | 17.18 (17.1%, ctrl 271.8%) | 28.39 (17.2%, ctrl 133.4%) | 32.12 (31.5%, ctrl 228.8%) | 19.00 (11.0%, ctrl 103.0%) | 18.60 (7.6%, ctrl 75.0%) | 18.44 (6.7%, ctrl 70.1%) | 18.36 (6.5%, ctrl 69.0%) |
+Charge When Forced | 17.58 (19.3%, ctrl 332.4%) | 17.49 (18.4%, ctrl 304.0%) | 34.48 (41.0%, ctrl 331.1%) | 33.83 (37.3%, ctrl 280.5%) | 20.45 (18.8%, ctrl 183.0%) | 21.31 (22.2%, ctrl 230.5%) | 20.58 (19.2%, ctrl 197.7%) | 20.60 (19.1%, ctrl 208.6%) |
+
+VALIDATION TRAFFIC (l=0 | l=5 | l=10 | l=20 | l=10+TW) (PPO cost): model | sets 0..4
+v8_s1 | 27.07 | 104.62 | 181.77 | 335.13 | 187.14 |
+v8_s2 | 27.33 | 105.90 | 183.07 | 336.03 | 185.96 |
+v8_lam10_s1 | 28.16 | 105.32 | 182.22 | 336.00 | 186.20 |
+
+TEST TRAFFIC (l=0 | l=5 | l=10 | l=20 | l=10+TW) (cost (gap, ctrl gap)): model | sets 0..4 | gen 4 8 12 stations
+v8_s1 | 26.51 (5.8%, ctrl 38.2%) | 99.02 (4.1%, ctrl 5.2%) | 170.48 (4.1%, ctrl 4.7%) | 314.12 (4.4%, ctrl 4.8%) | 176.17 (7.4%, ctrl 8.5%) | 153.63 (4.2%, ctrl 5.0%) | 158.28 (4.4%, ctrl 5.1%) | 159.41 (5.1%, ctrl 6.0%) |
+v8_s2 | 26.62 (6.2%, ctrl 41.2%) | 99.09 (5.7%, ctrl 7.4%) | 170.18 (3.4%, ctrl 3.9%) | 313.92 (4.3%, ctrl 4.6%) | 178.59 (9.5%, ctrl 11.1%) | 155.11 (4.8%, ctrl 5.6%) | 157.64 (3.8%, ctrl 4.4%) | 159.71 (4.6%, ctrl 5.3%) |
+v8_lam10_s1 | 27.79 (11.0%, ctrl 72.0%) | 98.44 (3.4%, ctrl 4.3%) | 170.06 (3.2%, ctrl 3.7%) | 313.31 (3.6%, ctrl 3.8%) | 178.37 (7.8%, ctrl 8.7%) | 153.10 (4.3%, ctrl 5.0%) | 158.27 (3.8%, ctrl 4.5%) | 159.21 (3.8%, ctrl 4.4%) |
+v7w_s1 | 25.84 (3.2%, ctrl 20.5%) | 100.24 (8.5%, ctrl 10.9%) | 175.64 (9.7%, ctrl 11.1%) | 326.42 (11.4%, ctrl 12.1%) | 187.53 (17.1%, ctrl 19.4%) | 157.22 (6.8%, ctrl 8.0%) | 161.05 (5.5%, ctrl 6.5%) | 162.53 (5.8%, ctrl 6.7%) |
+Optimal (exact) | 25.06 (0.0%, ctrl 0.0%) | 95.18 (0.0%, ctrl 0.0%) | 164.99 (0.0%, ctrl 0.0%) | 303.12 (0.0%, ctrl 0.0%) | 168.81 (0.0%, ctrl 0.0%) | 147.43 (0.0%, ctrl 0.0%) | 150.50 (0.0%, ctrl 0.0%) | 152.68 (0.0%, ctrl 0.0%) |
+Smart Rule-Based | 28.84 (15.1%, ctrl 99.6%) | 107.21 (18.0%, ctrl 23.0%) | 186.67 (18.6%, ctrl 21.3%) | 345.58 (20.4%, ctrl 21.9%) | 216.01 (39.4%, ctrl 45.1%) | 164.37 (13.6%, ctrl 15.7%) | 170.38 (12.5%, ctrl 14.8%) | 170.17 (8.3%, ctrl 9.6%) |
+Greedy Cheapest | 32.26 (28.6%, ctrl 189.7%) | 106.59 (14.4%, ctrl 18.6%) | 182.72 (12.8%, ctrl 14.7%) | 334.99 (14.6%, ctrl 15.7%) | 206.97 (26.4%, ctrl 31.5%) | 163.95 (12.5%, ctrl 14.8%) | 169.98 (14.9%, ctrl 17.1%) | 166.27 (7.7%, ctrl 9.2%) |
+Charge When Forced | 37.10 (47.4%, ctrl 317.4%) | 109.14 (16.0%, ctrl 20.5%) | 183.05 (12.6%, ctrl 14.4%) | 330.86 (11.4%, ctrl 12.2%) | 187.93 (15.1%, ctrl 18.5%) | 160.30 (9.6%, ctrl 11.2%) | 164.54 (9.7%, ctrl 11.1%) | 167.44 (8.5%, ctrl 9.9%) |
+
+== density_v7w
+# Density benchmark (30 routes of 15 stops per cell)
+
+Settings: model=models/experiments/v7w_s1/ppo_evrp_final.zip, norm=models/experiments/v7w_s1/vec_normalize.pkl, train_config_sha256=452a146ff293, city=True, visit=15, episodes=30, tw_prob=0.0, traffic=None, time_cost=None, solver=rust, optimal_time=180.0, seeds=5000000 + (round(10*half)*100 + stations)*1000 + route
+
+Rows: map size (stops per km², sparse at the bottom); columns: stations (stations per km²). Stations sit in a ring around the depot.
+
+## Difficulty
+
+Route energy ÷ battery (direct driving), optimum's charges, routes proven optimal.
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 0.72 · 0.00 charges · 30/30 | 0.75 · 0.00 charges · 30/30 | 0.77 · 0.00 charges · 30/30 |
+| 24×24 (0.026) | 1.08 · 0.90 charges · 30/30 | 1.13 · 0.97 charges · 30/30 | 1.14 · 1.00 charges · 30/30 |
+| 36×36 (0.012) | 1.68 · 1.77 charges · 30/30 | 1.64 · 1.77 charges · 30/30 | 1.73 · 1.97 charges · 30/30 |
+
+## Gap to the optimum
+
+**PPO Agent**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 0.0% ± 0.0 | 0.0% ± 0.0 | 0.0% ± 0.0 |
+| 24×24 (0.026) | 0.4% ± 0.2 | 1.1% ± 0.3 | 0.5% ± 0.1 |
+| 36×36 (0.012) | 2.9% ± 0.7 | 1.4% ± 0.4 | 0.9% ± 0.2 |
+
+**Smart Rule-Based**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 0.0% ± 0.0 | 0.0% ± 0.0 | 0.0% ± 0.0 |
+| 24×24 (0.026) | 4.0% ± 1.0 | 4.1% ± 0.9 | 3.0% ± 0.6 |
+| 36×36 (0.012) | 7.4% ± 1.1 | 9.2% ± 1.4 | 7.5% ± 1.2 |
+
+**Greedy Cheapest**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 0.0% ± 0.0 | 0.0% ± 0.0 | 0.0% ± 0.0 |
+| 24×24 (0.026) | 6.7% ± 1.5 | 5.4% ± 1.1 | 4.7% ± 0.8 |
+| 36×36 (0.012) | 13.6% ± 2.2 | 10.0% ± 1.4 | 8.8% ± 1.4 |
+
+**Charge When Forced**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 0.0% ± 0.0 | 0.0% ± 0.0 | 0.0% ± 0.0 |
+| 24×24 (0.026) | 5.8% ± 1.5 | 9.3% ± 1.7 | 10.0% ± 1.9 |
+| 36×36 (0.012) | 21.1% ± 2.7 | 20.2% ± 2.5 | 21.4% ± 2.9 |
+
+## Gap on the controllable cost
+
+**PPO Agent**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | - | - | - |
+| 24×24 (0.026) | 12.2% | 30.6% | 13.7% |
+| 36×36 (0.012) | 21.6% | 11.6% | 8.4% |
+
+**Smart Rule-Based**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | - | - | - |
+| 24×24 (0.026) | 117.9% | 112.2% | 85.2% |
+| 36×36 (0.012) | 52.5% | 81.2% | 69.6% |
+
+**Greedy Cheapest**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | - | - | - |
+| 24×24 (0.026) | 206.4% | 144.0% | 138.1% |
+| 36×36 (0.012) | 101.2% | 86.9% | 80.4% |
+
+**Charge When Forced**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | - | - | - |
+| 24×24 (0.026) | 181.1% | 270.5% | 313.4% |
+| 36×36 (0.012) | 153.9% | 178.9% | 190.4% |
+
+## Paired difference to the agent
+
+Per route: method's cost minus the agent's, ÷ optimum; mean [95% CI], share of routes where the agent is cheaper.
+
+**Smart Rule-Based − agent**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | +0.0% [+0.0, +0.0], 0% | +0.0% [+0.0, +0.0], 0% | +0.0% [+0.0, +0.0], 0% |
+| 24×24 (0.026) | +3.6% [+1.5, +5.6], 53% | +2.9% [+1.1, +4.7], 60% | +2.5% [+1.3, +3.7], 77% |
+| 36×36 (0.012) | +4.5% [+1.8, +7.2], 67% | +7.8% [+4.9, +10.7], 100% | +6.6% [+4.2, +9.1], 90% |
+
+**Greedy Cheapest − agent**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | +0.0% [+0.0, +0.0], 0% | +0.0% [+0.0, +0.0], 0% | +0.0% [+0.0, +0.0], 0% |
+| 24×24 (0.026) | +6.3% [+3.1, +9.5], 63% | +4.2% [+1.9, +6.6], 70% | +4.2% [+2.6, +5.9], 83% |
+| 36×36 (0.012) | +10.6% [+5.7, +15.6], 70% | +8.7% [+5.8, +11.5], 87% | +7.8% [+4.8, +10.9], 87% |
+
+**Charge When Forced − agent**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | +0.0% [+0.0, +0.0], 0% | +0.0% [+0.0, +0.0], 0% | +0.0% [+0.0, +0.0], 0% |
+| 24×24 (0.026) | +5.4% [+2.4, +8.4], 53% | +8.1% [+4.5, +11.7], 83% | +9.5% [+5.5, +13.5], 77% |
+| 36×36 (0.012) | +18.1% [+12.3, +23.9], 87% | +18.8% [+13.5, +24.2], 97% | +20.5% [+14.2, +26.8], 97% |
+
+== density_v7w_tw
+# Density benchmark (30 routes of 15 stops per cell)
+
+Settings: model=models/experiments/v7w_s1/ppo_evrp_final.zip, norm=models/experiments/v7w_s1/vec_normalize.pkl, train_config_sha256=452a146ff293, city=True, visit=15, episodes=30, tw_prob=1.0, traffic=None, time_cost=None, solver=rust, optimal_time=180.0, seeds=5000000 + (round(10*half)*100 + stations)*1000 + route
+
+Rows: map size (stops per km², sparse at the bottom); columns: stations (stations per km²). Stations sit in a ring around the depot.
+
+## Difficulty
+
+Route energy ÷ battery (direct driving), optimum's charges, routes proven optimal.
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 0.72 · 0.00 charges · 30/30 | 0.75 · 0.00 charges · 30/30 | 0.77 · 0.00 charges · 30/30 |
+| 24×24 (0.026) | 1.08 · 0.87 charges · 30/30 | 1.13 · 0.97 charges · 30/30 | 1.14 · 1.07 charges · 30/30 |
+| 36×36 (0.012) | 1.68 · 2.27 charges · 30/30 | 1.64 · 2.20 charges · 30/30 | 1.73 · 2.13 charges · 30/30 |
+
+## Gap to the optimum
+
+**PPO Agent**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 0.0% ± 0.0 | 0.0% ± 0.0 | 0.0% ± 0.0 |
+| 24×24 (0.026) | 0.6% ± 0.2 | 1.0% ± 0.2 | 0.6% ± 0.2 |
+| 36×36 (0.012) | 3.9% ± 1.0 | 2.3% ± 0.6 | 2.0% ± 0.5 |
+
+**Smart Rule-Based**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 0.0% ± 0.0 | 0.0% ± 0.0 | 0.0% ± 0.0 |
+| 24×24 (0.026) | 3.0% ± 0.8 | 2.8% ± 0.7 | 3.8% ± 1.6 |
+| 36×36 (0.012) | 13.0% ± 3.3 | 14.2% ± 5.0 | 10.0% ± 3.0 |
+
+**Greedy Cheapest**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 0.0% ± 0.0 | 0.0% ± 0.0 | 0.0% ± 0.0 |
+| 24×24 (0.026) | 7.8% ± 2.2 | 5.1% ± 1.0 | 5.5% ± 1.8 |
+| 36×36 (0.012) | 21.9% ± 3.7 | 18.7% ± 3.8 | 32.4% ± 9.2 |
+
+**Charge When Forced**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 0.0% ± 0.0 | 0.0% ± 0.0 | 0.0% ± 0.0 |
+| 24×24 (0.026) | 5.7% ± 1.4 | 9.5% ± 1.7 | 9.7% ± 1.7 |
+| 36×36 (0.012) | 20.5% ± 2.5 | 21.1% ± 2.4 | 21.3% ± 2.3 |
+
+## Gap on the controllable cost
+
+**PPO Agent**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | - | - | - |
+| 24×24 (0.026) | 18.6% | 28.4% | 18.0% |
+| 36×36 (0.012) | 25.7% | 18.8% | 16.6% |
+
+**Smart Rule-Based**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | - | - | - |
+| 24×24 (0.026) | 90.9% | 77.9% | 102.8% |
+| 36×36 (0.012) | 83.2% | 115.6% | 78.4% |
+
+**Greedy Cheapest**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | - | - | - |
+| 24×24 (0.026) | 233.0% | 138.5% | 155.5% |
+| 36×36 (0.012) | 143.4% | 151.5% | 272.8% |
+
+**Charge When Forced**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | - | - | - |
+| 24×24 (0.026) | 178.2% | 274.7% | 288.2% |
+| 36×36 (0.012) | 130.7% | 171.0% | 170.8% |
+
+## Paired difference to the agent
+
+Per route: method's cost minus the agent's, ÷ optimum; mean [95% CI], share of routes where the agent is cheaper.
+
+**Smart Rule-Based − agent**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | +0.0% [+0.0, +0.0], 0% | +0.0% [+0.0, +0.0], 0% | +0.0% [+0.0, +0.0], 0% |
+| 24×24 (0.026) | +2.4% [+0.7, +4.1], 43% | +1.7% [+0.4, +3.1], 57% | +3.1% [-0.2, +6.4], 77% |
+| 36×36 (0.012) | +9.1% [+2.5, +15.6], 67% | +11.9% [+1.4, +22.4], 77% | +8.0% [+1.9, +14.1], 80% |
+
+**Greedy Cheapest − agent**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | +0.0% [+0.0, +0.0], 0% | +0.0% [+0.0, +0.0], 0% | +0.0% [+0.0, +0.0], 0% |
+| 24×24 (0.026) | +7.1% [+2.6, +11.7], 63% | +4.1% [+2.1, +6.1], 83% | +4.9% [+1.2, +8.6], 80% |
+| 36×36 (0.012) | +18.0% [+10.5, +25.5], 80% | +16.4% [+8.5, +24.2], 80% | +30.4% [+11.5, +49.3], 90% |
+
+**Charge When Forced − agent**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | +0.0% [+0.0, +0.0], 0% | +0.0% [+0.0, +0.0], 0% | +0.0% [+0.0, +0.0], 0% |
+| 24×24 (0.026) | +5.1% [+2.1, +8.0], 50% | +8.4% [+4.9, +11.9], 83% | +9.0% [+5.6, +12.5], 83% |
+| 36×36 (0.012) | +16.6% [+10.8, +22.3], 87% | +18.8% [+13.4, +24.1], 90% | +19.3% [+14.4, +24.2], 97% |
+
+== density_v8_traffic
+# Density benchmark (30 routes of 15 stops per cell)
+
+Settings: model=models/experiments/v8_s1/ppo_evrp_final.zip, norm=models/experiments/v8_s1/vec_normalize.pkl, train_config_sha256=8970d4bd6468, city=True, visit=15, episodes=30, tw_prob=0.0, traffic=synthetic, time_cost=10.0, solver=rust, optimal_time=180.0, seeds=5000000 + (round(10*half)*100 + stations)*1000 + route
+
+Rows: map size (stops per km², sparse at the bottom); columns: stations (stations per km²). Stations sit in a ring around the depot.
+
+## Difficulty
+
+Route energy ÷ battery (direct driving), optimum's charges, routes proven optimal.
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 1.13 · 0.67 charges · 30/30 | 1.17 · 0.93 charges · 30/30 | 1.19 · 1.57 charges · 30/30 |
+| 24×24 (0.026) | 1.69 · 2.27 charges · 30/30 | 1.76 · 2.37 charges · 30/30 | 1.76 · 2.72 charges · 29/30 |
+| 36×36 (0.012) | 2.61 · 3.43 charges · 30/30 | 2.55 · 3.40 charges · 20/30 | 2.66 · 3.29 charges · 7/30 |
+
+## Gap to the optimum
+
+**PPO Agent**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 2.3% ± 0.4 | 2.0% ± 0.4 | 2.0% ± 0.4 |
+| 24×24 (0.026) | 3.5% ± 0.6 | 2.3% ± 0.4 | 3.8% ± 0.5 |
+| 36×36 (0.012) | 5.4% ± 0.8 | 6.1% ± 1.0 | 4.9% ± 1.0 |
+
+**Smart Rule-Based**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 1.1% ± 0.5 | 2.0% ± 0.5 | 3.1% ± 0.7 |
+| 24×24 (0.026) | 8.0% ± 1.2 | 6.7% ± 0.8 | 8.8% ± 1.0 |
+| 36×36 (0.012) | 14.2% ± 1.2 | 17.0% ± 2.4 | 15.6% ± 1.9 |
+
+**Greedy Cheapest**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 1.5% ± 0.5 | 2.0% ± 0.6 | 3.0% ± 0.6 |
+| 24×24 (0.026) | 7.9% ± 1.2 | 6.1% ± 0.9 | 9.2% ± 1.1 |
+| 36×36 (0.012) | 10.7% ± 1.4 | 15.0% ± 1.5 | 22.5% ± 3.7 |
+
+**Charge When Forced**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 0.9% ± 0.3 | 1.1% ± 0.3 | 2.4% ± 0.5 |
+| 24×24 (0.026) | 7.2% ± 1.2 | 6.3% ± 0.7 | 6.5% ± 0.7 |
+| 36×36 (0.012) | 9.2% ± 1.0 | 10.7% ± 1.0 | 15.3% ± 4.7 |
+
+## Gap on the controllable cost
+
+**PPO Agent**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 2.7% | 2.4% | 2.4% |
+| 24×24 (0.026) | 4.1% | 2.7% | 4.5% |
+| 36×36 (0.012) | 6.3% | 6.9% | 5.7% |
+
+**Smart Rule-Based**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 1.4% | 2.5% | 3.8% |
+| 24×24 (0.026) | 9.3% | 7.8% | 10.3% |
+| 36×36 (0.012) | 16.0% | 18.8% | 18.1% |
+
+**Greedy Cheapest**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 2.0% | 2.5% | 3.6% |
+| 24×24 (0.026) | 9.3% | 6.8% | 11.0% |
+| 36×36 (0.012) | 12.4% | 17.2% | 26.4% |
+
+**Charge When Forced**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | 1.2% | 1.3% | 3.0% |
+| 24×24 (0.026) | 8.7% | 7.3% | 7.7% |
+| 36×36 (0.012) | 10.5% | 12.6% | 17.9% |
+
+## Paired difference to the agent
+
+Per route: method's cost minus the agent's, ÷ optimum; mean [95% CI], share of routes where the agent is cheaper.
+
+**Smart Rule-Based − agent**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | -1.1% [-2.2, -0.1], 10% | +0.0% [-0.8, +0.9], 27% | +1.1% [+0.0, +2.1], 53% |
+| 24×24 (0.026) | +4.5% [+1.7, +7.2], 73% | +4.3% [+2.6, +6.1], 80% | +5.0% [+2.5, +7.5], 79% |
+| 36×36 (0.012) | +8.8% [+5.7, +12.0], 87% | +10.9% [+4.9, +16.8], 90% | +10.7% [+5.5, +15.9], 100% |
+
+**Greedy Cheapest − agent**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | -0.7% [-1.9, +0.5], 20% | +0.1% [-0.8, +0.9], 33% | +0.9% [-0.1, +2.0], 40% |
+| 24×24 (0.026) | +4.3% [+1.8, +6.8], 67% | +3.7% [+1.7, +5.8], 67% | +5.4% [+3.5, +7.4], 86% |
+| 36×36 (0.012) | +5.4% [+1.9, +8.8], 70% | +8.9% [+5.0, +12.9], 80% | +17.6% [+8.3, +26.9], 100% |
+
+**Charge When Forced − agent**
+
+| map (stops/km²) \ stations | 3 (0.005 @ mid size) | 6 (0.010 @ mid size) | 12 (0.021 @ mid size) |
+|---|---|---|---|
+| 16×16 (0.059) | -1.3% [-2.3, -0.4], 10% | -0.9% [-1.5, -0.3], 13% | +0.4% [-0.5, +1.3], 37% |
+| 24×24 (0.026) | +3.6% [+1.1, +6.1], 67% | +4.0% [+2.6, +5.4], 80% | +2.7% [+1.6, +3.8], 76% |
+| 36×36 (0.012) | +3.8% [+1.0, +6.7], 73% | +4.6% [+1.4, +7.8], 75% | +10.4% [-3.0, +23.8], 57% |
+
+solver proof status:
+test_city_v7_s2_0.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_city_v7_s2_1.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_city_v7_s2_2.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_city_v7_s2_3.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_city_v7w_s1_0.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_city_v7w_s1_1.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_city_v7w_s1_2.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_city_v7w_s1_3.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_city_v7w_s2_0.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_city_v7w_s2_1.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_city_v7w_s2_2.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_city_v7w_s2_3.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_traf_v7w_s1_0.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_traf_v7w_s1_1.txt:  Gap = extra cost over the exact optimum (on the 12/30 episodes solved to proven optimality)
+test_traf_v7w_s1_2.txt:  Gap = extra cost over the exact optimum (on the 10/30 episodes solved to proven optimality)
+test_traf_v7w_s1_3.txt:  Gap = extra cost over the exact optimum (on the 8/30 episodes solved to proven optimality)
+test_traf_v7w_s1_4.txt:  Gap = extra cost over the exact optimum (on the 10/30 episodes solved to proven optimality)
+test_traf_v8_lam10_s1_0.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_traf_v8_lam10_s1_1.txt:  Gap = extra cost over the exact optimum (on the 12/30 episodes solved to proven optimality)
+test_traf_v8_lam10_s1_2.txt:  Gap = extra cost over the exact optimum (on the 10/30 episodes solved to proven optimality)
+test_traf_v8_lam10_s1_3.txt:  Gap = extra cost over the exact optimum (on the 8/30 episodes solved to proven optimality)
+test_traf_v8_lam10_s1_4.txt:  Gap = extra cost over the exact optimum (on the 10/30 episodes solved to proven optimality)
+test_traf_v8_s1_0.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_traf_v8_s1_1.txt:  Gap = extra cost over the exact optimum (on the 12/30 episodes solved to proven optimality)
+test_traf_v8_s1_2.txt:  Gap = extra cost over the exact optimum (on the 10/30 episodes solved to proven optimality)
+test_traf_v8_s1_3.txt:  Gap = extra cost over the exact optimum (on the 8/30 episodes solved to proven optimality)
+test_traf_v8_s1_4.txt:  Gap = extra cost over the exact optimum (on the 10/30 episodes solved to proven optimality)
+test_traf_v8_s2_0.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_traf_v8_s2_1.txt:  Gap = extra cost over the exact optimum (on the 12/30 episodes solved to proven optimality)
+test_traf_v8_s2_2.txt:  Gap = extra cost over the exact optimum (on the 10/30 episodes solved to proven optimality)
+test_traf_v8_s2_3.txt:  Gap = extra cost over the exact optimum (on the 8/30 episodes solved to proven optimality)
+test_traf_v8_s2_4.txt:  Gap = extra cost over the exact optimum (on the 10/30 episodes solved to proven optimality)
+gen_city_v7_s2_12.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_city_v7_s2_4.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_city_v7_s2_6.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_city_v7_s2_8.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_city_v7w_s1_12.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_city_v7w_s1_4.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_city_v7w_s1_6.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_city_v7w_s1_8.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_city_v7w_s2_12.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_city_v7w_s2_4.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_city_v7w_s2_6.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_city_v7w_s2_8.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_traf_v7w_s1_12.txt:  Gap = extra cost over the exact optimum (on the 5/30 episodes solved to proven optimality)
+gen_traf_v7w_s1_4.txt:  Gap = extra cost over the exact optimum (on the 19/30 episodes solved to proven optimality)
+gen_traf_v7w_s1_8.txt:  Gap = extra cost over the exact optimum (on the 9/30 episodes solved to proven optimality)
+gen_traf_v8_lam10_s1_12.txt:  Gap = extra cost over the exact optimum (on the 5/30 episodes solved to proven optimality)
+gen_traf_v8_lam10_s1_4.txt:  Gap = extra cost over the exact optimum (on the 19/30 episodes solved to proven optimality)
+gen_traf_v8_lam10_s1_8.txt:  Gap = extra cost over the exact optimum (on the 9/30 episodes solved to proven optimality)
+gen_traf_v8_s1_12.txt:  Gap = extra cost over the exact optimum (on the 5/30 episodes solved to proven optimality)
+gen_traf_v8_s1_4.txt:  Gap = extra cost over the exact optimum (on the 19/30 episodes solved to proven optimality)
+gen_traf_v8_s1_8.txt:  Gap = extra cost over the exact optimum (on the 9/30 episodes solved to proven optimality)
+gen_traf_v8_s2_12.txt:  Gap = extra cost over the exact optimum (on the 5/30 episodes solved to proven optimality)
+gen_traf_v8_s2_4.txt:  Gap = extra cost over the exact optimum (on the 19/30 episodes solved to proven optimality)
+gen_traf_v8_s2_8.txt:  Gap = extra cost over the exact optimum (on the 9/30 episodes solved to proven optimality)

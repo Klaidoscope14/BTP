@@ -1,0 +1,8 @@
+40 customers, 8 stations, 6 days, road km 18.2 max
+leg C01->C02: 09:00 / 03:00 travel time = 1.11
+mean speed over all pairs: night 72.9 km/h, 09:00 66.5 km/h
+episode 0: dead=False cost $27.60 hours 6.28
+episode 1: dead=False cost $18.75 hours 5.37
+episode 2: dead=False cost $30.26 hours 6.37
+episode 3: dead=False cost $18.03 hours 5.48
+episode 4: dead=False cost $26.75 hours 6.19

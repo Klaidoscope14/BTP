@@ -1,0 +1,27 @@
+VALIDATION CITY (15-20 | 15-20+TW | 25-30 | 25-30+TW) (PPO cost): model | sets 0..3
+v7w_s1_rust | 15.14 | 15.25 | 25.22 | 25.67 |
+
+TEST CITY (15-20 | 15-20+TW | 25-30 | 25-30+TW) (cost (gap, ctrl gap)): model | sets 0..3 | gen 4 6 8 12 stations
+v7w_s1_rust | 14.64 (0.9%, ctrl 13.9%) | 14.70 (1.0%, ctrl 15.5%) | 24.53 (1.0%, ctrl 7.9%) | 24.84 (1.2%, ctrl 9.5%) | 17.34 (1.3%, ctrl 12.2%) | 17.50 (1.1%, ctrl 11.8%) | 17.51 (1.5%, ctrl 14.9%) | 17.45 (1.1%, ctrl 12.3%) |
+Optimal (exact) | 14.51 (0.0%, ctrl 0.0%) | 14.55 (0.0%, ctrl 0.0%) | 24.28 (0.0%, ctrl 0.0%) | 24.52 (0.0%, ctrl 0.0%) | 17.12 (0.0%, ctrl 0.0%) | 17.29 (0.0%, ctrl 0.0%) | 17.26 (0.0%, ctrl 0.0%) | 17.25 (0.0%, ctrl 0.0%) |
+Smart Rule-Based | 15.33 (5.3%, ctrl 88.2%) | 15.55 (6.2%, ctrl 103.5%) | 26.61 (9.4%, ctrl 75.6%) | 29.69 (21.0%, ctrl 155.7%) | 18.69 (9.1%, ctrl 86.3%) | 18.51 (7.0%, ctrl 69.9%) | 18.70 (8.2%, ctrl 85.6%) | 18.28 (5.8%, ctrl 64.3%) |
+Greedy Cheapest | 16.45 (13.0%, ctrl 209.8%) | 17.18 (17.1%, ctrl 271.8%) | 28.39 (17.2%, ctrl 133.4%) | 32.12 (31.5%, ctrl 228.8%) | 19.00 (11.0%, ctrl 103.0%) | 18.60 (7.6%, ctrl 75.0%) | 18.44 (6.7%, ctrl 70.1%) | 18.36 (6.5%, ctrl 69.0%) |
+Charge When Forced | 17.58 (19.3%, ctrl 332.4%) | 17.49 (18.4%, ctrl 304.0%) | 34.48 (41.0%, ctrl 331.1%) | 33.83 (37.3%, ctrl 280.5%) | 20.45 (18.8%, ctrl 183.0%) | 21.31 (22.2%, ctrl 230.5%) | 20.58 (19.2%, ctrl 197.7%) | 20.60 (19.1%, ctrl 208.6%) |
+
+VALIDATION TRAFFIC (l=0 | l=5 | l=10 | l=20 | l=10+TW) (PPO cost): model | sets 0..4
+
+TEST TRAFFIC (l=0 | l=5 | l=10 | l=20 | l=10+TW) (cost (gap, ctrl gap)): model | sets 0..4 | gen 4 8 12 stations
+Optimal (exact) |  |  |  |  |  |  |  |  |
+Smart Rule-Based |  |  |  |  |  |  |  |  |
+Greedy Cheapest |  |  |  |  |  |  |  |  |
+Charge When Forced |  |  |  |  |  |  |  |  |
+
+solver proof status:
+test_city_v7w_s1_rust_0.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_city_v7w_s1_rust_1.txt:  Gap = extra cost over the exact optimum (on the 100/100 episodes solved to proven optimality)
+test_city_v7w_s1_rust_2.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+test_city_v7w_s1_rust_3.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_city_v7w_s1_rust_12.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_city_v7w_s1_rust_4.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_city_v7w_s1_rust_6.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)
+gen_city_v7w_s1_rust_8.txt:  Gap = extra cost over the exact optimum (on the 50/50 episodes solved to proven optimality)

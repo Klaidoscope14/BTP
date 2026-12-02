@@ -1,0 +1,36 @@
+........................................................................ [ 75%]
+....F...................                                                 [100%]
+=================================== FAILURES ===================================
+_____________________ test_traffic_rust_equals_python[kw1] _____________________
+
+kw = {'time_cost_per_hour': 10.0, 'time_windows': 'random'}
+
+    @pytest.mark.skipif("rust" not in BACKENDS, reason="rust/evrp_core not built")
+    @pytest.mark.parametrize("kw", [dict(), dict(time_cost_per_hour=10.0, time_windows="random"),
+                                    dict(traffic="off", time_cost_per_hour=6.0)])
+    def test_traffic_rust_equals_python(kw):
+        rng = np.random.default_rng(5)
+        for ep in range(12):
+            for world, k in ((MAP, (3, 9)), (CITY, (8, 14))):
+                env = tenv(ep, k, world=world, **kw)
+                env.reset()
+                for _ in range(int(rng.integers(0, 3))):
+                    if env.leg_index < len(env.mandatory_sequence) - 1:
+                        env.step(int(rng.choice(np.flatnonzero(env.action_masks()))))
+                py = solve_optimal(env, backend="python")
+                rs = solve_optimal(env, backend="rust")
+>               assert py.proven and rs.proven
+E               assert (False)
+E                +  where False = SolveResult(cost=8872.794298355206, actions=[24, 16, 11, 30, 16, 26, 24, 0], proven=False, nodes=296960, seconds=60.052775693).proven
+
+tests/test_tracks.py:152: AssertionError
+=============================== warnings summary ===============================
+tests/test_tracks.py::test_build_tables_parallel_and_station_file
+tests/test_tracks.py::test_build_tables_parallel_and_station_file
+  /root/.local/share/uv/python/cpython-3.14.10-linux-aarch64-gnu/lib/python3.14/multiprocessing/popen_fork.py:76: DeprecationWarning: This process (pid=40218) is multi-threaded, use of fork() may lead to deadlocks in the child.
+    self.pid = os.fork()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_tracks.py::test_traffic_rust_equals_python[kw1] - assert (F...
+1 failed, 95 passed, 2 warnings in 161.98s (0:02:41)
