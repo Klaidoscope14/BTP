@@ -32,6 +32,21 @@ import numpy as np
 SLOT_HOURS = 0.25
 SLOTS_PER_DAY = 96
 
+# synthetic_network: "auto" builds the tables in Rust (evrp_core.synthetic_tables)
+# when it is built, from the same random draws, so the tables are bit-identical;
+# "python" forces numpy (the reference; tests compare the two).
+SYNTHETIC_BACKEND = "auto"
+
+
+def _rust_synthetic():
+    if SYNTHETIC_BACKEND == "python":
+        return None
+    try:
+        import evrp_core
+        return evrp_core if hasattr(evrp_core, "synthetic_tables") else None
+    except ImportError:
+        return None
+
 
 @dataclass
 class RoadNetwork:
@@ -64,6 +79,17 @@ class RoadNetwork:
         # closures of the fastest times and of the least energies per km
         self.tmin = shortest_path_closure(self.tt.min(axis=(0, 1)))
         self.emin_dist = shortest_path_closure(self.dist * self.fmin)
+
+    @classmethod
+    def _prepared(cls, dist, tt, ef, fmin, fmax, tmin, emin_dist, names=None,
+                  source="", slot_hours=SLOT_HOURS) -> "RoadNetwork":
+        """A network whose tables were already repaired and bounded (what
+        __post_init__ computes), e.g. by evrp_core.synthetic_tables."""
+        net = object.__new__(cls)
+        net.dist, net.tt, net.ef = dist, tt, ef
+        net.slot_hours, net.day, net.names, net.source = slot_hours, 0, names, source
+        net.fmin, net.fmax, net.tmin, net.emin_dist = fmin, fmax, tmin, emin_dist
+        return net
 
     @property
     def days(self) -> int:
@@ -194,6 +220,20 @@ def synthetic_network(world, days: int = 4, seed: int = 0, detour=(1.15, 1.45),
     sens = (np.triu(sens, 1) + np.triu(sens, 1).T) / 1.0 + np.eye(n)
     v_ref = world.speed
     v_free = free_flow_ratio * v_ref
+    names = [node.name for node in world.all_nodes]
+    core = _rust_synthetic()
+    if core is not None:
+        profs = np.array([congestion_profile(rng) for _ in range(days)], dtype=np.float64)
+        f = lambda a: np.ascontiguousarray(a, dtype=np.float64).tobytes()
+        out = core.synthetic_tables(f(euclid * factor), f(sens), f(profs), n, days, SLOTS_PER_DAY,
+                                    float(v_free), float(v_ref), float(aero_share), float(stop_go),
+                                    float(SLOT_HOURS))
+        sq = (n, n)
+        full = (days, SLOTS_PER_DAY, n, n)
+        a = [np.frombuffer(b, dtype=np.float64) for b in out]
+        return RoadNetwork._prepared(a[0].reshape(sq), a[1].reshape(full), a[2].reshape(full),
+                                     a[3].reshape(sq), a[4].reshape(sq), a[5].reshape(sq),
+                                     a[6].reshape(sq), names=names, source="synthetic")
     tt = np.zeros((days, SLOTS_PER_DAY, n, n))
     ef = np.ones((days, SLOTS_PER_DAY, n, n))
     for d in range(days):
@@ -207,5 +247,4 @@ def synthetic_network(world, days: int = 4, seed: int = 0, detour=(1.15, 1.45),
                  + stop_go * np.clip(1.0 - share, 0.0, None))
     idx = np.arange(n)
     ef[:, :, idx, idx] = 1.0
-    names = [node.name for node in world.all_nodes]
     return RoadNetwork(dist=dist, tt=tt, ef=ef, names=names, source="synthetic")

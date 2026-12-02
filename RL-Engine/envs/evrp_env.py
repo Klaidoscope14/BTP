@@ -316,6 +316,7 @@ class EVRPEnv(gym.Env):
 
         self.world: Optional[World] = None
         self._base_world: Optional[World] = None
+        self._obs_on_reset = True
         self.reset(seed=seed)
 
     # ------------------------------------------------------------------ #
@@ -464,7 +465,43 @@ class EVRPEnv(gym.Env):
         self.min_battery_on_arrival = self._compute_min_battery()
         self._compute_route_tables()
         self._set_windows(rng)
+        if not self._obs_on_reset:
+            # the batched Rust env builds the observation itself (envs/rust_vec_env.py)
+            return np.zeros(self.obs_dim, dtype=np.float32), {}
         return self._get_obs(), {}
+
+    def export_episode(self) -> dict:
+        """Everything the batched Rust env (evrp_core.BatchEnv, envs/rust_vec_env.py)
+        needs to run this episode from its current state: the solver's problem
+        dict plus the whole-route tables and the observation's constants."""
+        import numpy as _np
+        from utils.optimal_solver import _f64, _rust_problem
+        w = self.world
+        net = w.network is not None
+        d = _rust_problem(self, 0.0, None)
+        d.update(
+            leg_len=_f64(self.leg_len), leg_prefix=_f64(self.leg_prefix),
+            detour=_f64(self.detour), to_station=_f64(self.to_station),
+            leg_start=[int(x) for x in self.leg_start], e_prefix=_f64(self.e_prefix),
+            e_to_station_max=_f64(self.e_to_station_max) if net else b"",
+            leg_load=[float(x) for x in self.leg_load],
+            latest_arrival=[float(x) for x in self.latest_arrival],
+            xy=_f64(_np.array([self._xy(i) for i in range(w.num_nodes)], dtype=_np.float64)),
+            price_min=float(w.price_min), price_max=float(w.price_max),
+            max_dist=float(w.distance_matrix.max()) + EPS, dmax=float(w.distance_matrix.max()),
+            payload=float(w.payload_capacity), taper_soc=float(w.taper_soc),
+            taper_end_rate=float(w.taper_end_rate))
+        return d
+
+    def batch_config(self) -> dict:
+        """Settings shared by every env of a evrp_core.BatchEnv."""
+        if not self.station_encoder:
+            raise ValueError("the batched Rust env supports station-encoder observations only")
+        return {"price_lookahead": int(self.price_lookahead), "route_horizon": int(self.route_horizon),
+                "max_stations": int(self.max_stations), "n_levels": int(self.num_levels),
+                "physics_obs": bool(self.physics_obs), "lambda_obs": bool(self.lambda_obs),
+                "tw_obs_scale": float(self.tw_obs_scale),
+                "completion_bonus": float(self.completion_bonus)}
 
     def _build_mask_engine(self):
         """Rust action mask for this episode (None: use the Python one)."""
@@ -497,21 +534,26 @@ class EVRPEnv(gym.Env):
           e_station_to_end[j, s]  energy from station s (reached on leg j) to the
                            end of the route, driving direct (used by the clamp)
         Distances are used by the observation (graph_obs=True)."""
+        # Array form of the per-element definitions in the docstring: the same
+        # floating-point operations element by element (distances widened from
+        # float32 exactly as World.dist does), so the values are unchanged.
         w = self.world
         seq = self.mandatory_sequence
         starts = [w.depot.index] + seq[:-1]
         self.leg_start = starts
-        self.leg_len = np.array([w.dist(a, b) for a, b in zip(starts, seq)])
+        D = np.asarray(w.distance_matrix, dtype=np.float64)
+        a_idx, b_idx = np.array(starts), np.array(seq)
+        st = np.array([s.index for s in w.stations], dtype=int)
+        self.leg_len = D[a_idx, b_idx]
         self.leg_prefix = np.concatenate([[0.0], np.cumsum(self.leg_len)])
-        st = [s.index for s in w.stations]
-        self.detour = np.array([[w.dist(a, s) + w.dist(s, b) - w.dist(a, b) for s in st]
-                                for a, b in zip(starts, seq)])
+        d_as = D[np.ix_(a_idx, st)]                # (legs, stations): start of leg j -> s
+        d_sb = D[np.ix_(st, b_idx)].T              # (legs, stations): s -> end of leg j
+        self.detour = d_as + d_sb - self.leg_len[:, None]
         # distance from the start of leg j to station s, and from station s
         # (reached on leg j) to the end of the route, driving direct
-        self.to_station = np.array([[w.dist(a, s) for s in st] for a in starts])
-        self.station_to_end = np.array(
-            [[w.dist(s, b) + (self.leg_prefix[-1] - self.leg_prefix[j + 1]) for s in st]
-             for j, b in enumerate(seq)])
+        self.to_station = d_as.copy()
+        rest = (self.leg_prefix[-1] - self.leg_prefix[1:])[:, None]
+        self.station_to_end = d_sb + rest
         if self.uniform_rate:
             # same floating-point operations as before Track 3
             self.e_prefix = self.leg_prefix * w.consumption_per_dist
@@ -519,20 +561,19 @@ class EVRPEnv(gym.Env):
         elif w.network is None:
             rate = np.asarray(self.leg_rate)
             self.e_prefix = np.concatenate([[0.0], np.cumsum(self.leg_len * rate)])
-            self.e_station_to_end = np.array(
-                [[w.dist(s, b) * rate[j] + (self.e_prefix[-1] - self.e_prefix[j + 1]) for s in st]
-                 for j, b in enumerate(seq)])
+            self.e_station_to_end = d_sb * rate[:, None] + (self.e_prefix[-1] - self.e_prefix[1:])[:, None]
         else:
-            # road traffic: worst case over the day (safe charge targets/clamp)
+            # road traffic: worst case over the day (safe charge targets/clamp);
+            # leg_energy_max(a, b, j) = (dist(a, b) x rate[j]) x fmax[a, b]
+            rate = np.asarray(self.leg_rate, dtype=np.float64)
+            fmax = np.asarray(w.network.fmax, dtype=np.float64)
             self.e_prefix = np.concatenate([[0.0], np.cumsum(
-                [self.leg_energy_max(a, b, j) for j, (a, b) in enumerate(zip(starts, seq))])])
-            self.e_station_to_end = np.array(
-                [[self.leg_energy_max(s, b, j) + (self.e_prefix[-1] - self.e_prefix[j + 1])
-                  for s in st] for j, b in enumerate(seq)])
+                (self.leg_len * rate) * fmax[a_idx, b_idx])])
+            self.e_station_to_end = ((d_sb * rate[:, None]) * fmax[np.ix_(st, b_idx)].T
+                                     + (self.e_prefix[-1] - self.e_prefix[1:])[:, None])
             # worst-case energy from the start of leg j to station s: fixed for
             # the episode, used by the observation's price view
-            self.e_to_station_max = np.array(
-                [[self.leg_energy_max(a, s, j) for s in st] for j, a in enumerate(starts)])
+            self.e_to_station_max = (d_as * rate[:, None]) * fmax[np.ix_(a_idx, st)]
         # solver lower bounds (Track 4): least energy and fastest time over
         # the day for the direct rest of the route after leg j
         if w.network is not None or self.time_cost:
@@ -1063,12 +1104,21 @@ class EVRPEnv(gym.Env):
         cap = w.battery_capacity
         seq = self.mandatory_sequence
         need = [0.0] * len(seq)
+        # leg_energy_max for every station at once (same operations per element)
+        D = np.asarray(w.distance_matrix, dtype=np.float64)
+        st = np.array([s.index for s in w.stations], dtype=int)
+        fmax = None if w.network is None else np.asarray(w.network.fmax, dtype=np.float64)
         for j in range(len(seq) - 2, -1, -1):
             x, y = seq[j], seq[j + 1]
             best = self.leg_energy_max(x, y, j + 1) + need[j + 1]
-            for s in w.stations:
-                if cap - self.leg_energy_max(s.index, y, j + 1) >= need[j + 1] - EPS:
-                    best = min(best, self.leg_energy_max(x, s.index, j + 1))
+            if st.size:
+                rate = self.leg_rate[j + 1]
+                e_sy, e_xs = D[st, y] * rate, D[x, st] * rate
+                if fmax is not None:
+                    e_sy, e_xs = e_sy * fmax[st, y], e_xs * fmax[x, st]
+                ok = cap - e_sy >= need[j + 1] - EPS
+                if ok.any():
+                    best = min(best, float(e_xs[ok].min()))
             need[j] = best if best <= cap + EPS else float("inf")
         return need
 

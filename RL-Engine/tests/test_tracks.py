@@ -517,3 +517,168 @@ def test_rust_road_tables_random_graph():
     got = build_tables(edges, junctions, day_speeds, nodes, 35.0, jobs=4, backend="rust")
     for x, y in zip(ref, got):
         assert np.allclose(x, y, rtol=1e-12, atol=1e-12)
+
+
+# ── plan A: batched Rust env (envs/rust_vec_env.py, evrp_core.BatchEnv) ────
+def _has_batch_env():
+    try:
+        import evrp_core
+        return hasattr(evrp_core, "BatchEnv") and hasattr(evrp_core, "synthetic_tables")
+    except ImportError:
+        return False
+
+
+needs_batch = pytest.mark.skipif(not _has_batch_env(), reason="rust/evrp_core BatchEnv not built")
+
+
+@needs_batch
+@pytest.mark.parametrize("days", [1, 4])
+def test_synthetic_tables_rust_identical(days, monkeypatch):
+    """Synthetic traffic tables built in Rust are bit-identical to numpy's."""
+    import utils.traffic as T
+    from utils.world import generate_world
+    for world in (MAP, CITY, generate_world(num_customers=25, num_stations=8, seed=4)):
+        nets = {}
+        for backend in ("python", "auto"):
+            monkeypatch.setattr(T, "SYNTHETIC_BACKEND", backend)
+            nets[backend] = synthetic_network(world, days=days, seed=11)
+        a, b = nets["python"], nets["auto"]
+        assert b.source == "synthetic" and b.names == a.names
+        for k in ("dist", "tt", "ef", "fmin", "fmax", "tmin", "emin_dist"):
+            assert np.array_equal(getattr(a, k), getattr(b, k)), k
+        assert b.with_day(days - 1).travel_time(1, 2, 9.3) == a.with_day(days - 1).travel_time(1, 2, 9.3)
+
+
+def _batch_env_fn(kind, i):
+    from stable_baselines3.common.monitor import Monitor
+    from utils.world import CITY_GRID, CITY_TW_OBS_SCALE, random_map_physics
+
+    def f():
+        enc = dict(station_encoder=True, max_stations=12, seed=100 + i)
+        city = dict(grid_size=CITY_GRID, tw_obs_scale=CITY_TW_OBS_SCALE,
+                    **{k: list(v) for k, v in CITY_WINDOWS.items()}, **random_map_physics(True))
+        if kind == "abstract":        # v6: sample map, random orders and windows
+            env = EVRPEnv(fixed_world=MAP, randomize_order=True, visit_range=(3, 12),
+                          time_windows="random", tw_prob=0.5, **enc)
+        elif kind == "abstract_random":
+            env = EVRPEnv(num_customers=20, randomize_world=True, station_range=(3, 10),
+                          visit_range=(5, 15), time_windows="random", tw_prob=0.5, **enc)
+        elif kind == "map_windows":
+            tw = load_world(os.path.join(ROOT, "examples", "sample_map_tw.json"))
+            env = EVRPEnv(fixed_world=tw, randomize_order=False, time_windows="map", **enc)
+        elif kind == "city":          # v7 / v7w
+            env = EVRPEnv(fixed_world=CITY, randomize_order=True, visit_range=(10, 22),
+                          physics_obs=True, time_windows="random", tw_prob=0.6, traffic="off",
+                          **enc, **{k: v for k, v in city.items() if k != "grid_size"
+                                    and k not in random_map_physics(True)})
+        elif kind == "city_random":
+            env = EVRPEnv(num_customers=30, randomize_world=True, station_range=(3, 10),
+                          visit_range=(10, 22), physics_obs=True, time_windows="random",
+                          tw_prob=0.6, traffic="off", **enc, **city)
+        elif kind == "traffic_lambda":   # v8
+            env = EVRPEnv(num_customers=30, randomize_world=True, station_range=(3, 10),
+                          visit_range=(10, 22), physics_obs=True, time_windows="random",
+                          tw_prob=0.5, traffic="synthetic", traffic_days=3,
+                          lambda_range=(0, 20), lambda_obs=True, **enc, **city)
+        elif kind == "traffic_fixed":    # fixed map, synthetic traffic, fixed lambda
+            env = EVRPEnv(fixed_world=CITY, randomize_order=True, visit_range=(10, 20),
+                          physics_obs=True, time_windows="random", tw_prob=1.0,
+                          traffic="synthetic", traffic_days=2, time_cost_per_hour=10.0,
+                          tw_obs_scale=CITY_TW_OBS_SCALE, **enc,
+                          **{k: list(v) for k, v in CITY_WINDOWS.items()})
+        elif kind == "road_file":        # a map that carries its own road network
+            net_world = with_network(CITY, synthetic_network(CITY, days=2, seed=5))
+            env = EVRPEnv(fixed_world=net_world, randomize_order=True, visit_range=(8, 16),
+                          physics_obs=True, traffic="map", time_windows="off", **enc)
+        else:
+            raise ValueError(kind)
+        return Monitor(env)
+    return f
+
+
+BATCH_KINDS = ["abstract", "abstract_random", "map_windows", "city", "city_random",
+               "traffic_lambda", "traffic_fixed", "road_file"]
+
+
+@needs_batch
+@pytest.mark.parametrize("kind", BATCH_KINDS)
+def test_rust_vec_env_matches_python(kind):
+    """RustVecEnv and DummyVecEnv over the Python env, same seeds and
+    actions: same observations, masks, rewards, dones, terminal observations
+    and end-of-episode summaries, over many episodes, bit for bit."""
+    from stable_baselines3.common.vec_env import DummyVecEnv
+    from envs.rust_vec_env import RustVecEnv
+    n = 3
+    py = DummyVecEnv([_batch_env_fn(kind, i) for i in range(n)])
+    rs = RustVecEnv([_batch_env_fn(kind, i) for i in range(n)])
+    o_py, o_rs = py.reset(), rs.reset()
+    assert np.array_equal(o_rs, o_py)
+    rng = np.random.default_rng(1)
+    episodes = 0
+    for step in range(400):
+        m_py = np.stack(py.env_method("action_masks"))
+        m_rs = np.stack(rs.env_method("action_masks"))
+        assert np.array_equal(m_py, m_rs), f"mask differs at step {step}"
+        acts = np.array([int(rng.choice(np.flatnonzero(m))) for m in m_py])
+        o_py, r_py, d_py, i_py = py.step(acts)
+        o_rs, r_rs, d_rs, i_rs = rs.step(acts)
+        assert np.array_equal(d_py, d_rs)
+        assert np.array_equal(r_rs, r_py), f"reward differs at step {step}"
+        assert np.array_equal(o_rs, o_py), f"observation differs at step {step}"
+        for a, b in zip(i_py, i_rs):
+            if "terminal_observation" in a:
+                episodes += 1
+                assert np.array_equal(b["terminal_observation"], a["terminal_observation"])
+                assert b["episode"]["l"] == a["episode"]["l"]
+                assert b["episode"]["r"] == pytest.approx(a["episode"]["r"], abs=1e-6)
+                for k, v in a.items():
+                    if k in ("terminal_observation", "episode"):
+                        continue
+                    if isinstance(v, float) and np.isnan(v):
+                        assert np.isnan(b[k])
+                    else:
+                        assert b[k] == pytest.approx(v, abs=1e-9), k
+    assert episodes >= 10
+
+
+@needs_batch
+def test_rust_vec_env_death_and_visit_range():
+    """An action that can't be driven (a padding slot) ends the episode with
+    EVRPEnv's death penalty; env_method still reaches the Python envs
+    (curriculum)."""
+    from envs.rust_vec_env import RustVecEnv
+    rs = RustVecEnv([_batch_env_fn("traffic_fixed", 0)])
+    rs.reset()
+    base = rs.bases[0]
+    expected = -float(base._death_penalty())        # same state as the Rust episode
+    bad = np.array([rs.action_space.n - 1])        # slot 12 does not exist on this map
+    _, r, d, info = rs.step(bad)
+    assert d[0] and info[0]["dead"] and "terminal_observation" in info[0]
+    assert r[0] == pytest.approx(expected, rel=1e-6)
+    rs.env_method("set_visit_range", (4, 4))
+    assert rs.get_attr("visit_range")[0] == (4, 4)
+
+
+@needs_batch
+def test_rust_vec_env_same_training():
+    """Two short PPO updates through RustVecEnv give the same network as
+    through the Python envs (same seed)."""
+    import torch
+    from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+    from envs.rust_vec_env import RustVecEnv
+    from envs.evrp_env import station_encoder_layout
+    from policies.station_encoder import StationEncoderPolicy
+    lay = station_encoder_layout(physics=True)
+    params = {}
+    for name, cls in (("py", DummyVecEnv), ("rs", RustVecEnv)):
+        venv = VecNormalize(cls([_batch_env_fn("city_random", i) for i in range(4)]),
+                            norm_obs=False, norm_reward=True, clip_obs=10.0)
+        torch.manual_seed(0)
+        model = MaskablePPO(StationEncoderPolicy, venv, n_steps=64, batch_size=64, n_epochs=2,
+                            seed=3, device="cpu",
+                            policy_kwargs=dict(global_dim=lay["global_dim"], row_dim=lay["row_dim"],
+                                               slots=12))
+        model.learn(total_timesteps=512)
+        params[name] = torch.cat([p.detach().flatten() for p in model.policy.parameters()])
+    assert torch.allclose(params["py"], params["rs"], atol=1e-5)

@@ -7,6 +7,7 @@
 //! (`solve_optimal(..., backend="rust")`) builds the problem dict from an env
 //! and the tests check Rust against Python on many random routes.
 
+mod env;
 mod network;
 
 use pyo3::exceptions::{PyKeyError, PyValueError};
@@ -60,7 +61,7 @@ struct Problem {
     t_suffix: Vec<f64>,    // fastest time (+ service) of the direct route after leg j
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 struct Leg {
     station: Option<usize>,
     target: usize,
@@ -69,6 +70,14 @@ struct Leg {
     time: f64,
     objective: f64,
     arrival: f64,          // reaching the stop (lateness is judged on this)
+    // bookkeeping for the training environment (env.rs); the solver ignores them
+    distance: f64,
+    distance_cost: f64,
+    charge_cost: f64,
+    penalty: f64,
+    late_hours: f64,
+    service_hours: f64,
+    time_cost: f64,
 }
 
 impl Problem {
@@ -174,18 +183,23 @@ impl Problem {
         let early = self.tw_e[leg];
         let late = self.tw_l[leg];
         out.time = arrival.max(early);
-        if self.service != 0.0 && leg + 1 < self.seq.len() {
-            out.time = out.time + self.service;
+        if self.service != 0.0 {
+            let sv = if leg + 1 < self.seq.len() { self.service } else { 0.0 };
+            out.time = out.time + sv;
+            out.service_hours = sv;
         }
         let late_h = arrival - late;
         let penalty = if late_h > ENV_EPS {
+            out.late_hours = late_h;
             self.late_fixed + self.late_per_hour * late_h
         } else {
             0.0
         };
+        out.penalty = penalty;
         out.objective = cost + penalty;
         if self.lam != 0.0 {
-            out.objective = out.objective + self.lam * (out.time - start);
+            out.time_cost = self.lam * (out.time - start);
+            out.objective = out.objective + out.time_cost;
         }
         out
     }
@@ -204,7 +218,8 @@ impl Problem {
             }
             let arrival = time + d / self.speed;
             let cost = d * self.dpc + 0.0;
-            let leg_out = Leg { station: None, target, energy: 0.0, battery: battery - e, time: arrival, objective: 0.0, arrival };
+            let leg_out = Leg { station: None, target, energy: 0.0, battery: battery - e, time: arrival, objective: 0.0, arrival,
+                                distance: d, distance_cost: d * self.dpc, ..Default::default() };
             return Some(self.arrive(leg, time, cost, arrival, leg_out));
         }
         let nl = self.levels.len();
@@ -230,7 +245,8 @@ impl Problem {
         let d = d1 + d2;
         let cost = d * self.dpc + price * energy;
         let arrival = t_leave + d2 / self.speed;
-        let leg_out = Leg { station: Some(station), target, energy, battery: leave - e2, time: arrival, objective: 0.0, arrival };
+        let leg_out = Leg { station: Some(station), target, energy, battery: leave - e2, time: arrival, objective: 0.0, arrival,
+                            distance: d, distance_cost: d * self.dpc, charge_cost: price * energy, ..Default::default() };
         Some(self.arrive(leg, time, cost, arrival, leg_out))
     }
 
@@ -245,7 +261,8 @@ impl Problem {
             }
             let arrival = time + self.travel_time(node, target, time);
             let cost = d * self.dpc + 0.0;
-            let leg_out = Leg { station: None, target, energy: 0.0, battery: battery - e, time: arrival, objective: 0.0, arrival };
+            let leg_out = Leg { station: None, target, energy: 0.0, battery: battery - e, time: arrival, objective: 0.0, arrival,
+                                distance: d, distance_cost: d * self.dpc, ..Default::default() };
             return Some(self.arrive(leg, time, cost, arrival, leg_out));
         }
         let nl = self.levels.len();
@@ -271,7 +288,8 @@ impl Problem {
         let arrival = t_leave + self.travel_time(s_glob, target, t_leave);
         let d = d1 + d2;
         let cost = d * self.dpc + price * energy;
-        let leg_out = Leg { station: Some(station), target, energy, battery: leave - e2, time: arrival, objective: 0.0, arrival };
+        let leg_out = Leg { station: Some(station), target, energy, battery: leave - e2, time: arrival, objective: 0.0, arrival,
+                            distance: d, distance_cost: d * self.dpc, charge_cost: price * energy, ..Default::default() };
         Some(self.arrive(leg, time, cost, arrival, leg_out))
     }
 
@@ -289,6 +307,48 @@ impl Problem {
                 }
                 out.push((a, r));
             }
+        }
+    }
+}
+
+impl Problem {
+    /// EVRPEnv.action_masks for this map's actions (no padding slots):
+    /// safe actions that reach the stop by `deadline` when there are any, else
+    /// every safe action, else every drivable one, else only "go direct".
+    fn mask_into(&self, node: usize, battery: f64, time: f64, leg: usize, deadline: f64,
+                 buf: &mut Vec<(usize, Leg)>, m: &mut [bool]) {
+        let n = self.n_actions();
+        for x in m.iter_mut() {
+            *x = false;
+        }
+        if leg >= self.seq.len() {
+            m[0] = true;
+            return;
+        }
+        self.valid_legs(node, battery, time, leg, buf);
+        let mut any = false;
+        for (a, r) in buf.iter() {
+            if r.arrival <= deadline {
+                m[*a] = true;
+                any = true;
+            }
+        }
+        if !any {
+            for (a, _) in buf.iter() {
+                m[*a] = true;
+                any = true;
+            }
+        }
+        if !any {
+            for a in 0..n {
+                if self.simulate(node, battery, time, leg, a).is_some() {
+                    m[a] = true;
+                    any = true;
+                }
+            }
+        }
+        if !any {
+            m[0] = true;
         }
     }
 }
@@ -721,39 +781,10 @@ impl MaskEngine {
     /// when there are any, else every safe action, else every drivable one,
     /// else only "go direct" (stranded).
     fn mask(&mut self, node: usize, battery: f64, time: f64, leg: usize, deadline: f64) -> Vec<bool> {
-        let n = self.p.n_actions();
-        let mut m = vec![false; n];
-        if leg >= self.p.seq.len() {
-            m[0] = true;
-            return m;
-        }
+        let mut m = vec![false; self.p.n_actions()];
         let mut buf = std::mem::take(&mut self.buf);
-        self.p.valid_legs(node, battery, time, leg, &mut buf);
-        let mut any = false;
-        for (a, r) in buf.iter() {
-            if r.arrival <= deadline {
-                m[*a] = true;
-                any = true;
-            }
-        }
-        if !any {
-            for (a, _) in buf.iter() {
-                m[*a] = true;
-                any = true;
-            }
-        }
+        self.p.mask_into(node, battery, time, leg, deadline, &mut buf, &mut m);
         self.buf = buf;
-        if !any {
-            for a in 0..n {
-                if self.p.simulate(node, battery, time, leg, a).is_some() {
-                    m[a] = true;
-                    any = true;
-                }
-            }
-        }
-        if !any {
-            m[0] = true;
-        }
         m
     }
 }
@@ -763,5 +794,7 @@ fn evrp_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(solve, m)?)?;
     m.add_class::<MaskEngine>()?;
     m.add_function(wrap_pyfunction!(network::road_tables, m)?)?;
+    m.add_function(wrap_pyfunction!(network::synthetic_tables, m)?)?;
+    m.add_class::<env::BatchEnv>()?;
     Ok(())
 }

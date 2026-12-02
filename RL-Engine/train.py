@@ -330,6 +330,11 @@ def main():
     parser.add_argument("--envs", type=int, default=4, help="Parallel environments")
     parser.add_argument("--subproc", action="store_true",
                         help="Run the parallel environments in separate processes")
+    parser.add_argument("--vec", default=None, choices=("dummy", "subproc", "rust"),
+                        help="How the training envs run: dummy (one process), subproc "
+                             "(one process each, same as --subproc) or rust (all envs "
+                             "stepped in one call of the Rust extension; station encoder "
+                             "only; same episodes and results as the Python envs)")
     parser.add_argument("--eval-episodes", type=int, default=20)
     parser.add_argument("--seed", type=int, default=42, help="Base seed")
     parser.add_argument("--save-dir", type=str, default="models/saved_weights")
@@ -367,7 +372,14 @@ def main():
     for name, (lo, hi), st in stages:
         print(f"  {name}: routes of {lo}-{hi} customers, {st} steps")
 
-    vec_cls = SubprocVecEnv if args.subproc else DummyVecEnv
+    vec_mode = args.vec or ("subproc" if args.subproc else "dummy")
+    if vec_mode == "rust":
+        if not args.station_encoder:
+            sys.exit("--vec rust needs --station-encoder")
+        from envs.rust_vec_env import RustVecEnv
+        vec_cls = RustVecEnv
+    else:
+        vec_cls = SubprocVecEnv if vec_mode == "subproc" else DummyVecEnv
     # station encoder: features are already in [0, 1]; per-slot normalisation
     # would make the model depend on station order, so it is switched off
     norm_obs = not args.station_encoder

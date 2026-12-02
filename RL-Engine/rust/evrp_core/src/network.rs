@@ -23,11 +23,9 @@ fn f64s(raw: &[u8], what: &str) -> PyResult<Vec<f64>> {
 }
 
 fn to_bytes<'py>(py: Python<'py>, v: &[f64]) -> Bound<'py, PyBytes> {
-    let mut out = Vec::with_capacity(v.len() * 8);
-    for x in v {
-        out.extend_from_slice(&x.to_ne_bytes());
-    }
-    PyBytes::new(py, &out)
+    // f64 -> native-endian bytes in one copy
+    let raw = unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, v.len() * 8) };
+    PyBytes::new(py, raw)
 }
 
 // ── road tables ──────────────────────────────────────────────────────────────
@@ -220,4 +218,155 @@ pub fn road_tables<'py>(
         });
     });
     Ok((to_bytes(py, &dist), to_bytes(py, &tt), to_bytes(py, &ef)))
+}
+
+// ── synthetic traffic tables (utils/traffic.py synthetic_network) ───────────
+
+/// Floyd–Warshall in place (utils.traffic.shortest_path_closure): zero
+/// diagonal, then m[i][j] = min(m[i][j], m[i][k] + m[k][j]) for k = 0..n.
+/// Row and column k do not change during step k (m[k][k] = 0), so updating in
+/// place gives the same values as numpy's buffered np.minimum.
+fn closure(m: &mut [f64], n: usize) {
+    for i in 0..n {
+        m[i * n + i] = 0.0;
+    }
+    for k in 0..n {
+        for i in 0..n {
+            let mik = m[i * n + k];
+            for j in 0..n {
+                let c = mik + m[k * n + j];
+                if c < m[i * n + j] {
+                    m[i * n + j] = c;
+                }
+            }
+        }
+    }
+}
+
+/// utils.traffic.make_fifo on (days, slots, n, n): two passes around the day,
+/// tt[:, s+1] = max(tt[:, s+1], tt[:, s] - 0.95 * slot_hours).
+fn fifo(tt: &mut [f64], days: usize, slots: usize, nn: usize, slot_hours: f64) {
+    let floor_drop = 0.95 * slot_hours;
+    for _ in 0..2 {
+        for s in 0..slots {
+            let nxt = (s + 1) % slots;
+            for d in 0..days {
+                let a = (d * slots + s) * nn;
+                let b = (d * slots + nxt) * nn;
+                for k in 0..nn {
+                    let c = tt[a + k] - floor_drop;
+                    if c > tt[b + k] {
+                        tt[b + k] = c;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The heavy part of synthetic_network + RoadNetwork.__post_init__, given the
+/// random draws Python made (so the tables are bit-identical to numpy's):
+///   dist0  (n, n)        straight-line distance x detour factor
+///   sens   (n, n)        per-pair congestion sensitivity (diagonal 1)
+///   profs  (days, slots) congestion profile of each day
+/// Returns float64 bytes: dist (n, n), tt and ef (days, slots, n, n), fmin,
+/// fmax, tmin, emin_dist (n, n), the fields of a ready RoadNetwork.
+#[pyfunction]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub fn synthetic_tables<'py>(
+    py: Python<'py>,
+    dist0: &[u8],
+    sens: &[u8],
+    profs: &[u8],
+    n: usize,
+    days: usize,
+    slots: usize,
+    v_free: f64,
+    v_ref: f64,
+    aero_share: f64,
+    stop_go: f64,
+    slot_hours: f64,
+) -> PyResult<Vec<Bound<'py, PyBytes>>> {
+    let nn = n * n;
+    let mut dist = f64s(dist0, "dist0")?;
+    let sens = f64s(sens, "sens")?;
+    let profs = f64s(profs, "profs")?;
+    if dist.len() != nn || sens.len() != nn || profs.len() != days * slots {
+        return Err(PyValueError::new_err("synthetic_tables: sizes do not match"));
+    }
+    let total = days * slots * nn;
+    // synthetic_network: road distance = closure of the detoured straight lines
+    closure(&mut dist, n);
+    let mut tt = vec![0.0f64; total];
+    let mut ef = vec![0.0f64; total];
+    // each day is independent (tables and FIFO repair): one thread per day
+    let day_len = slots * nn;
+    // per day: (fmin, fmax, tmin) over its slots, combined below
+    let per_day: Vec<(Vec<f64>, Vec<f64>, Vec<f64>)> = py.detach(|| {
+        std::thread::scope(|scope| {
+            let mut handles = Vec::new();
+            for (d, (tt_d, ef_d)) in tt.chunks_mut(day_len).zip(ef.chunks_mut(day_len)).enumerate() {
+                let (dist, sens, profs) = (&dist, &sens, &profs);
+                handles.push(scope.spawn(move || {
+                    for s in 0..slots {
+                        let prof = profs[d * slots + s];
+                        let o = s * nn;
+                        for k in 0..nn {
+                            let share = (1.0 - sens[k] * (1.0 - prof)).max(0.2).min(1.2);
+                            let v = v_free * share;
+                            tt_d[o + k] = if dist[k] > 0.0 { dist[k] / v } else { 0.0 };
+                            let r = v / v_ref;
+                            ef_d[o + k] = ((1.0 - aero_share) + aero_share * (r * r))
+                                + stop_go * (1.0 - share).max(0.0);
+                        }
+                        for i in 0..n {
+                            ef_d[o + i * n + i] = 1.0;
+                        }
+                    }
+                    // RoadNetwork.__post_init__: make_fifo works day by day
+                    fifo(tt_d, 1, slots, nn, slot_hours);
+                    // min / max are exact whatever the order, so per day then combined
+                    let (mut lo, mut hi, mut tm) = (ef_d[..nn].to_vec(), ef_d[..nn].to_vec(), tt_d[..nn].to_vec());
+                    for s in 1..slots {
+                        let o = s * nn;
+                        for k in 0..nn {
+                            let e = ef_d[o + k];
+                            if e < lo[k] {
+                                lo[k] = e;
+                            }
+                            if e > hi[k] {
+                                hi[k] = e;
+                            }
+                            if tt_d[o + k] < tm[k] {
+                                tm[k] = tt_d[o + k];
+                            }
+                        }
+                    }
+                    (lo, hi, tm)
+                }));
+            }
+            handles.into_iter().map(|h| h.join().unwrap()).collect()
+        })
+    });
+    // RoadNetwork.__post_init__
+    closure(&mut dist, n);
+    let (mut fmin, mut fmax, mut tmin) = per_day[0].clone();
+    for (lo, hi, tm) in &per_day[1..] {
+        for k in 0..nn {
+            if lo[k] < fmin[k] {
+                fmin[k] = lo[k];
+            }
+            if hi[k] > fmax[k] {
+                fmax[k] = hi[k];
+            }
+            if tm[k] < tmin[k] {
+                tmin[k] = tm[k];
+            }
+        }
+    }
+    closure(&mut tmin, n);
+    let mut emin: Vec<f64> = dist.iter().zip(&fmin).map(|(a, b)| a * b).collect();
+    closure(&mut emin, n);
+    Ok(vec![to_bytes(py, &dist), to_bytes(py, &tt), to_bytes(py, &ef), to_bytes(py, &fmin),
+            to_bytes(py, &fmax), to_bytes(py, &tmin), to_bytes(py, &emin)])
 }
