@@ -5,7 +5,7 @@ BTP thesis template) and the **presentations** (SimpleDarkBlue Beamer
 template). Every number here comes from a script or log in this repository;
 where it comes from is noted. Update this file whenever a phase ends.
 
-- Student: Chaitanya Saagar (2301CS77); supervisor: Prof. Samrat Mondal, CSE, IIT Patna
+- Student: Chaitanya Saagar (2301CS77); supervisor: Prof. Arijit Mondal, CSE, IIT Patna
 - Code: `RL-Engine/` (main engine), `Manual-Simulation/` (phase 1),
   `presentation/` (slides), `docs/` (this file)
 - Detailed technical reference: `RL-Engine/PLAN.md` (MDP, every table)

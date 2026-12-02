@@ -1,0 +1,745 @@
+\documentclass[12pt,a4paper,oneside]{report}
+
+\usepackage[margin=1in, left=1.25in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{setspace}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+
+\graphicspath{{../../presentation/endterm/figures/}{../../presentation/endterm/figures/routes/}}
+\onehalfspacing
+\titleformat{\chapter}[display]{\normalfont\Large\bfseries}{\chaptertitlename\ \thechapter}{12pt}{\LARGE}
+\setlength{\parskip}{4pt}
+
+\begin{document}
+
+% ───────────────────────────── TITLE PAGE
+\begin{titlepage}
+\centering
+{\Large \textbf{Learning When and Where to Charge:}\\[4pt]
+\large \textbf{Deep Reinforcement Learning for Electric Vehicle Routing under Time-of-Use Prices}\par}
+\vspace{1.6cm}
+{\large A Project Report submitted in partial fulfilment of the requirements\\ for the degree of\par}
+\vspace{0.5cm}
+{\Large \textbf{Bachelor of Technology}\par}
+{\large in\par}
+{\Large \textbf{Computer Science and Engineering}\par}
+\vspace{1.4cm}
+{\large by\par}
+\vspace{0.3cm}
+{\Large \textbf{Chaitanya Saagar}\par}
+{\large Roll No.\ 2301CS77\par}
+\vspace{1.4cm}
+{\large under the supervision of\par}
+\vspace{0.3cm}
+{\Large \textbf{Prof.\ Arijit Mondal}\par}
+\vfill
+{\large Department of Computer Science and Engineering\\
+\textbf{Indian Institute of Technology Patna}\\
+Bihta, Patna 801106, India\\[6pt]
+December 2026\par}
+\end{titlepage}
+
+% ───────────────────────────── CERTIFICATE
+\chapter*{Certificate}
+\addcontentsline{toc}{chapter}{Certificate}
+This is to certify that the work contained in this project report entitled
+\textit{``Learning When and Where to Charge: Deep Reinforcement Learning for
+Electric Vehicle Routing under Time-of-Use Prices''} is a bonafide work of
+\textbf{Chaitanya Saagar (Roll No.\ 2301CS77)}, carried out in the Department of
+Computer Science and Engineering, Indian Institute of Technology Patna, under
+my supervision, and that it has not been submitted elsewhere for a degree.
+
+\vspace{2.5cm}
+\noindent\begin{tabular}{@{}l}
+\rule{6cm}{0.4pt}\\
+Prof.\ Arijit Mondal\\
+Department of Computer Science and Engineering\\
+Indian Institute of Technology Patna
+\end{tabular}
+
+\vspace{1cm}
+\noindent December 2026\\
+Patna
+
+% ───────────────────────────── DECLARATION
+\chapter*{Declaration}
+\addcontentsline{toc}{chapter}{Declaration}
+I declare that this report presents my own work, carried out under the
+guidance of my supervisor. Where I have used the ideas or results of others, I
+have cited them. All experimental results reported here come from code and run
+logs in the project repository, and can be reproduced from them.
+
+\vspace{2.5cm}
+\noindent\begin{tabular}{@{}l}
+\rule{6cm}{0.4pt}\\
+Chaitanya Saagar\\
+Roll No.\ 2301CS77
+\end{tabular}
+
+% ───────────────────────────── ACKNOWLEDGEMENT
+\chapter*{Acknowledgement}
+\addcontentsline{toc}{chapter}{Acknowledgement}
+I thank my supervisor, Prof.\ Arijit Mondal, for his guidance throughout this
+project. His suggestion to fix the customer order and focus on the charging
+decision shaped the whole second half of the work, and made it possible to
+measure every result against an exact optimum. I also thank the Department of
+Computer Science and Engineering at IIT Patna for its support, and my family
+and friends for their patience during the long evaluation runs.
+
+% ───────────────────────────── ABSTRACT
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+Electric delivery vans have a limited range and must stop to charge, and
+electricity at public charging stations is increasingly priced by the hour. A
+van that charges only when its battery runs low pays whatever the price happens
+to be at that moment, which can be four to six times the cheapest hour of the
+day. This project studies the following problem: a van must visit a given list
+of customers in a fixed order and return to the depot; on every leg it may
+drive straight to the next customer or detour to a charging station and charge
+to a chosen level. The goal is to minimise the cost of distance and
+electricity, together with penalties for late deliveries and, optionally, the
+cost of the driver's time, without ever running out of battery.
+
+The problem is formulated as a Markov decision process and solved with
+reinforcement learning (MaskablePPO). An action mask, computed backwards from
+the depot, guarantees that the van can always finish its route. To measure
+quality honestly, an exact branch-and-bound solver gives the true optimum for
+every test route; a Rust implementation of it is about 100 times faster than
+the Python reference and solves 30-customer routes in about four seconds.
+
+The learned policy improved over several versions. The final architecture, a
+shared station encoder in the style of Deep Sets, reads every station through
+the same small network, so a single model works on maps with any number of
+stations up to twelve. On held-out test routes it is 10.2\% above the optimum
+on short routes and 21.4\% on long ones, against 35.4\% and 51.2\% for the best
+hand-written rule. On maps it never saw it stays within 11--19\% of the
+optimum. With realistic physics (load-dependent consumption, tapering fast
+charging, service time) in kilometres, hours and dollars, a retrained model
+(v7) is 0.9\% above the optimum on 400\,km city routes. The engine also models
+time-dependent traffic and a price on route time; without any traffic training,
+v7 stays 3.9\% above the optimum under synthetic rush-hour traffic, against
+14.7\% for the best rule.
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+% ═════════════════════════════════════════════ CHAPTER 1
+\chapter{Introduction}
+
+\section{Problem description}
+An electric delivery van leaves a depot with a full battery, visits a list of
+customers in an order given by the operator, and returns to the depot. The map
+is fully known: the positions of the depot, the customers and a set of public
+charging stations, and the distance between every pair of them. Each station
+has its own price schedule with one price for every hour of the day.
+
+On every leg of the route, the van makes one decision. It can drive straight to
+the next customer, or it can detour to one of the stations and charge there up
+to a chosen level: just enough to finish the route, 25\%, 50\%, 75\% or 100\% of
+the battery. The total cost of a route is
+\begin{equation}
+\text{cost} = \sum_{\text{legs}} c_d \, d_{\text{leg}}
+ + \sum_{\text{charges}} p_s(t_{\text{arr}})\, e
+ + \sum_{\text{late stops}} \pi_{\text{late}}
+ \;\big[ + \lambda \cdot \text{route hours} \big],
+\end{equation}
+where $c_d$ is the cost per unit of distance, $p_s(t)$ is the price at station
+$s$ at the arrival time $t$, $e$ is the energy bought, $\pi_{\text{late}}$ is a
+penalty for reaching a customer after its delivery window, and $\lambda$ is an
+optional price on the driver's time. The van must never run out of battery.
+
+\section{Why the problem is hard}
+With $N$ customers, $M$ stations and $L$ charge levels there are $1 + ML$
+choices on each of the $N+1$ legs, so there are $(1+ML)^{N+1}$ possible plans.
+For $N=20$, $M=6$ and $L=5$ this is $31^{21} \approx 2 \times 10^{31}$. The
+choices are also coupled: charging on one leg changes the battery level and the
+time of arrival on every later leg, and therefore the price of every later
+charge. Enumerating plans is possible only for toy cases (557{,}400 paths for
+five customers and four stations; about 62 million for six customers and five
+stations).
+
+\section{Motivation}
+Delivery fleets are moving to electric vans, so charging stops have become part
+of daily route planning. Electricity is increasingly sold at time-of-use
+prices; on the sample map used in this project, station S6 costs \$0.351/kWh at
+04:00, \$0.071 at 05:00 and \$0.392 at 08:00 (Figure~\ref{fig:prices}). A plan
+that arrives at the cheap hour can halve the energy bill of a route. Fleets
+also need answers quickly, for every new route, every day: exact search is too
+slow on long routes, and fixed rules leave a large share of the possible saving
+unused. The research question of this project is therefore:
+\begin{quote}
+Can a learned policy plan charging nearly as well as the exact optimum,
+instantly, and on maps it has never seen?
+\end{quote}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{station_prices.pdf}
+\caption{Hourly prices of the six stations on the sample map.}
+\label{fig:prices}
+\end{figure}
+
+\section{Contributions}
+\begin{enumerate}
+\item \textbf{A complete reinforcement learning engine} for fixed-order EV
+charging: a Gymnasium environment with partial charging, delivery time windows,
+an action mask that provably never strands the van, and a ``clamp'' that never
+buys energy the route cannot use.
+\item \textbf{An exact solver} (branch and bound) used as ground truth,
+rewritten in Rust. It gives the same answers and visits the same number of
+search nodes as the Python version, about 100 times faster.
+\item \textbf{A shared station encoder (v6)}: one model for any map with up to
+12 stations, in any order. The short-route gap to the optimum falls from 16.0\%
+to 10.2\%.
+\item \textbf{Realistic physics in real units}: load-dependent energy, tapering
+fast charging and service time for a 40\,kWh van in a 24\,km city. The
+physics-aware model v7 is 0.9\% above the optimum on city routes.
+\item \textbf{Traffic and the cost of time}: time-dependent travel times and
+energy in 15-minute slots, a SUMO pipeline for New Delhi, and $\lambda$ as an
+input to the model.
+\item \textbf{A careful evaluation}: disjoint training, validation and test
+routes, several seeds, controls that separate the effect of the architecture
+from the training budget, and 85 automated tests.
+\end{enumerate}
+
+\section{Organisation of the report}
+Chapter~\ref{ch:lit} reviews related work. Chapter~\ref{ch:form} gives the
+formulation, the action mask and the exact solver. Chapter~\ref{ch:method}
+describes how the method developed, from brute force to the traffic-aware
+model. Chapter~\ref{ch:data} covers the data and the evaluation protocol,
+Chapter~\ref{ch:results} the results and Chapter~\ref{ch:analysis} their
+analysis. Chapter~\ref{ch:avail} describes the code and data, and
+Chapter~\ref{ch:limits} the limitations and future work.
+Chapter~\ref{ch:concl} concludes.
+
+% ═════════════════════════════════════════════ CHAPTER 2
+\chapter{Literature Survey}
+\label{ch:lit}
+
+\paragraph{Electric vehicle routing.} Schneider, Stenger and Goeke
+\cite{schneider} introduced the electric vehicle routing problem with time
+windows and recharging stations (E-VRPTW), solved with metaheuristics. Keskin
+and \c{C}atay \cite{keskin} allowed partial recharging, which reduces cost and
+inspired the charge levels in this project. Montoya et al.\ \cite{montoya}
+modelled non-linear charging, where charging slows down as the battery fills;
+the tapered charging of Track~3 follows this idea.
+
+\paragraph{Learning to route.} Nazari et al.\ \cite{nazari} and Kool, van Hoof
+and Welling \cite{kool} showed that reinforcement learning with attention
+models can construct good solutions to vehicle routing problems. Lin, Ghaddar
+and Nathwani \cite{lin} applied deep reinforcement learning to the electric
+VRP with time windows.
+
+\paragraph{Algorithms used.} Proximal Policy Optimisation \cite{ppo} is the
+training algorithm. Huang and Onta\~n\'on \cite{mask} showed that masking
+invalid actions in policy-gradient methods is sound and effective, which
+MaskablePPO implements. Deep Sets \cite{deepsets} describes functions that do
+not depend on the order of their inputs; the station encoder of v6 is built in
+this way.
+
+\paragraph{The gap this work addresses.} Most of this literature optimises the
+visiting order with fixed energy prices. In this project the order is given by
+the operator, which matches how many fleets plan, and the difficulty lies in
+the charging plan under hourly prices. Because the order is fixed, the exact
+optimum can be computed for every test route, so the learned policy can be
+measured against the true best answer rather than against another heuristic.
+
+% ═════════════════════════════════════════════ CHAPTER 3
+\chapter{Problem Formulation}
+\label{ch:form}
+
+\section{Markov decision process}
+An episode is one route: depot $\to c_1 \to \dots \to c_N \to$ depot, with one
+decision per leg, so an episode has $N+1$ steps.
+
+\paragraph{Actions.} There are $1 + M \cdot L$ actions. Action 0 means ``go
+straight to the next stop''; action $1 + kL + l$ means ``detour to station $k$
+and charge to level $l$''. The level is a target battery fraction on leaving the
+station, but never less than what is needed to reach the next stop and still
+finish the route, so level 0 means ``charge just enough''.
+
+\paragraph{State.} Every value is scaled to $[0,1]$. The state contains the
+battery level, the time of day, progress along the route, the next legs, and
+for each station its price now, on arrival and for the next four hours, its
+detour, and the charge it would need. A route-wide view summarises, for each
+station, the cheapest price it can be reached at on the current battery and the
+cheapest price on any later leg. With time windows the state also holds the
+slack to the next deadline and the expected waiting time. Later versions add
+physics inputs (v7) and $\lambda$ (v8).
+
+\paragraph{Reward.} The reward of a step is minus the cost of that leg
+(distance, charging and lateness, plus $\lambda$ times its duration), and
+completing the route adds 50. The return of an episode is therefore exactly
+$50 - \text{objective}$, so maximising reward is the same as minimising cost.
+Running out of battery ends the episode with a penalty larger than the cost of
+any feasible completion.
+
+\section{The action mask}
+At the start of each route a table $\text{need}[j]$ is computed backwards from
+the depot: the least battery the van must have on arriving at stop $j$ to still
+be able to finish the route.
+\begin{equation}
+\text{need}[j] = \min\Big( e(j, j{+}1) + \text{need}[j{+}1],\;
+\min_{s:\; \text{cap} - e(s, j+1) \ge \text{need}[j+1]} e(j, s) \Big).
+\end{equation}
+An action is allowed only if the van arrives at the next stop with at least
+$\text{need}$. Following the mask therefore never strands the van; this is
+checked by tests that play thousands of random masked episodes. With time
+windows, actions that reach the next stop on time (with deadlines tightened by
+the stops after it) are preferred whenever any exist.
+
+\section{The clamp}
+Energy left in the battery at the depot has no value. The clamp caps every
+charge target at the energy needed to drive from that station straight to the
+end of the route. It lowers the cost of every method, the optimum included
+(by about 2\%).
+
+\section{Exact solver}
+The solver is a depth-first branch and bound over the environment's own
+transition function, so its costs are exactly what the agent would pay.
+\begin{itemize}
+\item \textbf{Lower bound} for a partial plan: the cost so far, plus the
+distance cost of driving the rest of the route directly (detours only add
+distance), plus the energy still missing priced at the cheapest price anywhere
+on the map (plus $\lambda$ times the fastest possible remaining time).
+\item \textbf{Pruning}: branches that cannot finish are removed by the same
+need table; states $(\text{leg}, \text{battery}, \text{time})$ reached again at
+no lower cost are skipped; charge levels that lead to the same outcome are
+merged.
+\end{itemize}
+The pure Python version handles about 14 customers in a second. The Rust port
+performs the same floating-point operations in the same order and visits the
+same number of nodes, at 1.2 million nodes per second against 11 thousand. It
+solves 30-customer routes to proven optimality in about four seconds.
+
+% ═════════════════════════════════════════════ CHAPTER 4
+\chapter{Methodology}
+\label{ch:method}
+
+\section{Phase 1: brute force and a smart heuristic}
+The first phase (mid-term) tested the idea on a toy world with five customers
+and four stations, with sine-wave prices and a free visiting order. All
+557{,}400 paths were enumerated: the optimum costs \$17.10, while a greedy
+``charge when low'' rule costs \$42.69, two and a half times more. A smart
+heuristic (nearest-neighbour orders from every start, the best station by
+detour plus charging cost, opportunistic charging when a price is below 0.65
+times the average, and 2-opt) reached \$18.48, 8.1\% above the optimum
+(Figure~\ref{fig:phase1}). On a world of 15 customers and 8 stations, with about
+$10^{17}$ paths, it was 33\% cheaper than greedy (\$54.12 against \$80.68).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{phase1_toy.pdf}
+\caption{Phase 1 toy world: optimum, smart heuristic and greedy.}
+\label{fig:phase1}
+\end{figure}
+
+\section{Reformulation}
+With the supervisor the problem was reformulated: the customer order is fixed
+and given, the map is fully known, and the agent decides only the charging. This
+is closer to how fleets plan, and it makes the exact optimum computable.
+
+\section{Versions of the learned policy}
+Table~\ref{tab:versions} lists the versions. v1 charged to full only. v2 added
+partial charging and saw the next two legs. v3 added a summary of the whole
+route by the smallest detour to each station, which did not help. v4
+summarised the whole route by the cheapest reachable price; it paid the lowest
+price per kWh of any model but bought too much energy (200 against 154 kWh per
+route), which led to the clamp. v5 combined v4 with the clamp and was
+warm-started from v2: v2's weights were copied into the larger network and the
+new inputs started at zero weight, so training began at v2's behaviour.
+
+\begin{table}[H]
+\centering
+\caption{Model versions and their gap to the optimum on short test routes (no
+windows).}
+\label{tab:versions}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Version & Change & Inputs & Short gap \\
+\midrule
+v1 & full charges only & -- & -- \\
+v2 & partial charging, next two legs & 65 & 21.3\% (with clamp) \\
+v3 & whole route by smallest detour & 113 & no gain \\
+v4 & whole route by cheapest reachable price & 117 & 37.9\% (with clamp) \\
+v5 & v4 + clamp, warm start from v2 & 117 & 16.0\% \\
+v6 & shared station encoder & 219 & 10.2\% \\
+v7 & v6 + physics inputs, city units & 238 & city: 0.9\% \\
+v8 & v7 + traffic and $\lambda$ input & 239 & training \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{v6: a shared station encoder}
+v5 had one block of inputs per station, so a model trained on a 6-station map
+worked only on that map. In v6 every station is described by the same row of
+features and passes through the same small network (a two-layer MLP with a
+64-dimensional output). The station embeddings are pooled by their mean and
+maximum and combined with the output of a second network that reads the global
+features, giving a context vector. A single linear layer on the context scores
+``go direct''; a shared head on the context and each station's embedding scores
+that station's charge levels. A separate head gives the value estimate.
+
+Because the weights are shared, permuting the stations permutes the scores in
+the same way and leaves the value unchanged; this is tested. Up to 12 station
+slots are available, and empty slots are ignored by the pooling and always
+masked, so one model runs on maps with 1 to 12 stations. Observation
+normalisation per slot is switched off for this model, because it would make
+the model depend on the order of the stations.
+
+\section{Track 3: realistic physics}
+Energy per unit distance on leg $j$ grows with the load still on board,
+\begin{equation}
+\text{rate}_j = r_0 \left(1 + \alpha \frac{\text{load}_j}{\text{payload}}\right)
+\left((1-a) + a \left(\frac{v}{v_{\text{ref}}}\right)^2\right),
+\end{equation}
+with $\alpha = 0.25$ in the city scenario. The load on each leg is known from
+the fixed order, so the need table stays exact. Fast charging runs at full power
+up to 80\% of capacity and then falls linearly to 30\% of full power at a full
+battery; the charging time is the closed-form integral of $1/P(b)$. Each
+customer takes six minutes of service. The city scenario uses a 40\,kWh van,
+0.22\,kWh/km, a 50\,kW charger, an average speed of 35\,km/h and a city
+$\pm 12$\,km across. With all physics switched off, every observation, mask and
+solver result is bit-for-bit identical to the earlier engine; a stored set of
+724 values is checked after every change.
+
+\section{Track 4: traffic and the cost of time}
+A road network holds, for every pair of nodes, a road distance and, for every
+15-minute departure slot of several simulated days, a travel time and an energy
+factor. Values are interpolated between slots and repaired so that leaving later
+never arrives earlier (the FIFO property). The energy factor combines the
+aerodynamic term above with stop-and-go losses in congestion. The mask uses
+each leg's largest energy over the day, which keeps it safe; the solver's bound
+uses shortest-path closures of the fastest times and smallest energies, which
+remain valid lower bounds. Testing found and fixed one error here: with
+non-metric road tables, the original bound could prune the true optimum.
+
+Two sources of tables exist. Synthetic traffic adds morning and evening rush
+hours whose timing and depth vary from day to day. For a real city, SUMO
+\cite{sumo} simulates six days of traffic on the New Delhi road network from
+OpenStreetMap, offline, and the engine only reads the resulting tables. The
+objective may include $\lambda$ times the route duration; $\lambda$ is drawn
+per episode during training and given to the model as an input, so one policy
+covers the whole range of trade-offs between cost and time.
+
+\section{Training}
+All models are trained with MaskablePPO from sb3-contrib \cite{ppo, mask}:
+learning rate $3\cdot10^{-4}$, rollouts of 2048 steps, batch size 256, 10
+epochs, $\gamma = 0.99$, 8 parallel environments. A curriculum grows the routes
+from 5 to 15 to 30 customers (10, 20 and 30 stops in the city). Half of the
+training routes receive random but always achievable time windows. Profiling
+showed that the exact solver, not the environment, was the bottleneck of
+evaluation, which led to the Rust port. Long jobs run on AWS EC2 spot instances
+that shut themselves down: eight trainings of 2 million steps take 16 minutes
+and cost about \$0.60. A trained model plans a 30-customer route in 14\,ms.
+
+% ═════════════════════════════════════════════ CHAPTER 5
+\chapter{Dataset and Evaluation Protocol}
+\label{ch:data}
+All data is synthetic and generated by the code from seeds, so every number in
+this report can be regenerated; no external dataset is needed
+(Table~\ref{tab:maps}).
+
+\begin{table}[H]
+\centering
+\caption{Maps used in the project.}
+\label{tab:maps}
+\begin{tabular}{@{}lp{0.62\textwidth}@{}}
+\toprule
+Map & Content \\
+\midrule
+sample\_map & 15 customers, 6 stations, 24-hour prices of \$0.06--0.40/kWh \\
+large\_map & 40 customers, the same stations (used for the curriculum) \\
+sample\_map\_tw & the sample map with delivery time windows \\
+city maps & the same layouts in km, with parcel demands and the city van \\
+random maps & any number of customers and stations, generated from a seed \\
+delhi\_map & New Delhi road tables from SUMO (being built) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Random seeds come from four disjoint ranges: training (0--999,999), early
+stopping during training (2,000,000 and above), validation for choosing
+between models (4,000,000 and above) and testing for reporting (3,000,000 and
+above). The short test set has 100 routes of 4--12 customers on the sample map
+and the long set 50 routes of 25--30 customers on the large map, each with and
+without time windows. Every test route is solved to proven optimality, and the
+gap of a method is its mean extra cost over the optimum of each route.
+
+In city units the fixed distance of the route dominates the bill, so a second
+metric is also reported: the gap on the \emph{controllable cost}, the total
+minus the cost of driving the route directly, as a ratio of totals.
+
+% ═════════════════════════════════════════════ CHAPTER 6
+\chapter{Results}
+\label{ch:results}
+
+\section{Original maps}
+Table~\ref{tab:main} and Figure~\ref{fig:main} give the gap to the optimum on
+the four test sets. v6 is the best method on every set. It makes no battery
+failures and is late at 0.2\% of the stops that have windows.
+
+\begin{table}[H]
+\centering
+\caption{Gap to the exact optimum on held-out test routes.}
+\label{tab:main}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Method & Short & Short + windows & Long & Long + windows \\
+\midrule
+Optimum (average cost) & \$22.42 & \$25.53 & \$82.10 & \$91.30 \\
+\textbf{v6} & \textbf{10.2\%} & \textbf{20.8\%} & \textbf{21.4\%} & \textbf{28.7\%} \\
+v5 & 16.0\% & 25.3\% & 25.0\% & 30.9\% \\
+Smart rule-based & 35.4\% & 47.0\% & 51.2\% & 48.1\% \\
+Greedy cheapest & 48.1\% & 50.4\% & 73.3\% & 67.3\% \\
+Charge when forced & 84.3\% & 67.9\% & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{gap_test_sets.pdf}
+\caption{Gap to the optimum on the four test sets.}
+\label{fig:main}
+\end{figure}
+
+\section{One route in detail}
+Figure~\ref{fig:route} shows the user's 8-customer route on the sample map. The
+optimal plan detours twice to station S6; on the second visit it buys 88.2\,kWh
+at \$0.071/kWh at 05:36. The ``charge when forced'' rule buys 89.2\,kWh at
+station S5 at 09:06 for \$0.308/kWh. The totals are \$18.25 for the optimum,
+\$22.05 for v6, \$23.83 for the smart rule and \$39.27 for charge-when-forced.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.32\textwidth]{optimal_exact.png}
+\includegraphics[width=0.32\textwidth]{ppo_agent.png}
+\includegraphics[width=0.32\textwidth]{smart_rule_based.png}
+\caption{The same route planned by the exact solver, v6 and the smart rule.}
+\label{fig:route}
+\end{figure}
+
+\section{Architecture against training budget}
+Figure~\ref{fig:budget} separates the effect of the architecture from the
+training budget. Training v5 for twice as long (4 million steps) barely changes
+it (14.7\% short, 25.6\% long), while the v6 encoder at v5's budget of 2
+million steps already beats it (12.6\% and 20.9\%). Two v6 seeds agree within 2
+percentage points on every test set.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{versions_short_gap.pdf}
+\includegraphics[width=0.48\textwidth]{budget_control.pdf}
+\caption{Left: short-route gap by version. Right: the same budget with a
+different architecture (long routes).}
+\label{fig:budget}
+\end{figure}
+
+\section{Maps never seen in training}
+On random 40-customer maps with routes of 15 customers (50 per point), v6 stays
+at 19.0, 17.8, 15.7 and 10.9\% for 4, 6, 8 and 12 stations, against 50.2,
+47.8, 41.3 and 35.1\% for the smart rule (Figure~\ref{fig:unseen}). v6 was
+trained on a single 6-station map. v5 can run only on 6-station maps, where it
+falls to 29.2\%.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{unseen_stations.pdf}
+\caption{Gap to the optimum on unseen maps with 4 to 12 stations.}
+\label{fig:unseen}
+\end{figure}
+
+\section{City scale}
+Table~\ref{tab:city} gives results on 25--30-stop city routes (about 400\,km).
+v7 is 0.9\% above the optimum on the whole bill and 7.0\% on the controllable
+cost. The control, v6 retrained in city units without physics inputs, reaches
+1.2\% and 9.1\%. With time windows the order is the same (v7 9.8\%, control
+12.1\% on the controllable cost). Trained on a mix of maps, v7 stays at
+9--13\% on random city maps; trained on one map only, at 14--21\%.
+
+\begin{table}[H]
+\centering
+\caption{City routes of 25--30 stops: gap on the whole bill and on the
+controllable cost.}
+\label{tab:city}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Method & Whole bill & Controllable cost \\
+\midrule
+\textbf{v7 (physics inputs)} & \textbf{0.9\%} & \textbf{7.0\%} \\
+v6 retrained, no physics inputs & 1.2\% & 9.1\% \\
+v6, not retrained & 2.2\% & 18.0\% \\
+Smart rule-based & 9.4\% & 75.6\% \\
+Greedy cheapest & -- & 133\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{city_v7.pdf}
+\caption{v7 and the controls on city routes.}
+\label{fig:city}
+\end{figure}
+
+\section{Traffic and map density}
+Under synthetic rush-hour traffic (12 routes of 20--25 city stops, $\lambda=0$,
+all solved to proven optimality), v7, which never saw traffic during training,
+is 3.9\% above the optimum (26.0\% on the controllable cost). The smart rule is
+at 14.7\% (98.3\%), greedy cheapest at 30.3\% and charge-when-forced at 46.1\%.
+No method ran out of battery.
+
+The density benchmark varies the map size (stops per km\textsuperscript{2})
+and the number of stations (Table~\ref{tab:density}). In a dense 16\,km city a
+15-stop route needs no charging at all. As stops spread out, charging matters
+more and the agent's lead over the smart rule grows.
+
+\begin{table}[H]
+\centering
+\caption{Gap to the optimum, v6 / smart rule, 15-stop city routes.}
+\label{tab:density}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Map width & 3 stations & 6 stations & 12 stations \\
+\midrule
+16\,km (dense) & 0 / 0\% & 0 / 0\% & 0 / 0\% \\
+24\,km & 3.0 / 3.2\% & 1.0 / 2.8\% & 1.3 / 4.2\% \\
+36\,km (sparse) & 5.0 / 12.5\% & 3.5 / 12.3\% & 1.6 / 7.9\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ═════════════════════════════════════════════ CHAPTER 7
+\chapter{Analysis}
+\label{ch:analysis}
+
+\paragraph{Where the gain comes from.} Three changes account for most of the
+improvement. The whole-route price view tells the agent where energy will be
+cheap later in the route. The clamp stops it from buying energy it cannot use.
+The shared encoder compares stations with one set of weights, which learns
+faster and transfers to new maps.
+
+\paragraph{The design matters more than the training budget.} v5 trained for
+twice as long does not improve, while the encoder with the same budget does.
+The gain of v6 is a property of the architecture.
+
+\paragraph{The remaining gap.} Long routes with time windows remain 27--29\%
+above the optimum. The agent estimates arrival times by assuming it drives the
+rest of the route directly, so its view of future prices becomes less accurate
+the more charging stops a plan contains. Better arrival-time estimates, a
+longer look-ahead, or a short search at decision time on top of the policy are
+the natural next steps.
+
+\paragraph{Units change the picture.} In realistic city units, short routes of
+up to about 12 stops need no charging at all, and the fixed distance dominates
+the bill. The controllable-cost gap shows the real differences between methods:
+7\% for v7 against 76\% for the smart rule.
+
+\paragraph{Safety by construction.} In every evaluation, no method that follows
+the mask ran out of battery, including under traffic.
+
+% ═════════════════════════════════════════════ CHAPTER 8
+\chapter{Availability of Datasets and Code}
+\label{ch:avail}
+All code, maps, trained models and logs are in a private GitHub repository,
+\url{https://github.com/Klaidoscope14/BTP}; access can be given to the
+evaluators on request. The main entry points are:
+\begin{itemize}
+\item \texttt{RL-Engine/README.md}: setup, the map format, training, evaluation
+and benchmarks.
+\item \texttt{RL-Engine/PLAN.md}: the full formulation and every results table.
+\item \texttt{RL-Engine/cloud/README.md}: running experiments on AWS spot
+instances.
+\item \texttt{Manual-Simulation/}: the brute force and the smart heuristic of
+Phase~1.
+\item \texttt{docs/PROJECT\_LOG.md}: phases, versions, decisions and references.
+\end{itemize}
+Maps are in \texttt{RL-Engine/examples/}, random maps come from a seeded
+generator, and trained models are stored with their training configuration
+and logs. The repository has 85 automated tests (pytest), which all pass.
+
+% ═════════════════════════════════════════════ CHAPTER 9
+\chapter{Limitations and Future Work}
+\label{ch:limits}
+
+\section{Limitations}
+\begin{itemize}
+\item Traffic so far is synthetic. The New Delhi tables from SUMO and the
+traffic-trained model v8 are being produced.
+\item Maps and prices are synthetic; no real tariff or fleet data has been used.
+\item There is one van with a fixed visiting order. The order itself is not
+optimised and several vans are not coordinated.
+\item A gap of 27--29\% remains on long routes with time windows.
+\item The van always starts with a full battery; charging at the depot is not
+planned.
+\end{itemize}
+
+\section{Future work}
+\begin{itemize}
+\item Complete v8 (traffic and $\lambda$ as input) and train it on the New
+Delhi tables; report the cost--time trade-off for each $\lambda$; replay plans
+in SUMO through TraCI to measure how well the model's predictions match the
+simulation.
+\item Report v7 retrained with one-day delivery windows and the full density
+study (30 routes per cell, with windows and traffic).
+\item Reduce the remaining gap with better arrival-time estimates, a longer
+look-ahead and search at decision time.
+\item Turn the engine into a tool: an interactive visualisation, an ONNX export
+of the policy, and an API for the agent and the solver.
+\end{itemize}
+
+% ═════════════════════════════════════════════ CHAPTER 10
+\chapter{Conclusion}
+\label{ch:concl}
+This project built a complete system that decides where, when and how much an
+electric delivery van should charge on a fixed route under hourly prices, and
+measured it against the exact optimum at every stage. A brute force and an
+exact branch-and-bound solver, ported to Rust, provide ground truth even for
+30-customer routes. The learned policy improved step by step: the shared
+station encoder brings it to 10.2\% above the optimum on short routes and
+21.4\% on long ones, against 35--51\% for the best hand-written rule, and lets
+one model run on any map with up to twelve stations. With realistic physics in
+city units the policy is within 1\% of the optimum, and it holds up under
+rush-hour traffic without retraining. The action mask guarantees that the van
+never runs out of battery. The traffic-trained model and the New Delhi road
+network are the next steps.
+
+% ───────────────────────────── REFERENCES
+\begin{thebibliography}{10}
+\bibitem{schneider} M.~Schneider, A.~Stenger, D.~Goeke. The electric
+vehicle-routing problem with time windows and recharging stations.
+\emph{Transportation Science}, 48(4):500--520, 2014.
+\bibitem{keskin} M.~Keskin, B.~\c{C}atay. Partial recharge strategies for the
+electric vehicle routing problem with time windows. \emph{Transportation
+Research Part C}, 65:111--127, 2016.
+\bibitem{montoya} A.~Montoya, C.~Gu\'eret, J.~E.~Mendoza, J.~G.~Villegas. The
+electric vehicle routing problem with nonlinear charging function.
+\emph{Transportation Research Part B}, 103:87--110, 2017.
+\bibitem{nazari} M.~Nazari, A.~Oroojlooy, L.~Snyder, M.~Tak\'a\v{c}.
+Reinforcement learning for solving the vehicle routing problem. In
+\emph{NeurIPS}, 2018.
+\bibitem{kool} W.~Kool, H.~van Hoof, M.~Welling. Attention, learn to solve
+routing problems! In \emph{ICLR}, 2019.
+\bibitem{lin} B.~Lin, B.~Ghaddar, J.~Nathwani. Deep reinforcement learning for
+the electric vehicle routing problem with time windows. \emph{IEEE Transactions
+on Intelligent Transportation Systems}, 23(8):11528--11538, 2022.
+\bibitem{ppo} J.~Schulman, F.~Wolski, P.~Dhariwal, A.~Radford, O.~Klimov.
+Proximal policy optimization algorithms. arXiv:1707.06347, 2017.
+\bibitem{mask} S.~Huang, S.~Onta\~n\'on. A closer look at invalid action
+masking in policy gradient algorithms. In \emph{FLAIRS}, 2022.
+\bibitem{deepsets} M.~Zaheer, S.~Kottur, S.~Ravanbakhsh, B.~P\'oczos,
+R.~Salakhutdinov, A.~Smola. Deep Sets. In \emph{NeurIPS}, 2017.
+\bibitem{sumo} P.~A.~Lopez et al. Microscopic traffic simulation using SUMO.
+In \emph{IEEE Intelligent Transportation Systems Conference (ITSC)}, 2018.
+\end{thebibliography}
+
+\end{document}

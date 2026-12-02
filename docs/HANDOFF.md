@@ -13,7 +13,7 @@ time). A MaskablePPO agent learns this; an **exact branch-and-bound solver**
 (Python + a step-for-step identical Rust port) gives the true optimum to
 measure against.
 
-Student: Chaitanya Saagar (2301CS77), supervisor Prof. Samrat Mondal, CSE,
+Student: Chaitanya Saagar (2301CS77), supervisor Prof. Arijit Mondal, CSE,
 IIT Patna. Git remote: github.com/Klaidoscope14/BTP (private).
 
 ## 2. Repository map
