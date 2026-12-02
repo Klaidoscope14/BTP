@@ -7,6 +7,8 @@
 //! (`solve_optimal(..., backend="rust")`) builds the problem dict from an env
 //! and the tests check Rust against Python on many random routes.
 
+mod network;
+
 use pyo3::exceptions::{PyKeyError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict};
@@ -610,5 +612,6 @@ impl MaskEngine {
 fn evrp_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(solve, m)?)?;
     m.add_class::<MaskEngine>()?;
+    m.add_function(wrap_pyfunction!(network::road_tables, m)?)?;
     Ok(())
 }

@@ -15,11 +15,12 @@ shutdown -h +330 "hard time limit"          # failsafe: terminate after 5.5 h no
 status() { echo "$(date -u +%H:%M:%S) $*" | tee -a /opt/status.txt; aws s3 cp /opt/status.txt $S3/status.txt --quiet; }
 SYNC_PID=""
 finish() {
-  [ -n "$SYNC_PID" ] && kill $SYNC_PID 2>/dev/null || true
+  set +e; trap - ERR                         # cleanup must never stop half-way (run 7 lost its logs)
+  [ -n "$SYNC_PID" ] && kill $SYNC_PID 2>/dev/null
   status "uploading results"
-  cd /opt/RL-Engine
+  cd /opt/RL-Engine 2>/dev/null || cd /opt
   for name in "${!JOBS[@]}"; do
-    aws s3 sync models/experiments/$name $S3/models/$name --exclude "*_steps*" --quiet
+    [ -d models/experiments/$name ] && aws s3 sync models/experiments/$name $S3/models/$name --exclude "*_steps*" --quiet
   done
   aws s3 sync /opt/logs $S3/logs --quiet
   aws s3 cp $LOG $S3/run.log --quiet
@@ -29,7 +30,7 @@ finish() {
 trap 'finish "script error at line $LINENO"' ERR
 set -e
 
-# Run 7 = rerun of run 6 (its models were lost to the failsafe), with the models
+# Run 8 = run 7 again (run 7 stopped during setup); run 7 = rerun of run 6 (its models were lost to the failsafe), with the models
 # uploaded right after training and every evaluation capped at 3 h.
 # Run 6 (Track 3 retrain with one-day windows = v7w; Track 4 = v8 on synthetic
 # traffic with lambda as an input; Track 5 = full density run). Earlier batches:
@@ -76,9 +77,11 @@ cd /opt/RL-Engine
 uv venv --python 3.14 -q .venv
 uv pip install -q --python .venv/bin/python -r requirements-lock.txt
 uv pip install -q --python .venv/bin/python ./rust/evrp_core > /opt/logs/rust_build.txt 2>&1
-.venv/bin/python -m pytest tests -q -p no:cacheprovider > /opt/logs/pytest.txt 2>&1
+status "rust solver built"
+.venv/bin/python -m pytest tests -q -p no:cacheprovider > /opt/logs/pytest.txt 2>&1 || true   # a failed test is reported, not fatal
 .venv/bin/python -c "import evrp_core, sb3_contrib, cv2, train, evaluate" >> /opt/logs/pytest.txt 2>&1
-status "tests: $(tail -1 /opt/logs/pytest.txt | head -c 80) imports + rust solver ok"
+status "tests: $(grep -E "passed|failed" /opt/logs/pytest.txt | tail -1 | head -c 80); imports + rust solver ok"
+aws s3 sync /opt/logs $S3/logs --quiet
 
 # upload logs every minute while training runs
 ( while true; do aws s3 sync /opt/logs $S3/logs --quiet; aws s3 cp $LOG $S3/run.log --quiet; sleep 60; done ) &

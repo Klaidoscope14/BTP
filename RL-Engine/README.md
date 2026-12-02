@@ -17,6 +17,55 @@ maps with any number of charging stations (up to 12), including maps it never
 saw in training.
 See [PLAN.md](PLAN.md) for the full MDP and results.
 
+## Results at a glance
+Averages over the test routes (seeds never used in training). "Best possible"
+is the exact solver's proven optimum on the same routes; the current RL agent is
+v6. Neither agent ever ran out of battery.
+
+**Short routes** (100 routes of 4–12 customers, `examples/sample_map.json`):
+
+| | Baseline RL | Current RL (v6) | Change | Best possible |
+|---|---|---|---|---|
+| Average cost per route | $32.42 | $25.16 | −22% | $22.42 |
+| Extra cost over the best possible | 44.3% | **10.2%** | 4× closer | 0% |
+| Charging stops per route | 3.84 | 3.63 | −5% | 3.39 |
+| Time to deliver all orders | 283.7 h | 271.9 h | −4% | 268.9 h |
+| Energy per charging stop | 49.0 kWh | 39.1 kWh | −20% | 40.7 kWh |
+| Total energy bought | 187.3 kWh | 141.9 kWh | −24% | 139.2 kWh |
+| Distance travelled | 418.5 | 402.5 | −4% | 398.0 |
+| Average price paid | $0.106/kWh | $0.092/kWh | −13% | $0.075/kWh |
+| Battery left unused at the end | 36.2 kWh | 0.4 kWh | almost none | 0.4 kWh |
+| Times it ran out of battery | 0 | 0 | — | — |
+
+**Long routes** (50 routes of 25–30 customers, `examples/large_map.json`):
+
+| | Baseline RL | Current RL (v6) | Change | Best possible |
+|---|---|---|---|---|
+| Average cost per route | $120.69 | $99.77 | −17% | $82.10 |
+| Extra cost over the best possible | 47.3% | **21.4%** | 2× closer | 0% |
+| Charging stops per route | 12.84 | 14.16 | +10% | 12.78 |
+| Time to deliver all orders | 895.2 h | 876.8 h | −2% | 841.1 h |
+| Energy per charging stop | 57.5 kWh | 48.4 kWh | −16% | 51.0 kWh |
+| Total energy bought | 732.0 kWh | 674.0 kWh | −8% | 642.5 kWh |
+| Distance travelled | 1,315 | 1,290 | −2% | 1,238 |
+| Average price paid | $0.111/kWh | $0.091/kWh | −18% | $0.070/kWh |
+| Battery left unused at the end | 42.8 kWh | 0 | none | 0 |
+
+What changed: the baseline charges more per stop and at higher prices, and
+ends routes with energy it paid for but never used. v6 buys close to the
+energy the route needs, at cheaper hours. On long routes it makes slightly
+*more* stops than the baseline, but smaller and cheaper ones.
+
+Other headline numbers (details in [PLAN.md](PLAN.md)):
+
+| Setting | Agent | Best rule-based | Gap of the agent to the optimum |
+|---|---|---|---|
+| Unseen maps, 4–12 stations (v6) | 11–19% | 35–50% | trained on one 6-station map |
+| City routes, 25–30 stops, ~400 km (v7) | 0.9% | 9.4% | controllable part: 7.0% vs 75.6% |
+| City + one-day windows (v7w) | 1.2% | 21.0% | v7 before windows: 2.2% |
+| Rush-hour traffic, λ = 0 (v7w) | 3.2% | 15.1% | never trained on traffic |
+| Exact solver, Rust vs Python | 1.2 M vs 11 k nodes/s | — | identical answers |
+
 ## Setup
 ```bash
 python3 -m venv .venv
@@ -153,6 +202,10 @@ Sparse vs dense maps (Track 5): `python benchmarks/density.py --city --half-size
 and station density and writes a table and heatmaps (`outputs/density*`).
 Road networks from SUMO (Track 4): `traffic/build_network.py` (OSM → SUMO),
 `traffic/simulate_day.py` (traffic days), `traffic/build_tables.py` (→ `.npz` + map).
+`build_tables.py` runs its path searches in Rust (`evrp_core.road_tables`, threads)
+when the extension is built: on a 15,000-junction road graph with 49 map nodes a
+(day, slot) table takes 0.08 s on one thread and 0.04 s on 8, against 2.0 s with
+networkx (24–55× faster); `--backend python` keeps the networkx reference.
 
 Where does the time go? `python benchmarks/profile_engine.py` writes a report
 to `outputs/profile/` (environment step, agent inference, training split,

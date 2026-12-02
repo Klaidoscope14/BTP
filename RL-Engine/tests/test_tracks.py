@@ -438,3 +438,52 @@ def test_density_benchmark_smoke(tmp_path):
                   "--out", out, "--episodes", "2", "--model", "none.zip", "--norm", "none.pkl"])
     md = open(out + ".md").read()
     assert "Smart Rule-Based" in md and "stations" in md and "±" in md
+
+
+# ── Rust port of the road-network work (utils/traffic.py, build_tables.py) ──
+def _has_rust_network():
+    try:
+        import evrp_core
+        return hasattr(evrp_core, "road_tables")
+    except ImportError:
+        return False
+
+
+@pytest.mark.skipif(not _has_rust_network(), reason="rust/evrp_core network functions not built")
+def test_rust_road_tables_match_networkx(tmp_path):
+    """Road tables from the Rust path search equal the networkx ones (tiny
+    SUMO network, two days), with 1 and 3 threads."""
+    from traffic.build_tables import build_tables, read_edgedata, read_net
+    net, days = _tiny_sumo(tmp_path)
+    edges, junctions = read_net(net)
+    day_speeds = [read_edgedata(d, edges) for d in days]
+    nodes = sorted(junctions)[:6]
+    ref = build_tables(edges, junctions, day_speeds, nodes, 30.0, backend="python")
+    for jobs in (1, 3):
+        got = build_tables(edges, junctions, day_speeds, nodes, 30.0, jobs=jobs, backend="rust")
+        for x, y in zip(ref, got):
+            assert x.shape == y.shape
+            assert np.allclose(x, y, rtol=1e-12, atol=1e-12)
+
+
+@pytest.mark.skipif(not _has_rust_network(), reason="rust/evrp_core network functions not built")
+def test_rust_road_tables_random_graph():
+    """Random strongly connected road graph with distinct lengths: Rust and
+    networkx agree on every (day, slot, i, j)."""
+    from traffic.build_tables import build_tables
+    rng = np.random.default_rng(3)
+    nj = 60
+    edges = {}
+    for u in range(nj):                       # a ring keeps it strongly connected
+        for v in [(u + 1) % nj, *rng.choice(nj, 3, replace=False)]:
+            if v != u:
+                edges[f"e{len(edges)}"] = (f"j{u}", f"j{v}", float(rng.uniform(80, 900)),
+                                           float(rng.choice([8.3, 13.9, 16.7])))
+    junctions = {f"j{u}": (0.0, 0.0) for u in range(nj)}
+    day_speeds = [{eid: np.clip(e[3] * rng.uniform(0.2, 1.0, 96), 0.5, e[3]) for eid, e in edges.items()}
+                  for _ in range(2)]
+    nodes = [f"j{u}" for u in rng.choice(nj, 8, replace=False)]
+    ref = build_tables(edges, junctions, day_speeds, nodes, 35.0, backend="python")
+    got = build_tables(edges, junctions, day_speeds, nodes, 35.0, jobs=4, backend="rust")
+    for x, y in zip(ref, got):
+        assert np.allclose(x, y, rtol=1e-12, atol=1e-12)

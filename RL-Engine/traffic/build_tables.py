@@ -122,10 +122,27 @@ def _slot_tables(task):
     return d, s, tt, ef
 
 
-def build_tables(edges, junctions, day_speeds, node_junctions, v_ref_kmh: float, jobs: int = 1):
+def _rust_tables():
+    try:
+        import evrp_core
+        return evrp_core if hasattr(evrp_core, "road_tables") else None
+    except ImportError:
+        return None
+
+
+def build_tables(edges, junctions, day_speeds, node_junctions, v_ref_kmh: float, jobs: int = 1,
+                 backend: str = "auto"):
     """(dist km, tt h, ef) for the given nodes: per day and slot, fastest paths
     between every pair of nodes on that slot's edge speeds. jobs > 1 computes
-    the (day, slot) tables in that many processes (same result)."""
+    the (day, slot) tables in that many processes (same result).
+    backend: "rust" (rust/evrp_core, threads), "python" (networkx, this file)
+    or "auto" (Rust when built). Both use the same path weights and sums; only
+    exact ties between equally fast paths may pick a different path."""
+    core = _rust_tables() if backend in ("auto", "rust") else None
+    if backend == "rust" and core is None:
+        raise ImportError("backend='rust' but evrp_core.road_tables is not built")
+    if core is not None:
+        return _build_tables_rust(core, edges, day_speeds, node_junctions, v_ref_kmh, jobs)
     n = len(node_junctions)
     days = len(day_speeds)
     v_ref = v_ref_kmh / 3.6
@@ -158,6 +175,33 @@ def build_tables(edges, junctions, day_speeds, node_junctions, v_ref_kmh: float,
             d, s, t, f = _slot_tables(task)
             tt[d, s], ef[d, s] = t, f
     return dist, tt, ef
+
+
+def _build_tables_rust(core, edges, day_speeds, node_junctions, v_ref_kmh, jobs):
+    """build_tables on the Rust side. The graph keeps, like the networkx
+    version, one edge per (from, to) junction pair: the fastest at free flow
+    (first one listed on equal times)."""
+    best = {}
+    for eid, (a, b, length, vmax) in edges.items():
+        if (a, b) not in best or best[(a, b)][3] / best[(a, b)][4] > length / vmax:
+            best[(a, b)] = (eid, a, b, length, vmax)
+    kept = list(best.values())
+    jid = {j: i for i, j in enumerate(sorted({x for k in kept for x in k[1:3]} | set(node_junctions)))}
+    days = len(day_speeds)
+    speeds = np.empty((days, SLOTS_PER_DAY, len(kept)))
+    for d, sp in enumerate(day_speeds):
+        for e, k in enumerate(kept):
+            speeds[d, :, e] = sp[k[0]]
+    n = len(node_junctions)
+    dist, tt, ef = core.road_tables(
+        len(jid), [jid[k[1]] for k in kept], [jid[k[2]] for k in kept],
+        [float(k[3]) for k in kept], [float(k[4]) for k in kept],
+        np.ascontiguousarray(speeds).tobytes(), days, SLOTS_PER_DAY,
+        [jid[j] for j in node_junctions], v_ref_kmh / 3.6, max(0, int(jobs)))
+    shape = (days, SLOTS_PER_DAY, n, n)
+    return (np.frombuffer(dist, dtype=np.float64).reshape(n, n).copy(),
+            np.frombuffer(tt, dtype=np.float64).reshape(shape).copy(),
+            np.frombuffer(ef, dtype=np.float64).reshape(shape).copy())
 
 
 def spread_out(points, k: int, seed: int = 0):
@@ -202,6 +246,8 @@ def main(argv=None):
                         "when the file has fewer")
     p.add_argument("--stations-file", default=None)
     p.add_argument("--jobs", type=int, default=1, help="processes for the per-slot path searches")
+    p.add_argument("--backend", choices=["auto", "rust", "python"], default="auto",
+                   help="path searches in Rust (threads) or networkx; auto = Rust when built")
     p.add_argument("--visit", type=int, default=15, help="visit order length in the map")
     p.add_argument("--depot", default=None, help="'x,y' in net coordinates (default: centre)")
     p.add_argument("--seed", type=int, default=0)
@@ -245,7 +291,7 @@ def main(argv=None):
 
     day_speeds = [read_edgedata(path, edges) for path in args.days]
     dist, tt, ef = build_tables(edges, junctions, day_speeds, node_j, CITY_PARAMS["speed"],
-                                jobs=args.jobs)
+                                jobs=args.jobs, backend=args.backend)
     net = RoadNetwork(dist=dist, tt=tt, ef=ef, names=names)
     net.save(args.out + ".npz")
     spec = make_map(junctions, node_j, names, kinds, args.visit, args.seed)

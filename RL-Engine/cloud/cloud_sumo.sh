@@ -6,6 +6,7 @@
 # launched with shutdown behaviour = terminate). Use an x86 instance (SUMO wheels).
 BUCKET=$1
 RUN=$2
+PREV=$3                                   # optional: earlier run whose out/ has the network
 export HOME=/root
 export PATH=/usr/local/bin:/root/.local/bin:$PATH
 S3=s3://$BUCKET/$RUN
@@ -16,9 +17,10 @@ shutdown -h +300 "hard time limit"          # failsafe: terminate after 5 h no m
 status() { echo "$(date -u +%H:%M:%S) $*" | tee -a /opt/status.txt; aws s3 cp /opt/status.txt $S3/status.txt --quiet; }
 SYNC_PID=""
 finish() {
-  [ -n "$SYNC_PID" ] && kill $SYNC_PID 2>/dev/null || true
+  set +e; trap - ERR
+  [ -n "$SYNC_PID" ] && kill $SYNC_PID 2>/dev/null
   status "uploading results"
-  cd /opt/RL-Engine
+  cd /opt/RL-Engine 2>/dev/null || cd /opt
   gzip -kf traffic/delhi.day*.edgedata.xml 2>/dev/null || true
   for f in traffic/delhi.net.xml traffic/delhi.stations.json traffic/delhi.day*.edgedata.xml.gz \
            examples/delhi_map.json examples/delhi_map.npz; do
@@ -69,11 +71,16 @@ SYNC_PID=$!
 # extract (~215 MB, pyosmium), so no Overpass server is needed (they answered
 # HTTP 504 even for 4 km tiles); Overpass 3x3 tiles remain the fallback
 PBF="https://download.geofabrik.de/asia/india/northern-zone/northern-zone-latest.osm.pbf"
+if [ -n "$PREV" ] && aws s3 cp s3://$BUCKET/$PREV/out/traffic/delhi.net.xml traffic/delhi.net.xml --quiet \
+   && aws s3 cp s3://$BUCKET/$PREV/out/traffic/delhi.stations.json traffic/delhi.stations.json --quiet; then
+  status "network: reused from $PREV ($(du -h traffic/delhi.net.xml | cut -f1), $(python -c "import json;print(len(json.load(open('traffic/delhi.stations.json'))))") stations)"
+else
 status "OSM: Geofabrik extract -> Delhi box (fallback: Overpass tiles) + netconvert"
 python -u traffic/build_network.py --bbox $BBOX --pbf $PBF --tiles 3 --out traffic/delhi > /opt/logs/build_network.txt 2>&1 \
   || { status "FAILED: $(grep -E 'failed|Error' /opt/logs/build_network.txt | tail -1 | head -c 160)"; finish "osm/netconvert failed"; }
 status "OSM: $(grep -E '^merged' /opt/logs/build_network.txt | head -c 110), $(du -h traffic/delhi.osm.xml | cut -f1)"
 status "network: $(tail -1 /opt/logs/build_network.txt | head -c 100)"
+fi
 
 status "simulating $DAYS traffic days in parallel"
 python -u traffic/simulate_day.py --net traffic/delhi.net.xml --days $DAYS --out traffic/delhi \

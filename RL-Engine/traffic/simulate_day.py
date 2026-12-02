@@ -51,6 +51,9 @@ def tools_dir() -> str:
 
 
 def simulate(net: str, out: str, day: int, peak_trips_per_hour: int) -> str:
+    # absolute paths: randomTrips --validate hands them to duarouter, which resolved the
+    # relative net path from another folder ("delhi.net.xml is not accessible", run 7)
+    net, out = os.path.abspath(net), os.path.abspath(out)
     prof = demand_profile(1000 + day)
     peak = max(prof)
     trips = f"{out}.day{day}.trips.xml"
