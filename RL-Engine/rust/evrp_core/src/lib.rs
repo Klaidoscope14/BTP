@@ -9,7 +9,7 @@
 
 use pyo3::exceptions::{PyKeyError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
+use pyo3::types::{PyBytes, PyDict};
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
@@ -64,6 +64,7 @@ struct Leg {
     battery: f64,
     time: f64,
     objective: f64,
+    arrival: f64,          // reaching the stop (lateness is judged on this)
 }
 
 impl Problem {
@@ -199,7 +200,7 @@ impl Problem {
             }
             let arrival = time + d / self.speed;
             let cost = d * self.dpc + 0.0;
-            let leg_out = Leg { station: None, target, energy: 0.0, battery: battery - e, time: arrival, objective: 0.0 };
+            let leg_out = Leg { station: None, target, energy: 0.0, battery: battery - e, time: arrival, objective: 0.0, arrival };
             return Some(self.arrive(leg, time, cost, arrival, leg_out));
         }
         let nl = self.levels.len();
@@ -225,7 +226,7 @@ impl Problem {
         let d = d1 + d2;
         let cost = d * self.dpc + price * energy;
         let arrival = t_leave + d2 / self.speed;
-        let leg_out = Leg { station: Some(station), target, energy, battery: leave - e2, time: arrival, objective: 0.0 };
+        let leg_out = Leg { station: Some(station), target, energy, battery: leave - e2, time: arrival, objective: 0.0, arrival };
         Some(self.arrive(leg, time, cost, arrival, leg_out))
     }
 
@@ -240,7 +241,7 @@ impl Problem {
             }
             let arrival = time + self.travel_time(node, target, time);
             let cost = d * self.dpc + 0.0;
-            let leg_out = Leg { station: None, target, energy: 0.0, battery: battery - e, time: arrival, objective: 0.0 };
+            let leg_out = Leg { station: None, target, energy: 0.0, battery: battery - e, time: arrival, objective: 0.0, arrival };
             return Some(self.arrive(leg, time, cost, arrival, leg_out));
         }
         let nl = self.levels.len();
@@ -266,7 +267,7 @@ impl Problem {
         let arrival = t_leave + self.travel_time(s_glob, target, t_leave);
         let d = d1 + d2;
         let cost = d * self.dpc + price * energy;
-        let leg_out = Leg { station: Some(station), target, energy, battery: leave - e2, time: arrival, objective: 0.0 };
+        let leg_out = Leg { station: Some(station), target, energy, battery: leave - e2, time: arrival, objective: 0.0, arrival };
         Some(self.arrive(leg, time, cost, arrival, leg_out))
     }
 
@@ -323,10 +324,13 @@ impl<'a> Search<'a> {
         } else {
             self.p.leg_energy(self.p.fmin[node * self.p.n + target], leg) + self.p.e_suffix[leg]
         };
-        let mut lb = cost + d * self.p.dpc + (energy - battery).max(0.0) * self.p.p_min;
+        let missing = (energy - battery).max(0.0);
+        let mut lb = cost + d * self.p.dpc + missing * self.p.p_min;
         if self.p.lam != 0.0 {
             let t0 = if self.p.net { self.p.tmin[node * self.p.n + target] } else { d0 / self.p.speed };
-            lb += self.p.lam * (t0 + self.p.service_at(leg) + self.p.t_suffix[leg]);
+            // the missing energy must be charged, at no more than full power
+            lb += self.p.lam * (t0 + self.p.service_at(leg) + self.p.t_suffix[leg]
+                                + missing / self.p.charge_rate);
         }
         lb
     }
@@ -393,18 +397,28 @@ fn get<'py, T: FromPyObjectOwned<'py>>(d: &Bound<'py, PyDict>, key: &str) -> PyR
         .map_err(Into::into)
 }
 
-/// solve(problem: dict) -> (cost, actions, proven, nodes, seconds)
-///
-/// `problem` holds the route and the start state; see utils/optimal_solver.py
-/// (`_rust_problem`) for how it is built from an EVRPEnv.
-#[pyfunction]
-fn solve(problem: &Bound<'_, PyDict>) -> PyResult<(f64, Vec<usize>, bool, u64, f64)> {
+/// A float array: a list of floats, or the raw bytes of a float64 array
+/// (`np.ascontiguousarray(a, np.float64).tobytes()`), which skips building a
+/// Python list for the large traffic tables.
+fn get_f64s(d: &Bound<'_, PyDict>, key: &str) -> PyResult<Vec<f64>> {
+    let item = d.get_item(key)?.ok_or_else(|| PyKeyError::new_err(key.to_string()))?;
+    if let Ok(b) = item.cast::<PyBytes>() {
+        let raw = b.as_bytes();
+        if raw.len() % 8 != 0 {
+            return Err(PyValueError::new_err(format!("{key}: byte length is not a multiple of 8")));
+        }
+        return Ok(raw.chunks_exact(8).map(|c| f64::from_ne_bytes(c.try_into().unwrap())).collect());
+    }
+    item.extract::<Vec<f64>>().map_err(Into::into)
+}
+
+fn problem_from_dict(problem: &Bound<'_, PyDict>) -> PyResult<Problem> {
     let p = Problem {
         n: get(problem, "n")?,
-        dist: get(problem, "dist")?,
+        dist: get_f64s(problem, "dist")?,
         seq: get(problem, "seq")?,
         stations: get(problem, "stations")?,
-        prices: get(problem, "prices")?,
+        prices: get_f64s(problem, "prices")?,
         levels: get(problem, "levels")?,
         cap: get(problem, "cap")?,
         cons: get(problem, "cons")?,
@@ -420,7 +434,7 @@ fn solve(problem: &Bound<'_, PyDict>) -> PyResult<(f64, Vec<usize>, bool, u64, f
         late_per_hour: get(problem, "late_per_hour")?,
         service: get(problem, "service")?,
         clamp: get(problem, "clamp")?,
-        e_station_to_end: get(problem, "e_station_to_end")?,
+        e_station_to_end: get_f64s(problem, "e_station_to_end")?,
         e_suffix: get(problem, "e_suffix")?,
         taper: get(problem, "taper")?,
         knee: get(problem, "knee")?,
@@ -429,11 +443,11 @@ fn solve(problem: &Bound<'_, PyDict>) -> PyResult<(f64, Vec<usize>, bool, u64, f
         net: get(problem, "net")?,
         slot_h: get(problem, "slot_h")?,
         nslots: get(problem, "nslots")?,
-        tt: get(problem, "tt")?,
-        ef: get(problem, "ef")?,
-        fmax: get(problem, "fmax")?,
-        fmin: get(problem, "fmin")?,
-        tmin: get(problem, "tmin")?,
+        tt: get_f64s(problem, "tt")?,
+        ef: get_f64s(problem, "ef")?,
+        fmax: get_f64s(problem, "fmax")?,
+        fmin: get_f64s(problem, "fmin")?,
+        tmin: get_f64s(problem, "tmin")?,
         lam: get(problem, "lam")?,
         t_suffix: get(problem, "t_suffix")?,
     };
@@ -453,12 +467,34 @@ fn solve(problem: &Bound<'_, PyDict>) -> PyResult<(f64, Vec<usize>, bool, u64, f
     {
         return Err(PyValueError::new_err("inconsistent problem sizes"));
     }
+    Ok(p)
+}
+
+/// solve(problem: dict) -> (cost, actions, proven, nodes, seconds)
+///
+/// `problem` holds the route and the start state; see utils/optimal_solver.py
+/// (`_rust_problem`) for how it is built from an EVRPEnv. Optional keys
+/// "incumbent_cost" and "incumbent_actions": a known feasible plan and its
+/// cost, used as the first best-so-far (the search proves it optimal or finds
+/// a cheaper plan).
+#[pyfunction]
+fn solve(problem: &Bound<'_, PyDict>) -> PyResult<(f64, Vec<usize>, bool, u64, f64)> {
+    let p = problem_from_dict(problem)?;
+    let n_legs = p.seq.len();
     let node: usize = get(problem, "node")?;
     let battery: f64 = get(problem, "battery")?;
     let time: f64 = get(problem, "time")?;
     let leg: usize = get(problem, "leg")?;
     let time_limit: f64 = get(problem, "time_limit")?;
     let max_nodes: Option<u64> = get(problem, "max_nodes")?;
+    let inc_cost: Option<f64> = match problem.get_item("incumbent_cost")? {
+        Some(v) => v.extract()?,
+        None => None,
+    };
+    let inc_actions: Vec<usize> = match problem.get_item("incumbent_actions")? {
+        Some(v) if !v.is_none() => v.extract()?,
+        _ => Vec::new(),
+    };
 
     // suffix[j] = direct distance seq[j] -> seq[j+1] -> ... -> depot
     let mut suffix = vec![0.0; n_legs + 1];
@@ -469,8 +505,8 @@ fn solve(problem: &Bound<'_, PyDict>) -> PyResult<(f64, Vec<usize>, bool, u64, f
     let mut s = Search {
         p: &p,
         suffix,
-        best_cost: f64::INFINITY,
-        best_actions: Vec::new(),
+        best_cost: inc_cost.unwrap_or(f64::INFINITY),
+        best_actions: if inc_cost.is_some() { inc_actions } else { Vec::new() },
         memo: HashMap::new(),
         path: Vec::new(),
         nodes: 0,
@@ -484,8 +520,95 @@ fn solve(problem: &Bound<'_, PyDict>) -> PyResult<(f64, Vec<usize>, bool, u64, f
     Ok((s.best_cost, s.best_actions, !s.stop, s.nodes, secs))
 }
 
+/// The environment's action mask (`EVRPEnv.action_masks`) for one episode:
+/// built once per reset from the same problem dict as `solve`, then asked
+/// once per step. Same transitions, same floating-point operations as the
+/// Python code, so the masks are identical (tested).
+#[pyclass]
+struct MaskEngine {
+    p: Problem,
+    buf: Vec<(usize, Leg)>,
+}
+
+#[pymethods]
+impl MaskEngine {
+    #[new]
+    fn new(problem: &Bound<'_, PyDict>) -> PyResult<Self> {
+        let p = problem_from_dict(problem)?;
+        let cap = p.n_actions();
+        Ok(MaskEngine { p, buf: Vec::with_capacity(cap) })
+    }
+
+    /// Number of actions on this map: 1 + stations x levels (no padding slots).
+    fn n_actions(&self) -> usize {
+        self.p.n_actions()
+    }
+
+    /// fastest(node, battery, time, leg) -> (action, battery, arrival, target)
+    /// of the safe action that reaches the stop first (ties: lowest action),
+    /// or None: the reference plan behind random time windows.
+    fn fastest(&mut self, node: usize, battery: f64, time: f64, leg: usize)
+        -> Option<(usize, f64, f64, usize)> {
+        if leg >= self.p.seq.len() {
+            return None;
+        }
+        let mut buf = std::mem::take(&mut self.buf);
+        self.p.valid_legs(node, battery, time, leg, &mut buf);
+        let mut best: Option<(usize, f64, f64, usize)> = None;
+        for (a, r) in buf.iter() {
+            if best.map_or(true, |b| r.arrival < b.2) {
+                best = Some((*a, r.battery, r.arrival, r.target));
+            }
+        }
+        self.buf = buf;
+        best
+    }
+
+    /// mask(node, battery, time, leg, deadline) -> list[bool] of n_actions():
+    /// safe actions that reach the stop by `deadline` (latest_arrival + EPS)
+    /// when there are any, else every safe action, else every drivable one,
+    /// else only "go direct" (stranded).
+    fn mask(&mut self, node: usize, battery: f64, time: f64, leg: usize, deadline: f64) -> Vec<bool> {
+        let n = self.p.n_actions();
+        let mut m = vec![false; n];
+        if leg >= self.p.seq.len() {
+            m[0] = true;
+            return m;
+        }
+        let mut buf = std::mem::take(&mut self.buf);
+        self.p.valid_legs(node, battery, time, leg, &mut buf);
+        let mut any = false;
+        for (a, r) in buf.iter() {
+            if r.arrival <= deadline {
+                m[*a] = true;
+                any = true;
+            }
+        }
+        if !any {
+            for (a, _) in buf.iter() {
+                m[*a] = true;
+                any = true;
+            }
+        }
+        self.buf = buf;
+        if !any {
+            for a in 0..n {
+                if self.p.simulate(node, battery, time, leg, a).is_some() {
+                    m[a] = true;
+                    any = true;
+                }
+            }
+        }
+        if !any {
+            m[0] = true;
+        }
+        m
+    }
+}
+
 #[pymodule]
 fn evrp_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(solve, m)?)?;
+    m.add_class::<MaskEngine>()?;
     Ok(())
 }

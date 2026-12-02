@@ -64,31 +64,59 @@ def rust_available() -> bool:
 
 
 def solve_optimal(env, time_limit: float = 60.0, max_nodes: Optional[int] = None,
-                  backend: str = "auto") -> SolveResult:
+                  backend: str = "auto", incumbent=None) -> SolveResult:
     """Optimal plan for the route `env` was last reset to, starting from the
     env's current state. Does not modify the env.
 
     backend: "rust" (rust/evrp_core, same algorithm, much faster), "python"
     (this file, the reference implementation) or "auto" (Rust if it is built,
-    else Python)."""
+    else Python).
+    incumbent: optional (cost, actions) of a known feasible plan from the
+    current state (e.g. plan_cost of a heuristic's plan); the search starts
+    with it as the best-so-far, proves it optimal or finds a cheaper plan."""
     if backend not in ("auto", "rust", "python"):
         raise ValueError("backend must be 'auto', 'rust' or 'python'")
     if backend == "rust" or (backend == "auto" and rust_available()):
-        return _solve_rust(env, time_limit, max_nodes)
-    return _solve_python(env, time_limit, max_nodes)
+        return _solve_rust(env, time_limit, max_nodes, incumbent)
+    return _solve_python(env, time_limit, max_nodes, incumbent)
+
+
+def plan_cost(env, actions) -> Optional[float]:
+    """Objective of driving `actions` from the env's current state (None if
+    the plan runs flat or is too short). Uses env.simulate; the env is not
+    changed."""
+    node, b, t, cost = env.current_node_idx, env.battery, env.time, 0.0
+    legs = range(env.leg_index, len(env.mandatory_sequence))
+    if len(actions) < len(legs):
+        return None
+    for leg, a in zip(legs, actions):
+        r = env.simulate(node, b, t, leg, int(a))
+        if r is None:
+            return None
+        cost += leg_objective(r)
+        node, b, t = r.target, r.battery, r.time
+    return cost
+
+
+def _f64(a) -> bytes:
+    """A float array as raw float64 bytes (Rust reads them without building a
+    Python list; values identical to .tolist())."""
+    import numpy as np
+    return np.ascontiguousarray(a, dtype=np.float64).tobytes()
 
 
 def _rust_problem(env, time_limit, max_nodes) -> dict:
-    """Everything the Rust solver needs, as plain Python lists/floats.
+    """Everything the Rust solver (and the Rust action mask) needs: scalars and
+    small lists as Python values, the large arrays as float64 bytes.
     float32 map data is widened exactly as World.dist / price_at return it."""
     import numpy as np
     w = env.world
     return {
         "n": int(w.num_nodes),
-        "dist": np.asarray(w.distance_matrix, dtype=np.float64).ravel().tolist(),
+        "dist": _f64(w.distance_matrix),
         "seq": [int(x) for x in env.mandatory_sequence],
         "stations": [int(s.index) for s in w.stations],
-        "prices": np.asarray(w.price_schedule, dtype=np.float64).ravel().tolist(),
+        "prices": _f64(w.price_schedule),
         "levels": [float(l) for l in env.charge_levels],
         "cap": float(w.battery_capacity),
         "cons": float(w.consumption_per_dist),
@@ -106,7 +134,7 @@ def _rust_problem(env, time_limit, max_nodes) -> dict:
         "late_per_hour": float(env.late_penalty_per_hour),
         "service": float(w.service_time),
         "clamp": bool(getattr(env, "clamp_to_finish", False)),
-        "e_station_to_end": np.asarray(env.e_station_to_end, dtype=np.float64).ravel().tolist(),
+        "e_station_to_end": _f64(env.e_station_to_end),
         "e_suffix": ([float(x) for x in env.e_suffix_min] if w.network is not None else
                      [float(env.e_prefix[-1] - env.e_prefix[j + 1])
                       for j in range(len(env.mandatory_sequence))]),
@@ -137,23 +165,24 @@ def _traffic_problem(env) -> dict:
         out.update(net=False, slot_h=0.25, nslots=0, tt=[], ef=[], fmax=[], fmin=[], tmin=[])
     else:
         out.update(net=True, slot_h=float(net.slot_hours), nslots=int(net.slots),
-                   tt=np.asarray(net.tt[net.day], dtype=np.float64).ravel().tolist(),
-                   ef=np.asarray(net.ef[net.day], dtype=np.float64).ravel().tolist(),
-                   fmax=net.fmax.ravel().tolist(), fmin=net.emin_dist.ravel().tolist(),
-                   tmin=net.tmin.ravel().tolist())
+                   tt=_f64(net.tt[net.day]), ef=_f64(net.ef[net.day]),
+                   fmax=_f64(net.fmax), fmin=_f64(net.emin_dist), tmin=_f64(net.tmin))
     return out
 
 
-def _solve_rust(env, time_limit, max_nodes) -> SolveResult:
+def _solve_rust(env, time_limit, max_nodes, incumbent=None) -> SolveResult:
     import evrp_core
-    cost, actions, proven, nodes, seconds = evrp_core.solve(
-        _rust_problem(env, time_limit, max_nodes))
+    prob = _rust_problem(env, time_limit, max_nodes)
+    if incumbent is not None:
+        prob["incumbent_cost"] = float(incumbent[0])
+        prob["incumbent_actions"] = [int(a) for a in incumbent[1]]
+    cost, actions, proven, nodes, seconds = evrp_core.solve(prob)
     return SolveResult(cost=cost, actions=list(actions), proven=proven,
                        nodes=nodes, seconds=seconds)
 
 
 def _solve_python(env, time_limit: float = 60.0,
-                  max_nodes: Optional[int] = None) -> SolveResult:
+                  max_nodes: Optional[int] = None, incumbent=None) -> SolveResult:
     """Reference implementation (pure Python)."""
     w = env.world
     seq = env.mandatory_sequence
@@ -183,13 +212,17 @@ def _solve_python(env, time_limit: float = 60.0,
         else:       # road traffic: least energy over the day (Track 4)
             energy = (env.leg_energy(w.min_energy_dist(node, seq[leg]), leg)
                       + env.e_suffix_min[leg])
-        lb = cost + d * dpc + max(0.0, energy - battery) * p_min
-        if env.time_cost:   # cost of time: fastest possible rest of the route
+        missing = max(0.0, energy - battery)
+        lb = cost + d * dpc + missing * p_min
+        if env.time_cost:   # cost of time: fastest possible rest of the route, plus
+            # charging the missing energy at no more than full power
             lb += env.time_cost * (w.min_travel_time(node, seq[leg]) + env.service(leg)
-                                   + env.t_suffix_min[leg])
+                                   + env.t_suffix_min[leg] + missing / w.charge_rate)
         return lb
 
     best = SolveResult(float("inf"))
+    if incumbent is not None:
+        best.cost, best.actions = float(incumbent[0]), [int(a) for a in incumbent[1]]
     memo = {}
     path: List[int] = []
     start = _time.perf_counter()

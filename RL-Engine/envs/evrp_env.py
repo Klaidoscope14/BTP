@@ -206,8 +206,15 @@ class EVRPEnv(gym.Env):
         time_cost_per_hour: float = 0.0,
         lambda_range: Optional[Tuple[float, float]] = None,
         lambda_obs: bool = False,
+        mask_backend: str = "auto",
     ):
         super().__init__()
+        # action mask: "rust" (rust/evrp_core MaskEngine, same masks, much
+        # faster under traffic), "python" (reference) or "auto" (Rust if built)
+        if mask_backend not in ("auto", "rust", "python"):
+            raise ValueError("mask_backend must be 'auto', 'rust' or 'python'")
+        self.mask_backend = mask_backend
+        self._mask_engine = None
 
         if fixed_world is not None:
             num_customers = fixed_world.num_customers
@@ -459,6 +466,23 @@ class EVRPEnv(gym.Env):
         self._set_windows(rng)
         return self._get_obs(), {}
 
+    def _build_mask_engine(self):
+        """Rust action mask for this episode (None: use the Python one)."""
+        if self.mask_backend == "python":
+            return None
+        try:
+            import evrp_core
+            from utils.optimal_solver import _rust_problem
+        except ImportError:
+            if self.mask_backend == "rust":
+                raise
+            return None
+        if not hasattr(evrp_core, "MaskEngine"):
+            if self.mask_backend == "rust":
+                raise ImportError("evrp_core has no MaskEngine: rebuild rust/evrp_core")
+            return None
+        return evrp_core.MaskEngine(_rust_problem(self, 0.0, None))
+
     # ------------------------------------------------------------------ #
     # Whole-route tables (the full graph and the full visit order are known)
     # ------------------------------------------------------------------ #
@@ -505,6 +529,10 @@ class EVRPEnv(gym.Env):
             self.e_station_to_end = np.array(
                 [[self.leg_energy_max(s, b, j) + (self.e_prefix[-1] - self.e_prefix[j + 1])
                   for s in st] for j, b in enumerate(seq)])
+            # worst-case energy from the start of leg j to station s: fixed for
+            # the episode, used by the observation's price view
+            self.e_to_station_max = np.array(
+                [[self.leg_energy_max(a, s, j) for s in st] for j, a in enumerate(starts)])
         # solver lower bounds (Track 4): least energy and fastest time over
         # the day for the direct rest of the route after leg j
         if w.network is not None or self.time_cost:
@@ -630,10 +658,8 @@ class EVRPEnv(gym.Env):
             energy = ((self.e_prefix[j0:n_legs] - self.e_prefix[j0])[:, None]
                       + self.to_station[j0:] * np.asarray(self.leg_rate[j0:n_legs])[:, None])
         else:
-            st = [s.index for s in w.stations]
             energy = ((self.e_prefix[j0:n_legs] - self.e_prefix[j0])[:, None]
-                      + np.array([[self.leg_energy_max(self.leg_start[j], s, j) for s in st]
-                                  for j in range(j0, n_legs)]))
+                      + self.e_to_station_max[j0:n_legs])
         ok = energy <= self.battery + EPS
         reach = np.where(ok, prices, np.inf)
         jr = reach.argmin(axis=0)
@@ -666,6 +692,10 @@ class EVRPEnv(gym.Env):
         n = len(self.mandatory_sequence)
         self.tw_earliest = [0.0] * n
         self.tw_latest = [float("inf")] * n
+        # the mask engine reads arrivals and batteries only, which windows do
+        # not change, so it is built once here and also drives the reference
+        # plan of random windows
+        self._mask_engine = self._build_mask_engine()
         mode = self.time_windows
         if mode == "map" and w.has_windows:
             for j, ci in enumerate(w.visit_order):
@@ -683,15 +713,22 @@ class EVRPEnv(gym.Env):
         w_service = self.world.service_time
         node, b, t = self.current_node_idx, self.battery, self.time
         for j in range(len(self.mandatory_sequence) - 1):
-            legs = self.valid_legs(node, b, t, j)
-            if not legs:
-                break
-            _, r = min(legs, key=lambda x: x[1].arrival)
-            latest = r.arrival + float(rng.uniform(*self.tw_slack))
+            if self._mask_engine is not None:
+                fast = self._mask_engine.fastest(node, b, t, j)
+                if fast is None:
+                    break
+                _, r_battery, r_arrival, r_target = fast
+            else:
+                legs = self.valid_legs(node, b, t, j)
+                if not legs:
+                    break
+                _, r = min(legs, key=lambda x: x[1].arrival)
+                r_battery, r_arrival, r_target = r.battery, r.arrival, r.target
+            latest = r_arrival + float(rng.uniform(*self.tw_slack))
             earliest = max(self.world.start_time,
                            latest - float(rng.uniform(*self.tw_width)))
             self.tw_earliest[j], self.tw_latest[j] = earliest, latest
-            node, b, t = r.target, r.battery, max(r.arrival, earliest)
+            node, b, t = r_target, r_battery, max(r_arrival, earliest)
             if w_service:
                 t = t + self.service(j)
 
@@ -701,11 +738,11 @@ class EVRPEnv(gym.Env):
         travel times (and the service at the stops on the way)."""
         w = self.world
         out = np.zeros((n_legs - j0, w.num_stations))
+        st = np.array([s.index for s in w.stations])
         t = self.time
         for j in range(j0, n_legs):
             a = self.leg_start[j]
-            for s in range(w.num_stations):
-                out[j - j0, s] = t + w.travel_time(a, w.station_global_index(s), t)
+            out[j - j0] = t + w.network.travel_times(a, st, t)
             t = t + w.travel_time(a, self.mandatory_sequence[j], t) + self.service(j)
         return out
 
@@ -1053,6 +1090,11 @@ class EVRPEnv(gym.Env):
             return mask
 
         args = (self.current_node_idx, self.battery, self.time, self.leg_index)
+        if self._mask_engine is not None:
+            m = self._mask_engine.mask(*args, self.latest_arrival[self.leg_index] + EPS)
+            mask[:len(m)] = m
+            self._mask_cache = mask
+            return mask.copy()
         legs = self.valid_legs(*args)
         deadline = self.latest_arrival[self.leg_index] + EPS
         on_time = [a for a, r in legs if r.arrival <= deadline]

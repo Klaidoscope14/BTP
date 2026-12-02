@@ -269,6 +269,69 @@ def test_build_tables_parallel_and_station_file(tmp_path):
     assert len(names) == 3 and len(set(names)) == 3
 
 
+# ── speed work: Rust mask, vectorised travel times, solver incumbent ───────
+def _speed_env(backend, traffic, seed):
+    from utils.world import CITY_GRID, CITY_TW_OBS_SCALE, random_map_physics
+    kw = dict(lambda_range=(0, 20), lambda_obs=True) if traffic == "synthetic" else {}
+    return EVRPEnv(num_customers=30, grid_size=CITY_GRID, randomize_world=True,
+                   station_range=(3, 8), station_encoder=True, max_stations=12, physics_obs=True,
+                   time_windows="random", tw_prob=0.7, tw_obs_scale=CITY_TW_OBS_SCALE,
+                   visit_range=(10, 20), traffic=traffic, mask_backend=backend, seed=seed,
+                   **{k: list(v) for k, v in CITY_WINDOWS.items()}, **random_map_physics(True), **kw)
+
+
+@pytest.mark.skipif(not rust_available(), reason="rust/evrp_core not built")
+@pytest.mark.parametrize("traffic", ["off", "synthetic"])
+def test_rust_mask_equals_python(traffic):
+    """Same masks, observations, random windows and rewards with the Rust
+    mask engine as with the Python reference."""
+    a, b = _speed_env("python", traffic, 11), _speed_env("rust", traffic, 11)
+    assert a._mask_engine is None and b._mask_engine is not None
+    rng = np.random.default_rng(0)
+    oa, ob = a._get_obs(), b._get_obs()
+    for _ in range(400):
+        ma, mb = a.action_masks(), b.action_masks()
+        assert np.array_equal(ma, mb) and np.array_equal(oa, ob)
+        assert a.tw_latest == b.tw_latest
+        act = int(rng.choice(np.flatnonzero(ma)))
+        oa, ra, da, _, _ = a.step(act)
+        ob, rb, db, _, _ = b.step(act)
+        assert ra == rb and da == db
+        if da:
+            oa, _ = a.reset()
+            ob, _ = b.reset()
+
+
+def test_travel_times_vector_equals_scalar():
+    net = synthetic_network(MAP, days=2, seed=3).with_day(1)
+    st = np.array([s.index for s in MAP.stations])
+    for t in (0.1, 7.9, 9.13, 23.99, 31.5):
+        for a in (0, 3, st[0]):
+            v = net.travel_times(a, st, t)
+            assert [float(x) for x in v] == [net.travel_time(a, int(b), t) for b in st]
+
+
+def test_with_day_shares_tables_without_recomputing():
+    net = synthetic_network(MAP, days=3, seed=1)
+    d2 = net.with_day(2)
+    assert d2.day == 2 and net.day == 0
+    assert d2.tt is net.tt and d2.tmin is net.tmin          # shared, not rebuilt
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_solver_incumbent_and_plan_cost(backend):
+    """An incumbent equal to the optimum keeps the answer and proof and never
+    needs more search; plan_cost replays a plan exactly."""
+    from utils.optimal_solver import plan_cost
+    env = tenv(4, (6, 8), traffic="synthetic", time_cost_per_hour=8.0)
+    env.reset()
+    r = solve_optimal(env, backend=backend)
+    assert r.proven and plan_cost(env, r.actions) == pytest.approx(r.cost, abs=1e-9)
+    r2 = solve_optimal(env, backend=backend, incumbent=(r.cost, r.actions))
+    assert r2.proven and r2.cost == pytest.approx(r.cost) and r2.nodes <= r.nodes
+    assert plan_cost(env, r.actions[:-1]) is None
+
+
 def test_osm_tiles_cover_the_box_and_merge_drops_duplicates(tmp_path):
     """Tiled download pieces: tiles cover the bbox exactly; merging keeps one
     copy of every node/way id and writes nodes before ways."""

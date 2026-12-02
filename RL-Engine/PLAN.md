@@ -1073,6 +1073,45 @@ Plan, best gain for the effort first:
 Steps 1 and 7 of the bug-fix plan overlap; steps 2–4 reuse the existing Rust
 crate.
 
+### Done (2 Dec 2026)
+Measured with `benchmarks/speed_check.py` (random city maps, validation seeds;
+`outputs/speed/before.json`, `after2.json`), 8-core Apple laptop:
+
+| | Before | After |
+|---|---|---|
+| Env step, synthetic traffic + λ input | 1.20 ms (830/s) | **0.61 ms (1,650/s)** |
+| Env step, no traffic | 0.34 ms (2,950/s) | **0.17 ms (5,800/s)** |
+| Action mask, traffic | 0.29 ms | **0.004 ms** (70×) |
+| Action mask, no traffic | 0.14 ms | **0.003 ms** |
+| Solver, λ = 10, 6 routes of 14–16 stops | 388k nodes, 0.71 s | **207k nodes, 0.41 s** |
+| Solver, λ = 0 | 8,534 nodes | 8,534 nodes (unchanged) |
+
+What changed (every default result is unchanged: masks, observations,
+random windows and rewards were compared step by step against the committed
+code under traffic, λ and windows, and against the Python reference in tests):
+1. `RoadNetwork.with_day` is a shallow copy (no FIFO repair or Floyd–Warshall
+   per episode).
+2. **Rust action mask:** `evrp_core.MaskEngine`, built at each reset from the
+   solver's problem dict (large arrays passed as raw float64 bytes) and asked
+   once per step; `EVRPEnv(mask_backend="auto"|"rust"|"python")`, auto uses
+   Rust when built. Its `fastest()` also gives the reference plan behind
+   random time windows.
+3. Observation: the per-(leg, station) worst-case energy table is computed
+   once per episode; arrival estimates use `RoadNetwork.travel_times`
+   (vectorised over stations, same operation order as the scalar version).
+4. **Solver:** with λ > 0 the bound adds λ × (missing energy ÷ full charging
+   power), a valid lower bound on charging time (Python and Rust identical,
+   so node counts still match); optional `incumbent=(cost, actions)` starts the
+   search from a known plan (`plan_cost` evaluates one).
+5. Tests: Rust mask = Python mask (with and without traffic), vector travel
+   times = scalar, `with_day` shares tables, incumbent keeps the optimum and
+   needs no more nodes.
+
+Next on this plan: the synthetic network built per episode on random maps is
+now about half of a traffic step (~9 ms per reset: FIFO repair and shortest
+paths), then step 4 above (batched Rust environment, removing the pipe
+traffic of SubprocVecEnv), then ONNX inference.
+
 ## Performance (Track 1)
 Measured with `benchmarks/profile_engine.py` on an 8-core Apple laptop
 (report in `outputs/profile/`):

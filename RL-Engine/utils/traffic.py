@@ -22,8 +22,9 @@ episode uses one (World.with_day).
 
 from __future__ import annotations
 
+import copy
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Optional, Sequence
 
 import numpy as np
@@ -75,7 +76,11 @@ class RoadNetwork:
     def with_day(self, day: int) -> "RoadNetwork":
         if not 0 <= day < self.days:
             raise ValueError(f"day {day} out of range 0..{self.days - 1}")
-        out = replace(self, day=int(day))
+        # a shallow copy shares the (already repaired) tables and bounds;
+        # dataclasses.replace would re-run __post_init__ (FIFO repair and three
+        # Floyd-Warshall closures) on every episode for nothing
+        out = copy.copy(self)
+        out.day = int(day)
         return out
 
     def _interp(self, table: np.ndarray, a: int, b: int, t: float) -> float:
@@ -91,6 +96,17 @@ class RoadNetwork:
         if a == b:
             return 0.0
         return self._interp(self.tt, a, b, t)
+
+    def travel_times(self, a: int, bs: np.ndarray, t: float) -> np.ndarray:
+        """travel_time(a, b, t) for every b in `bs` at once: the same formula
+        and operation order as _interp, so the values are identical."""
+        x = (t % 24.0) / self.slot_hours - 0.5
+        i = math.floor(x)
+        f = x - i
+        i0 = i % self.slots
+        i1 = (i + 1) % self.slots
+        out = self.tt[self.day, i0, a, bs] * (1.0 - f) + self.tt[self.day, i1, a, bs] * f
+        return np.where(bs == a, 0.0, out)
 
     def energy_factor(self, a: int, b: int, t: float) -> float:
         if a == b:
