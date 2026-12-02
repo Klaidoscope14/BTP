@@ -247,6 +247,28 @@ def test_build_tables_from_sumo_outputs(tmp_path):
     assert not info.get("dead")
 
 
+def test_build_tables_parallel_and_station_file(tmp_path):
+    """--jobs gives the same tables as one process; a long station file is
+    cut to --stations well-spread stations with unique names."""
+    import json as _json
+    from traffic.build_tables import main
+    net, days = _tiny_sumo(tmp_path)
+    sf = tmp_path / "stations.json"
+    sf.write_text(_json.dumps([{"name": "Tata Power", "x": 2000 * (k % 4), "y": 2000 * (k // 4)}
+                               for k in range(10)]))
+    outs = []
+    for jobs in (1, 2):
+        out = str(tmp_path / f"city{jobs}")
+        main(["--net", net, "--days", *days, "--customers", "4", "--stations", "3",
+              "--stations-file", str(sf), "--visit", "3", "--out", out, "--jobs", str(jobs)])
+        outs.append(out)
+    a, b = (np.load(o + ".npz", allow_pickle=True) for o in outs)
+    assert np.array_equal(a["tt"], b["tt"]) and np.array_equal(a["ef"], b["ef"])
+    w = load_world(outs[0] + ".json")
+    names = [s.name for s in w.stations]
+    assert len(names) == 3 and len(set(names)) == 3
+
+
 # ── Track 5: density benchmark ─────────────────────────────────────────────
 def test_density_benchmark_smoke(tmp_path):
     from benchmarks import density

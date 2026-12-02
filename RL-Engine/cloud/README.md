@@ -5,12 +5,21 @@ The instance installs everything (including the Rust exact solver), runs the tes
 trains, evaluates, uploads results to S3 and **terminates itself** (with a hard
 time limit as a failsafe).
 
-Two job scripts:
+Three job scripts:
 - `cloud_jobs.sh`: trains the `JOBS` table, then evaluates each model on the
   validation routes (for choosing) and on the test routes with the exact optimum
-  (for reporting), and writes `logs/summary.txt`.
+  (for reporting), runs the density benchmark, and writes `logs/summary.txt`.
+  Since run 6 the models come in families (`CITY_MODELS`, `TRAFFIC_MODELS`), each
+  with its own evaluation sets (city routes; synthetic traffic at several λ).
 - `cloud_eval.sh`: evaluation only, for models that already exist (put them in
   the bundle and list them in its `MODELS` table); writes `logs/test_summary.txt`.
+- `cloud_sumo.sh`: Track 4 phase 4, the New Delhi traffic pipeline: downloads
+  the OSM roads and charging stations (Overpass), `build_network.py` →
+  `simulate_day.py` (6 days in parallel) → `build_tables.py --jobs <cores>`, a
+  sanity check, and uploads `examples/delhi_map.{json,npz}` and the SUMO outputs
+  to `s3://BUCKET/RUN/out/`. Run it on an **x86** instance (c7i), since the SUMO
+  wheels are x86-first; use the x86 AMI (`al2023-ami-kernel-default-x86_64`) and
+  replace `cloud_jobs.sh` with `cloud_sumo.sh` in the user-data.
 
 ## One-time setup (already done for `btp-evrp-runs-65b699` in ap-south-1)
 - a private S3 bucket (public access blocked)
@@ -60,7 +69,16 @@ Run 3 (evaluation only, `cloud_eval.sh`): 6 models × 8 test sets with the exact
 optimum on c8g.24xlarge, about 3 min in total including setup (2 min of it
 installing Python packages and building the Rust solver).
 
-Both scripts build the Rust solver on the instance (rustup + `uv pip install
+Run 6 (2 Dec 2026, Tracks 3–5): 5 models × 2M steps (v7 with one-day windows ×2
+seeds, v8 on synthetic traffic with λ as an input ×2 seeds, a fixed-λ control),
+evaluation of two model families and the full density run, on c8g.48xlarge; plus
+`cloud_sumo.sh` for New Delhi on c7i.16xlarge (run id `run6sumo`). Results:
+`models/experiments/cloud_run6_logs/summary.txt` and `PLAN.md`.
+
+Synthetic traffic makes the environment ~3× slower per step (≈700–900 vs
+≈2,300 steps/s per env), so allow more time for traffic models.
+
+The training scripts build the Rust solver on the instance (rustup + `uv pip install
 ./rust/evrp_core`) and pass `--solver-backend rust`, so a failed build stops
 the run instead of silently falling back to the slow Python solver.
 

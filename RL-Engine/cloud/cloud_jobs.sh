@@ -10,7 +10,7 @@ export PATH=/usr/local/bin:/root/.local/bin:/root/.cargo/bin:$PATH
 S3=s3://$BUCKET/$RUN
 LOG=/opt/run.log
 exec > >(tee -a $LOG) 2>&1
-shutdown -h +180 "hard time limit"          # failsafe: terminate after 3 h no matter what
+shutdown -h +300 "hard time limit"          # failsafe: terminate after 5 h no matter what
 
 status() { echo "$(date -u +%H:%M:%S) $*" | tee -a /opt/status.txt; aws s3 cp /opt/status.txt $S3/status.txt --quiet; }
 SYNC_PID=""
@@ -29,28 +29,39 @@ finish() {
 trap 'finish "script error at line $LINENO"' ERR
 set -e
 
-# Run 5 (Track 3: v7 in realistic city units). Earlier batches: see git history
-# (run 1 = v5 seed check, run 2 = station encoder variants, run 4 = Track 2 controls).
+# Run 6 (Track 3 retrain with one-day windows = v7w; Track 4 = v8 on synthetic
+# traffic with lambda as an input; Track 5 = full density run). Earlier batches:
+# see git history (run 1 = v5 seed check, run 2 = encoder variants, run 4 = Track 2
+# controls, run 5 = v7).
 COMMON="--map examples/city_large_map.json --steps 2000000 --tw-prob 0.5 --envs 8 --subproc --city"
 CUR="--curriculum 10,20,30"
-ENC="--station-encoder --max-stations 12 --station-range 3,10 --encoder deepsets"
+ENC="--station-encoder --max-stations 12 --station-range 3,10 --encoder deepsets --map-mix 0.5"
+TRAF="--traffic synthetic --traffic-days 4"
 declare -A JOBS=(
-  [v7_s1]="$CUR $ENC --physics-obs --map-mix 0.5 --seed 1"     # v7: physics inputs, city + random city maps
-  [v7_s2]="$CUR $ENC --physics-obs --map-mix 0.5 --seed 2"
-  [v7_known_s1]="$CUR $ENC --physics-obs --map-mix 0 --seed 1" # v7 on the known city map only
-  [v6city_s1]="$CUR $ENC --map-mix 0.5 --seed 1"               # control: city training, no physics inputs
+  [v7w_s1]="$CUR $ENC --physics-obs --seed 1"                         # v7 + one-day delivery windows
+  [v7w_s2]="$CUR $ENC --physics-obs --seed 2"
+  [v8_s1]="$CUR $ENC --physics-obs $TRAF --lambda-range 0,20 --seed 1" # v8: traffic + lambda input
+  [v8_s2]="$CUR $ENC --physics-obs $TRAF --lambda-range 0,20 --seed 2"
+  [v8_lam10_s1]="$CUR $ENC --physics-obs $TRAF --time-cost 10 --seed 1" # control: one fixed lambda
 )
-# evaluated too, not trained: v6 as shipped (zero-shot on the city scale)
+# model families -> which evaluation sets they get. Not trained here: v7_s2 (run 5,
+# before the one-day windows) for the before/after comparison.
+CITY_MODELS="v7w_s1 v7w_s2 v7_s2"
+TRAFFIC_MODELS="v8_s1 v8_s2 v8_lam10_s1 v7w_s1"   # v7w_s1 = no traffic inputs (zero-shot)
 declare -A EVAL_ONLY=(
-  [v6]=models/saved_weights
+  [v7_s2]=models/experiments/v7_s2
 )
-# evaluation sets: map lo hi episodes tw-prob (city routes need >= ~15 stops to charge)
-SETS=("city_large_map.json 15 20 100 0" "city_large_map.json 15 20 100 1"
-      "city_large_map.json 25 30 50 0" "city_large_map.json 25 30 50 1")
-SET_NAMES="15-20 | 15-20+TW | 25-30 | 25-30+TW"
+# city sets (no traffic): map lo hi episodes tw-prob; --city = one-day windows for every model
+CITY_SETS=("15 20 100 0" "15 20 100 1" "25 30 50 0" "25 30 50 1")
+CITY_NAMES="15-20 | 15-20+TW | 25-30 | 25-30+TW"
+# traffic sets: lo hi episodes tw-prob lambda
+TRAF_SETS=("20 25 50 0 0" "20 25 50 0 5" "20 25 50 0 10" "20 25 50 0 20" "20 25 50 1 10")
+TRAF_NAMES="l=0 | l=5 | l=10 | l=20 | l=10+TW"
 # random city maps (40 customers, routes of 20) with unseen station counts
 GEN=(4 6 8 12)
 GEN_ARGS="--city --nc 40 --nv 20 --episodes 50"
+GEN_TRAF=(4 8 12)
+GEN_TRAF_ARGS="--city --nc 40 --nv 20 --episodes 50 $TRAF --time-cost 10"
 OMP_TRAIN=12
 
 status "setup: installing python, rust + packages"
@@ -84,59 +95,88 @@ for name in "${!JOBS[@]}"; do
 done
 
 # val_*: validation routes (choose); test_* / gen_*: test routes with the exact optimum (report)
-status "evaluating"
+status "evaluating + density"
 OPT="--optimal --solver-backend rust --optimal-time 300"
 declare -A MODELS=()
 for name in "${!JOBS[@]}"; do MODELS[$name]=models/experiments/$name; done
 for name in "${!EVAL_ONLY[@]}"; do MODELS[$name]=${EVAL_ONLY[$name]}; done
+margs() { echo "--model ${MODELS[$1]}/ppo_evrp_final.zip --norm ${MODELS[$1]}/vec_normalize.pkl --jobs 4"; }
+ok() { [ -f ${MODELS[$1]}/ppo_evrp_final.zip ]; }
 set +e
 PIDS=""
-for name in "${!MODELS[@]}"; do
-  D=${MODELS[$name]}
-  [ -f $D/ppo_evrp_final.zip ] || continue
-  M="--model $D/ppo_evrp_final.zip --norm $D/vec_normalize.pkl --jobs 4"
+run() { OMP_NUM_THREADS=1 .venv/bin/python "$@" & PIDS="$PIDS $!"; }
+MAP="--map examples/city_large_map.json --random-orders --city"
+for name in $CITY_MODELS; do
+  ok $name || continue
   for i in 0 1 2 3; do
-    read m lo hi n tw <<< "${SETS[$i]}"
-    S="--map examples/$m --random-orders --episodes $n --min-visit $lo --max-visit $hi --tw-prob $tw"
-    OMP_NUM_THREADS=1 .venv/bin/python evaluate.py $M $S --validation > /opt/logs/val_${name}_$i.txt 2>&1 &
-    PIDS="$PIDS $!"
-    OMP_NUM_THREADS=1 .venv/bin/python evaluate.py $M $S $OPT > /opt/logs/test_${name}_$i.txt 2>&1 &
-    PIDS="$PIDS $!"
+    read lo hi n tw <<< "${CITY_SETS[$i]}"
+    S="$MAP --episodes $n --min-visit $lo --max-visit $hi --tw-prob $tw"
+    [ -n "${JOBS[$name]}" ] && run evaluate.py $(margs $name) $S --validation > /opt/logs/val_city_${name}_$i.txt 2>&1
+    run evaluate.py $(margs $name) $S $OPT > /opt/logs/test_city_${name}_$i.txt 2>&1
   done
   for ns in "${GEN[@]}"; do
-    grep -q '"station_encoder": true' $D/train_config.json || [ "$ns" = 6 ] || continue   # fixed-slot models: 6 stations only
-    OMP_NUM_THREADS=1 .venv/bin/python evaluate.py $M $GEN_ARGS --ns $ns $OPT \
-        > /opt/logs/gen_${name}_$ns.txt 2>&1 &
-    PIDS="$PIDS $!"
+    run evaluate.py $(margs $name) $GEN_ARGS --ns $ns $OPT > /opt/logs/gen_city_${name}_$ns.txt 2>&1
   done
 done
-for p in $PIDS; do wait $p; done
+for name in $TRAFFIC_MODELS; do
+  ok $name || continue
+  for i in 0 1 2 3 4; do
+    read lo hi n tw lam <<< "${TRAF_SETS[$i]}"
+    S="$MAP $TRAF --time-cost $lam --episodes $n --min-visit $lo --max-visit $hi --tw-prob $tw"
+    [[ $name == v8* ]] && run evaluate.py $(margs $name) $S --validation > /opt/logs/val_traf_${name}_$i.txt 2>&1
+    run evaluate.py $(margs $name) $S $OPT > /opt/logs/test_traf_${name}_$i.txt 2>&1
+  done
+  for ns in "${GEN_TRAF[@]}"; do
+    run evaluate.py $(margs $name) $GEN_TRAF_ARGS --ns $ns $OPT > /opt/logs/gen_traf_${name}_$ns.txt 2>&1
+  done
+done
+# Track 5: full density run (map size x stations, 30 routes of 15 stops per cell)
+DEN="benchmarks/density.py --city --half-sizes 8,12,18 --stations 3,6,12 --visit 15 --episodes 30 --jobs 9 --optimal-time 300 --solver-backend rust"
+if ok v7w_s1; then
+  M="--model ${MODELS[v7w_s1]}/ppo_evrp_final.zip --norm ${MODELS[v7w_s1]}/vec_normalize.pkl"
+  run $DEN $M --tw-prob 0 --out /opt/logs/density_v7w > /opt/logs/density_v7w.txt 2>&1
+  run $DEN $M --tw-prob 1 --out /opt/logs/density_v7w_tw > /opt/logs/density_v7w_tw.txt 2>&1
+fi
+if ok v8_s1; then
+  M="--model ${MODELS[v8_s1]}/ppo_evrp_final.zip --norm ${MODELS[v8_s1]}/vec_normalize.pkl"
+  run $DEN $M --tw-prob 0 $TRAF --time-cost 10 --out /opt/logs/density_v8_traffic > /opt/logs/density_v8_traffic.txt 2>&1
+fi
+for p in $PIDS; do wait $p || true; done   # a failed evaluation must not end the run early
 set -e
 
-cell() {  # file method -> "cost (gap)"; the gap column exists only where the optimum was run
+cell() {  # file method -> "cost (gap, ctrl gap)"; the gap columns exist only where the optimum was run
   local g=0; grep -q "Gap = extra cost" $1 2>/dev/null && g=1
   grep -m1 "$2" $1 2>/dev/null | awk -v g=$g '{for(i=1;i<=NF;i++) if($i=="$") {c=$(i+1); break}; print c (g ? " ("$(NF-1)", ctrl "$NF")" : "")}'
 }
-{
-  echo "VALIDATION (cost): model | $SET_NAMES"
-  for name in $(echo "${!MODELS[@]}" | tr ' ' '\n' | sort); do
-    row="$name |"; for i in 0 1 2 3; do row="$row $(cell /opt/logs/val_${name}_$i.txt 'PPO Agent') |"; done; echo "$row"
+table() {  # title prefix nsets "gen list" models refmodel
+  local title=$1 pre=$2 nsets=$3 gens=$4 models=$5 ref=$6
+  echo "VALIDATION $title (PPO cost): model | sets 0..$((nsets-1))"
+  for name in $models; do
+    [ -f /opt/logs/val_${pre}_${name}_0.txt ] || continue
+    row="$name |"; for ((i=0;i<nsets;i++)); do row="$row $(cell /opt/logs/val_${pre}_${name}_$i.txt 'PPO Agent') |"; done; echo "$row"
   done
-  echo; echo "TEST (cost (gap, ctrl gap)): model | $SET_NAMES | ${GEN[*]} stations"
-  for name in $(echo "${!MODELS[@]}" | tr ' ' '\n' | sort); do
+  echo; echo "TEST $title (cost (gap, ctrl gap)): model | sets 0..$((nsets-1)) | gen $gens stations"
+  for name in $models; do
     row="$name |"
-    for i in 0 1 2 3; do row="$row $(cell /opt/logs/test_${name}_$i.txt 'PPO Agent') |"; done
-    for ns in "${GEN[@]}"; do row="$row $(cell /opt/logs/gen_${name}_$ns.txt 'PPO Agent') |"; done
+    for ((i=0;i<nsets;i++)); do row="$row $(cell /opt/logs/test_${pre}_${name}_$i.txt 'PPO Agent') |"; done
+    for ns in $gens; do row="$row $(cell /opt/logs/gen_${pre}_${name}_$ns.txt 'PPO Agent') |"; done
     echo "$row"
   done
-  any=$(echo "${!JOBS[@]}" | cut -d' ' -f1)
-  for method in "Optimal (exact)" "Smart Rule-Based" "Greedy Cheapest"; do
+  for method in "Optimal (exact)" "Smart Rule-Based" "Greedy Cheapest" "Charge When Forced"; do
     row="$method |"
-    for i in 0 1 2 3; do row="$row $(cell /opt/logs/test_${any}_$i.txt "$method") |"; done
-    for ns in "${GEN[@]}"; do row="$row $(cell /opt/logs/gen_${any}_$ns.txt "$method") |"; done
+    for ((i=0;i<nsets;i++)); do row="$row $(cell /opt/logs/test_${pre}_${ref}_$i.txt "$method") |"; done
+    for ns in $gens; do row="$row $(cell /opt/logs/gen_${pre}_${ref}_$ns.txt "$method") |"; done
     echo "$row"
   done
-  echo; echo "solver proof status:"; grep -H "proven optimality" /opt/logs/test_*.txt /opt/logs/gen_*.txt | sed 's#/opt/logs/##'
+  echo
+}
+{
+  table "CITY ($CITY_NAMES)" city 4 "${GEN[*]}" "$CITY_MODELS" v7w_s1
+  table "TRAFFIC ($TRAF_NAMES)" traf 5 "${GEN_TRAF[*]}" "$TRAFFIC_MODELS" v8_s1
+  for d in density_v7w density_v7w_tw density_v8_traffic; do
+    echo "== $d"; cat /opt/logs/$d.md 2>/dev/null || tail -5 /opt/logs/$d.txt; echo
+  done
+  echo "solver proof status:"; grep -H "proven optimality" /opt/logs/test_*.txt /opt/logs/gen_*.txt | sed 's#/opt/logs/##'
 } > /opt/logs/summary.txt
 cat /opt/logs/summary.txt
 finish "ok"

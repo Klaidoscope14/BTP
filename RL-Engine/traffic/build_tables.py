@@ -93,9 +93,39 @@ def energy_factor(v: float, v_ref: float, v_free: float, aero_share: float = 0.3
     return (1.0 - aero_share) + aero_share * (v / v_ref) ** 2 + stop_go * max(0.0, 1.0 - share)
 
 
-def build_tables(edges, junctions, day_speeds, node_junctions, v_ref_kmh: float):
+_SLOT = {}      # per-process state for _slot_tables (set before the pool forks)
+
+
+def _slot_tables(task):
+    """(d, s, tt (n, n), ef (n, n)) for day d, slot s: fastest paths between
+    every pair of nodes on that slot's edge speeds."""
+    d, s = task
+    g, edges, day_speeds, nodes, v_ref = (_SLOT[k] for k in ("g", "edges", "speeds", "nodes", "v_ref"))
+    n = len(nodes)
+    tt = np.zeros((n, n))
+    ef = np.ones((n, n))
+    speeds = day_speeds[d]
+    for u, v, data in g.edges(data=True):
+        sp = speeds[data["eid"]][s]
+        data["ts"] = data["length"] / sp
+        data["f"] = energy_factor(sp, v_ref, edges[data["eid"]][3]) * data["length"]
+    for i, src in enumerate(nodes):
+        times, paths = nx.single_source_dijkstra(g, src, weight="ts")
+        for j, dst in enumerate(nodes):
+            if i == j:
+                continue
+            p = paths[dst]
+            tt[i, j] = times[dst] / 3600.0
+            length = sum(g[u][v]["length"] for u, v in zip(p, p[1:]))
+            ef[i, j] = (sum(g[u][v]["f"] for u, v in zip(p, p[1:])) / length
+                        if length > 0 else 1.0)
+    return d, s, tt, ef
+
+
+def build_tables(edges, junctions, day_speeds, node_junctions, v_ref_kmh: float, jobs: int = 1):
     """(dist km, tt h, ef) for the given nodes: per day and slot, fastest paths
-    between every pair of nodes on that slot's edge speeds."""
+    between every pair of nodes on that slot's edge speeds. jobs > 1 computes
+    the (day, slot) tables in that many processes (same result)."""
     n = len(node_junctions)
     days = len(day_speeds)
     v_ref = v_ref_kmh / 3.6
@@ -115,23 +145,35 @@ def build_tables(edges, junctions, day_speeds, node_junctions, v_ref_kmh: float)
                     raise ValueError(f"node {j} is not reachable from node {i} on the road network")
                 p = paths[dst]
                 dist[i, j] = sum(g[u][v]["length"] for u, v in zip(p, p[1:])) / 1000.0
-    for d, speeds in enumerate(day_speeds):
-        for s in range(SLOTS_PER_DAY):
-            for u, v, data in g.edges(data=True):
-                sp = speeds[data["eid"]][s]
-                data["ts"] = data["length"] / sp
-                data["f"] = energy_factor(sp, v_ref, edges[data["eid"]][3]) * data["length"]
-            for i, src in enumerate(node_junctions):
-                times, paths = nx.single_source_dijkstra(g, src, weight="ts")
-                for j, dst in enumerate(node_junctions):
-                    if i == j:
-                        continue
-                    p = paths[dst]
-                    tt[d, s, i, j] = times[dst] / 3600.0
-                    length = sum(g[u][v]["length"] for u, v in zip(p, p[1:]))
-                    ef[d, s, i, j] = (sum(g[u][v]["f"] for u, v in zip(p, p[1:])) / length
-                                      if length > 0 else 1.0)
+    _SLOT.update(g=g, edges=edges, speeds=day_speeds, nodes=list(node_junctions), v_ref=v_ref)
+    tasks = [(d, s) for d in range(days) for s in range(SLOTS_PER_DAY)]
+    if jobs > 1:
+        import multiprocessing as mp
+        with mp.get_context("fork").Pool(jobs) as pool:
+            results = pool.imap_unordered(_slot_tables, tasks, chunksize=4)
+            for d, s, t, f in results:
+                tt[d, s], ef[d, s] = t, f
+    else:
+        for task in tasks:
+            d, s, t, f = _slot_tables(task)
+            tt[d, s], ef[d, s] = t, f
     return dist, tt, ef
+
+
+def spread_out(points, k: int, seed: int = 0):
+    """Indices of k points chosen far apart (farthest-point sampling), so a
+    long list of real charging stations becomes k well-spread ones."""
+    xy = np.asarray(points, dtype=float)
+    if len(xy) <= k:
+        return list(range(len(xy)))
+    rng = random.Random(seed)
+    chosen = [rng.randrange(len(xy))]
+    d = ((xy - xy[chosen[0]]) ** 2).sum(axis=1)
+    while len(chosen) < k:
+        i = int(np.argmax(d))
+        chosen.append(i)
+        d = np.minimum(d, ((xy - xy[i]) ** 2).sum(axis=1))
+    return sorted(chosen)
 
 
 def make_map(junctions, node_junctions, names, kinds, n_visit, seed):
@@ -154,8 +196,12 @@ def main(argv=None):
     p.add_argument("--net", required=True)
     p.add_argument("--days", nargs="+", required=True, help="edgeData files, one per day")
     p.add_argument("--customers", type=int, default=40)
-    p.add_argument("--stations", type=int, default=8, help="if no --stations-file")
+    p.add_argument("--stations", type=int, default=8,
+                   help="stations on the map: random junctions, or with --stations-file at "
+                        "most this many real ones (well spread), topped up with random junctions "
+                        "when the file has fewer")
     p.add_argument("--stations-file", default=None)
+    p.add_argument("--jobs", type=int, default=1, help="processes for the per-slot path searches")
     p.add_argument("--visit", type=int, default=15, help="visit order length in the map")
     p.add_argument("--depot", default=None, help="'x,y' in net coordinates (default: centre)")
     p.add_argument("--seed", type=int, default=0)
@@ -178,8 +224,18 @@ def main(argv=None):
     if args.stations_file:
         with open(args.stations_file) as f:
             st = json.load(f)
+        st = [st[i] for i in spread_out([(s["x"], s["y"]) for s in st], args.stations, args.seed)]
         st_j = snap([(s["x"], s["y"]) for s in st], junctions)
         st_names = [s.get("name", f"S{i + 1}") for i, s in enumerate(st)]
+        # two stations snapped to one junction, or a station on a customer: keep one
+        seen = set(cust)
+        keep = [i for i, j in enumerate(st_j) if not (j in seen or seen.add(j))]
+        st_j = [st_j[i] for i in keep]
+        # unique names (OSM names repeat, e.g. "Tata Power")
+        st_names = [f"S{k + 1} {st_names[i]}"[:24] for k, i in enumerate(keep)]
+        extra = rng.sample([j for j in pool if j not in seen], max(0, args.stations - len(st_j)))
+        st_j += extra
+        st_names += [f"S{len(st_names) + i + 1}" for i in range(len(extra))]
     else:
         st_j = rng.sample([j for j in pool if j not in cust], args.stations)
         st_names = [f"S{i + 1}" for i in range(args.stations)]
@@ -188,7 +244,8 @@ def main(argv=None):
     kinds = ["depot"] + ["customer"] * len(cust) + ["station"] * len(st_j)
 
     day_speeds = [read_edgedata(path, edges) for path in args.days]
-    dist, tt, ef = build_tables(edges, junctions, day_speeds, node_j, CITY_PARAMS["speed"])
+    dist, tt, ef = build_tables(edges, junctions, day_speeds, node_j, CITY_PARAMS["speed"],
+                                jobs=args.jobs)
     net = RoadNetwork(dist=dist, tt=tt, ef=ef, names=names)
     net.save(args.out + ".npz")
     spec = make_map(junctions, node_j, names, kinds, args.visit, args.seed)

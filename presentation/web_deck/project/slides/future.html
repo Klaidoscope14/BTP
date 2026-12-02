@@ -2,11 +2,11 @@
 <p class="eyebrow r">WHAT COMES NEXT</p>
 <h2 class="r" style="--i:1;">From a research engine to a product.</h2>
 <div style="margin-top:56px; display:grid; grid-template-columns:repeat(4, 1fr); gap:28px;">
-<div class="card r" style="--i:2; border-color:#3FD0C0;"><p class="k" style="font-size:44px;">v7+</p><h3>Delivery slots</h3><p class="t">Retrain v7 with one-day time windows (code ready).</p></div>
-<div class="card r" style="--i:3;"><p class="k amber" style="font-size:44px;">SUMO</p><h3>Real traffic</h3><p class="t">Road network, traffic-dependent speed and energy, cost vs time.</p></div>
-<div class="card r" style="--i:4;"><p class="k" style="font-size:44px;">Density</p><h3>Sparse vs dense</h3><p class="t">Benchmarks over customer and station density.</p></div>
+<div class="card r" style="--i:2; border-color:#3FD0C0;"><p class="k" style="font-size:44px;">v7+</p><h3>Delivery slots</h3><p class="t">v7 retrained with one-day delivery windows, 2 seeds (training on AWS).</p></div>
+<div class="card r" style="--i:3;"><p class="k amber" style="font-size:44px;">SUMO</p><h3>Real traffic</h3><p class="t">Engine, solver and tests done. v8 (traffic + λ input) training; New Delhi tables being built.</p></div>
+<div class="card r" style="--i:4;"><p class="k" style="font-size:44px;">Density</p><h3>Sparse vs dense</h3><p class="t">First look done; the full run (30 routes per cell, v7 + windows, v8 + traffic) is running.</p></div>
 <div class="card r" style="--i:5;"><p class="k amber" style="font-size:44px;">Cloud</p><h3>Deployment</h3><p class="t">ONNX policy, interactive demo, AWS API and web front end.</p></div>
 </div>
 <div class="card r" style="--i:6; margin-top:32px;"><h3>Closing the remaining gap</h3><p class="t">Better arrival-time estimates along the route, a longer look-ahead, and a short search at decision time on top of the learned policy.</p></div>
-<aside>The roadmap for the rest of the year. v7 is running; SUMO brings real roads and traffic; density benchmarks round out the evaluation; and the deployment track turns the engine into something a fleet operator could call.</aside>
+<aside>The roadmap. Traffic and the cost of time are built and tested; v8 and v7 with delivery windows are training, and SUMO is producing the New Delhi tables; density benchmarks round out the evaluation; and the deployment track turns the engine into something a fleet operator could call.</aside>
 </section>

@@ -881,9 +881,33 @@ when travel times change through the day.
      road graph, runs fastest-path searches per day and slot (networkx), and
      writes the RoadNetwork `.npz` plus a city map JSON pointing at it.
      Tested on a small hand-made SUMO network and two days of edge data.
-   - Not run yet: SUMO is not installed locally; the New Delhi days run on
-     AWS (`pip install eclipse-sumo`). `replay.py` (TraCI check of a plan) is
-     still to write.
+   - Scaled up for New Delhi (2 Dec 2026): `build_tables.py --jobs N` computes
+     the 6 days × 96 slots of path searches in N processes (identical tables,
+     tested; one process would take hours on the Delhi graph), and with
+     `--stations-file` keeps at most `--stations` real OSM charging stations,
+     chosen well spread (farthest-point sampling), tops up with random
+     junctions when OSM has fewer, and makes station names unique.
+   - Running on AWS (run `run6sumo`, `cloud/cloud_sumo.sh`, c7i.16xlarge):
+     Overpass download of roads + charging stations in the 12 × 12 km box,
+     netconvert, 6 simulated days, tables for 40 customers + 8 stations, and a
+     sanity check (rush hour vs night travel times, masked play finishes).
+     `replay.py` (TraCI check of a plan) is still to write.
+
+### First traffic result (local, 2 Dec 2026, before v8)
+v7 (run 5, `v7_s2`, never trained on traffic) on `city_large_map.json`, 12 test
+routes of 20–25 stops, `--city --traffic synthetic --time-cost 0`, exact optimum
+from the Rust solver (all 12 proven):
+
+| Method | Avg cost | Gap | CtrlGap |
+|---|---|---|---|
+| Optimal (exact) | $24.24 | 0.0% | 0.0% |
+| v7 (zero-shot) | $25.17 | 3.9% | 26.0% |
+| Smart rule-based | $27.75 | 14.7% | 98.3% |
+| Greedy cheapest | $31.44 | 30.3% | 201.9% |
+| Charge when forced | $35.47 | 46.1% | 315.1% |
+
+No battery failures for any method. Source: `outputs/quick/traffic_v7_l0.txt`
+(`outputs/` is not tracked). v8 (trained on traffic, λ input) is training in run 6.
 
 ### What phases 1–3 added (for testing later)
 | Piece | Where | What to test |

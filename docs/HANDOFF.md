@@ -1,4 +1,4 @@
-# Hand-over: where the project stands (2 Dec 2026, 05:00 IST)
+# Hand-over: where the project stands (2 Dec 2026, 05:35 IST)
 
 Read this first when picking the work up with no other context. Then:
 `RL-Engine/PLAN.md` (full technical record, every table) and
@@ -29,8 +29,8 @@ IIT Patna. Git remote: github.com/Klaidoscope14/BTP (private).
 | `RL-Engine/train.py`, `evaluate.py` | Training (MaskablePPO) and benchmarking (+ `--optimal`) |
 | `RL-Engine/traffic/` | SUMO pipeline for New Delhi (Track 4 phase 4) |
 | `RL-Engine/benchmarks/density.py` | Track 5 density benchmark; `profile_engine.py` = Track 1 |
-| `RL-Engine/cloud/` | AWS spot scripts: `cloud_jobs.sh` (train + evaluate), `cloud_eval.sh` |
-| `RL-Engine/tests/` | `test_engine.py` (62) + `test_tracks.py` (22): **84 tests, all pass** |
+| `RL-Engine/cloud/` | AWS spot scripts: `cloud_jobs.sh` (train + evaluate + density), `cloud_eval.sh`, `cloud_sumo.sh` (New Delhi SUMO pipeline, x86) |
+| `RL-Engine/tests/` | `test_engine.py` (62) + `test_tracks.py` (23): **85 tests, all pass** (also on AWS, run 6) |
 | `RL-Engine/models/saved_weights/` | Shipped model **v6** (v5 in `models/archive/v5_whole_graph/`) |
 | `RL-Engine/models/experiments/` | Every other model + `cloud_run1..5_logs/` (AWS results) |
 | `RL-Engine/examples/` | `sample_map`, `large_map`, `sample_map_tw`, `sample_map_physics`, `city_map`, `city_large_map` |
@@ -53,15 +53,22 @@ LaTeX: `tectonic -X compile presentation/endterm/main.tex` (Tectonic via Homebre
 | 6 Visualisation | Not started (static plots only; ONNX export, interactive engine) |
 | 7 AWS deployment | Only spot training exists (Lambda API, S3/CloudFront, budget alert open) |
 
+## 3b. Runs in flight (launched 2 Dec 2026, ~05:20 IST)
+| Run | Instance | What | Results |
+|---|---|---|---|
+| `run6` | `i-0a88263bb00359208` c8g.48xlarge | train v7w_s1/s2 (v7 + one-day windows), v8_s1/s2 (synthetic traffic + λ input), v8_lam10_s1 (fixed λ=10); evaluate city + traffic families; full density run (v7w, v7w+windows, v8+traffic) | `s3://btp-evrp-runs-65b699/run6/` → `models/experiments/`, `cloud_run6_logs/summary.txt` |
+| `run6sumo3` | `i-03b03e3210d948d8c` c7i.16xlarge | New Delhi: OSM → netconvert → 6 SUMO days → `examples/delhi_map.{json,npz}` | `s3://btp-evrp-runs-65b699/run6sumo3/out/` |
+Earlier SUMO attempts `run6sumo` (missing X11 libs, Overpass 406 without a User-Agent) and `run6sumo2`
+(missing libatomic) failed fast; `cloud_sumo.sh` now installs the libraries and checks them with `ldd`.
+Both instances terminate themselves (5 h failsafe). Pull with the commands in section 7, then fill
+the v7w / v8 / density results into `PLAN.md`, `docs/PROJECT_LOG.md` and both decks.
+
 ## 4. Next steps, in order
-1. Run the New Delhi SUMO pipeline on AWS:
-   `pip install eclipse-sumo`, then `traffic/build_network.py` →
-   `traffic/simulate_day.py --days 6` → `traffic/build_tables.py`.
+1. Collect run 6 and run6sumo3 (section 3b); add results to docs and decks.
+2. Train v8 on the New Delhi tables (`--map examples/delhi_map.json --traffic map
+   --lambda-range 0,20 --physics-obs`, station encoder, curriculum 10,20,30, 2M steps).
    Still to write: `traffic/replay.py` (TraCI check of a plan).
-2. Retrain v7 with one-day windows (`--city`), and v8 with traffic + λ input
-   (`--traffic map|synthetic --lambda-range 0,20 --physics-obs`), on AWS,
-   2M steps each (2M is enough for encoder models), curriculum 10,20,30.
-3. Full density run on AWS (`--episodes 30 --jobs N`, v7, with windows and traffic).
+3. Choose v7w / v8 seeds on the validation columns; ship the better v7w as the city model.
 4. Tracks 6 and 7.
 5. Report (IIT Patna BTP thesis template on Overleaf) from `docs/PROJECT_LOG.md`.
 

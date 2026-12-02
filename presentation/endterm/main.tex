@@ -184,15 +184,16 @@ Department of Computer Science \& Engineering, IIT Patna}
   \centering
   \begin{tikzpicture}[
       box/.style={draw=darkblue, fill=paleblue, rounded corners=3pt, align=center,
-                  minimum height=1.25cm, text width=2.15cm, font=\scriptsize},
+                  minimum height=1.25cm, text width=1.7cm, font=\scriptsize},
       arr/.style={-{Stealth[length=2mm]}, thick, darkblue}]
     \node[box] (a) {\textbf{Brute force}\\toy world,\\557{,}400 paths};
-    \node[box, right=0.35cm of a] (b) {\textbf{Smart heuristic}\\insertion +\\2-opt};
-    \node[box, right=0.35cm of b] (c) {\textbf{Baseline RL}\\v1: full\\charges only};
-    \node[box, right=0.35cm of c] (d) {\textbf{v2--v5}\\partial charging,\\whole-route view};
-    \node[box, right=0.35cm of d] (e) {\textbf{v6}\\shared station\\encoder};
-    \node[box, right=0.35cm of e] (f) {\textbf{v7}\\physics,\\city units};
-    \foreach \x/\y in {a/b, b/c, c/d, d/e, e/f} \draw[arr] (\x) -- (\y);
+    \node[box, right=0.22cm of a] (b) {\textbf{Smart heuristic}\\insertion +\\2-opt};
+    \node[box, right=0.22cm of b] (c) {\textbf{Baseline RL}\\v1: full\\charges only};
+    \node[box, right=0.22cm of c] (d) {\textbf{v2--v5}\\partial charging,\\whole-route view};
+    \node[box, right=0.22cm of d] (e) {\textbf{v6}\\shared station\\encoder};
+    \node[box, right=0.22cm of e] (f) {\textbf{v7}\\physics,\\city units};
+    \node[box, right=0.22cm of f] (g) {\textbf{v8}\\traffic,\\cost of time};
+    \foreach \x/\y in {a/b, b/c, c/d, d/e, e/f, f/g} \draw[arr] (\x) -- (\y);
   \end{tikzpicture}
 
   \vspace{0.8em}
@@ -404,6 +405,46 @@ Department of Computer Science \& Engineering, IIT Patna}
   \end{columns}
 \end{frame}
 
+\begin{frame}{Track 4: traffic and the cost of time}
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      \begin{block}{Time-dependent roads}
+        \small
+        \begin{itemize}
+          \item Road distance, travel time and energy factor for every pair of
+                nodes, per \textbf{15-minute departure slot}, for several
+                simulated days; each episode draws one day.
+          \item Values interpolated between slots; repaired so that
+                \textbf{leaving later never arrives earlier} (FIFO).
+          \item Energy factor: aerodynamic share $(v/v_{\text{ref}})^2$ plus
+                stop-and-go losses in congestion.
+          \item Safety mask uses each leg's largest energy over the day; the
+                solver's bound uses the smallest (shortest-path closures).
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{block}{Cost of time}
+        \small
+        \[
+        \begin{aligned}
+        \text{objective} &= \text{distance} + \text{charging} + \text{lateness}\\
+        &\quad + \lambda \cdot \text{route hours}
+        \end{aligned}
+        \]
+        $\lambda$ (\$/h, a driver's wage) is drawn per episode and given to the
+        model as an input: \textbf{one policy for the whole cost--time trade-off}.
+      \end{block}
+      \begin{block}{Where the tables come from}
+        \small Synthetic rush-hour traffic (morning and evening peaks varying by
+        day) for training; SUMO on the New Delhi road network (OpenStreetMap,
+        12$\times$12\,km) for the real city: SUMO runs offline, the engine only
+        reads tables.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
 \begin{frame}{Training setup}
   \begin{columns}[T]
     \begin{column}{0.5\textwidth}
@@ -568,19 +609,21 @@ Department of Computer Science \& Engineering, IIT Patna}
   \end{columns}
 \end{frame}
 
-\begin{frame}{In progress: traffic (SUMO) and map density}
+\begin{frame}{Traffic and map density: status}
   \begin{columns}[T]
     \begin{column}{0.47\textwidth}
-      \begin{block}{Traffic with SUMO (New Delhi)}
+      \begin{block}{Traffic (Track 4)}
         \small
         \begin{itemize}
-          \item SUMO runs offline: OSM road network $\to$ several simulated
-                days $\to$ travel-time and energy tables in 15-minute slots.
-          \item The engine, the exact solver (Python and Rust) and the agent
-                read the tables; leaving later never arrives earlier.
-          \item Objective $=$ cost $+\ \lambda \times$ route hours, with $\lambda$ an
-                input to the model (one policy for the whole trade-off).
-          \item Code and tests done; the New Delhi days run next on AWS.
+          \item Code and 85 tests done (solver = brute force under traffic and
+                $\lambda$; masked play never runs flat).
+          \item Running on AWS: New Delhi road network and 6 simulated days;
+                v8 (traffic + $\lambda$ input) and v7 with one-day delivery
+                windows, 2 seeds each, plus a fixed-$\lambda$ control.
+          \item First test (12 routes of 20--25 stops, synthetic rush-hour
+                traffic, $\lambda=0$): v7, never trained on traffic, is
+                \good{3.9\%} above the optimum (controllable part 26\%);
+                smart rule-based 14.7\% (98\%); no battery failures.
         \end{itemize}
       \end{block}
     \end{column}
@@ -651,7 +694,7 @@ Department of Computer Science \& Engineering, IIT Patna}
               generator, so every number can be regenerated.
         \item Trained models in \texttt{RL-Engine/models/}, with their
               training configuration and logs.
-        \item 62 automated tests (\texttt{pytest}).
+        \item 85 automated tests (\texttt{pytest}).
       \end{itemize}
     \end{column}
   \end{columns}
@@ -661,14 +704,14 @@ Department of Computer Science \& Engineering, IIT Patna}
 \section{Limitations}
 \begin{frame}{Limitations}
   \begin{itemize}
-    \item \textbf{Straight-line distances}, no road network or traffic yet.
+    \item \textbf{Traffic is synthetic so far}: the engine reads time-dependent
+          road tables, but the New Delhi SUMO tables and the traffic-trained v8
+          are still being produced.
     \item \textbf{Synthetic maps and prices}; no real tariff or fleet data.
     \item \textbf{One vehicle with a fixed visit order}: the order itself is not
           optimised, and fleets of vans are not coordinated.
     \item \textbf{Still a gap to the optimum} on long routes with time windows
           (about 27--29\%).
-    \item The speed term of the energy model has no effect until legs have
-          different speeds (needs traffic data).
     \item The van always starts fully charged; depot charging is not planned.
   \end{itemize}
 \end{frame}
@@ -689,6 +732,9 @@ Department of Computer Science \& Engineering, IIT Patna}
     \item The engine now models load, tapering charging and service time in
           realistic units; the physics-aware v7 reaches within 1\% of the
           optimum on 400\,km city routes.
+    \item Time-dependent traffic and a price on route time are built into the
+          engine and the exact solver; v7 already stays within 4\% of the
+          optimum under rush-hour traffic without retraining.
   \end{itemize}
 \end{frame}
 
@@ -700,7 +746,7 @@ Department of Computer Science \& Engineering, IIT Patna}
       \begin{block}{Model}
         \small
         \begin{itemize}
-          \item Retrain v7 with one-day delivery windows (code ready)
+          \item Report v7 with one-day delivery windows (training on AWS)
           \item Close the long-route gap: better arrival-time estimates, longer
                 look-ahead, search at decision time
         \end{itemize}
@@ -708,8 +754,8 @@ Department of Computer Science \& Engineering, IIT Patna}
       \begin{block}{Traffic (SUMO, New Delhi)}
         \small
         \begin{itemize}
-          \item Run the New Delhi traffic days and build the tables (pipeline ready)
-          \item Train v8 with traffic inputs and $\lambda$; cost--time front
+          \item New Delhi tables (running), then v8 trained on them
+          \item v8 on synthetic traffic (training); cost--time front per $\lambda$
           \item Check plans by replaying them in SUMO
         \end{itemize}
       \end{block}
@@ -718,7 +764,8 @@ Department of Computer Science \& Engineering, IIT Patna}
       \begin{block}{Evaluation}
         \small
         \begin{itemize}
-          \item Full density study: more routes, v7, traffic and windows
+          \item Full density study (running): 30 routes per cell, v7 with
+                windows, v8 with traffic
         \end{itemize}
       \end{block}
       \begin{block}{Product}
