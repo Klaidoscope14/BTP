@@ -66,6 +66,16 @@ with Overpass tiles only as the fallback.
 Both instances terminate themselves (5 h failsafe). Pull with the commands in section 7, then fill
 the v7w / v8 / density results into `PLAN.md`, `docs/PROJECT_LOG.md` and both decks.
 
+Outcome: run 6 trained all models but hit its 5-hour failsafe during the λ > 0 evaluation, so the
+models were not uploaded; all finished logs are in `models/experiments/cloud_run6_logs/` and summarised
+in PLAN.md (AWS run 6 results). `run6sumo5` built the New Delhi network (`run6sumo5/out/traffic/delhi.net.xml`)
+but stopped listing charging stations: sumolib needs `pyproj` for lon/lat conversion (add it to the install).
+
+Rerun (launched 2 Dec 2026, 10:21 IST): `run7` (`i-0a1f8823f45cab98b`, c8g.48xlarge) retrains the five
+run-6 models with today's code (Rust mask, tighter λ bound), uploads the models right after training,
+caps each evaluation at 3 h (λ > 0 sets: 30 routes, 120 s solver limit); `run7sumo` (`i-07f8fcd0bf230a340`)
+repeats New Delhi with `pyproj` installed. Results: `s3://btp-evrp-runs-65b699/run7/`, `.../run7sumo/out/`.
+
 ## 4. Next steps, in order
 1. Collect run 6 and run6sumo5 (section 3b); add results to docs and decks.
 2. Train v8 on the New Delhi tables (`--map examples/delhi_map.json --traffic map

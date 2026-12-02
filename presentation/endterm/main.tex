@@ -139,7 +139,7 @@ Department of Computer Science \& Engineering, IIT Patna}
     \item \textbf{An exact solver} (branch and bound) used as ground truth;
           rewritten in Rust, $\sim$100$\times$ faster, so 30-customer routes are
           solved to proven optimality in about 4\,s.
-    \item \textbf{A shared station encoder (v6):} one model for any number of
+    \item \textbf{One model for every map (v6):} one small network reads every station, so one model works for any number of
           stations (up to 12) in any order. Gap to the optimum on short routes
           falls from 16.0\% (v5) to \good{10.2\%}; on unseen maps it stays at
           11--19\% vs 35--50\% for the best rule-based method.
@@ -165,10 +165,10 @@ Department of Computer Science \& Engineering, IIT Patna}
     Schneider et al.\ (2014) & EVRP with time windows and recharging stations; metaheuristics & problem setting \\
     Keskin \& \c{C}atay (2016) & partial recharging & our charge levels \\
     Montoya et al.\ (2017) & non-linear charging functions & tapered charging (Track 3) \\
-    Nazari et al.\ (2018); Kool et al.\ (2019) & RL / attention models build VRP routes & learned policies; set encoders \\
+    Nazari et al.\ (2018); Kool et al.\ (2019) & RL / attention models build VRP routes & learned agents \\
     Lin et al.\ (2022) & deep RL for EVRP with time windows & RL for EV routing \\
-    Schulman et al.\ (2017); Huang \& Onta\~n\'on (2022) & PPO; invalid-action masking & MaskablePPO \\
-    Zaheer et al.\ (2017) & Deep Sets: order-free set functions & station encoder (v6) \\
+    Schulman et al.\ (2017); Huang \& Onta\~n\'on (2022) & PPO; invalid-action masking & our learning method \\
+    Zaheer et al.\ (2017) & Deep Sets: order-free set functions & one network for all stations (v6) \\
     \bottomrule
   \end{tabular}
 
@@ -190,7 +190,7 @@ Department of Computer Science \& Engineering, IIT Patna}
     \node[box, right=0.22cm of a] (b) {\textbf{Smart heuristic}\\insertion +\\2-opt};
     \node[box, right=0.22cm of b] (c) {\textbf{Baseline RL}\\v1: full\\charges only};
     \node[box, right=0.22cm of c] (d) {\textbf{v2--v5}\\partial charging,\\whole-route view};
-    \node[box, right=0.22cm of d] (e) {\textbf{v6}\\shared station\\encoder};
+    \node[box, right=0.22cm of d] (e) {\textbf{v6}\\one model\\for any map};
     \node[box, right=0.22cm of e] (f) {\textbf{v7}\\physics,\\city units};
     \node[box, right=0.22cm of f] (g) {\textbf{v8}\\traffic,\\cost of time};
     \foreach \x/\y in {a/b, b/c, c/d, d/e, e/f, f/g} \draw[arr] (\x) -- (\y);
@@ -317,7 +317,7 @@ Department of Computer Science \& Engineering, IIT Patna}
     v4 & whole route summarised by cheapest reachable price & 117 & 37.9\% \\
     clamp & never charge beyond what the route needs (env rule) & -- & optimum $-$2\% \\
     v5 & v4 + clamp, \textbf{warm-started} from v2's weights & 117 & 16.0\% \\
-    \textbf{v6} & same information, \textbf{shared station encoder} & 219 & \good{10.2\%} \\
+    \textbf{v6} & same information, \textbf{one network reads every station} & 219 & \good{10.2\%} \\
     \bottomrule
   \end{tabular}
 
@@ -330,7 +330,7 @@ Department of Computer Science \& Engineering, IIT Patna}
   \end{itemize}
 \end{frame}
 
-\begin{frame}{v6: a shared station encoder}
+\begin{frame}{v6: one small network reads every station}
   \begin{columns}[c]
     \begin{column}{0.55\textwidth}
       \centering
@@ -338,18 +338,18 @@ Department of Computer Science \& Engineering, IIT Patna}
           n/.style={draw=darkblue, fill=paleblue, rounded corners=2pt, font=\scriptsize,
                     align=center, minimum height=0.6cm},
           a/.style={-{Stealth[length=1.6mm]}, darkblue}]
-        \node[n] (g) at (0,2.4) {global features};
+        \node[n] (g) at (0,2.4) {route \& battery};
         \foreach \i/\y in {1/1.2, 2/0.4, 3/-0.4} {
-          \node[n] (s\i) at (0,\y) {station \i\ row};
-          \node[n, fill=midblue!25] (m\i) at (2.4,\y) {shared MLP};
+          \node[n] (s\i) at (0,\y) {station \i\ info};
+          \node[n, fill=midblue!25] (m\i) at (2.4,\y) {same network};
           \draw[a] (s\i) -- (m\i);
         }
         \node[font=\scriptsize] at (0,-1.05) {$\vdots$ (up to 12)};
-        \node[n] (gm) at (2.4,2.4) {MLP};
+        \node[n] (gm) at (2.4,2.4) {small network};
         \draw[a] (g) -- (gm);
-        \node[n, minimum height=1.9cm, text width=1.2cm] (p) at (4.5,0.4) {mean +\\max\\pooling};
+        \node[n, minimum height=1.9cm, text width=1.2cm] (p) at (4.5,0.4) {combine\\all\\stations};
         \foreach \i in {1,2,3} \draw[a] (m\i) -- (p);
-        \node[n] (c) at (6.4,1.4) {context};
+        \node[n] (c) at (6.4,1.4) {summary};
         \draw[a] (gm) -- (c); \draw[a] (p) -- (c);
         \node[n, text width=1.7cm] (o) at (6.4,-0.4) {score per\\station \& level};
         \draw[a] (c) -- (o);
@@ -360,12 +360,12 @@ Department of Computer Science \& Engineering, IIT Patna}
       \begin{itemize}
         \item v5 had one input slot per station: a 6-station model only works on
               that one 6-station map.
-        \item v6 sends every station through the \textbf{same} small network and
-              pools over stations, so order does not matter (tested) and empty
-              slots are ignored.
+        \item v6 reads every station with the \textbf{same} small network and
+              combines the results, so the order of stations does not matter
+              (tested) and empty slots are ignored.
         \item One model runs on maps with 1--12 stations it has never seen.
-        \item Trained on the known map only; generalisation comes from the
-              architecture.
+        \item Trained on the known map only; working on new maps comes from
+              this design.
       \end{itemize}
     \end{column}
   \end{columns}
@@ -449,7 +449,7 @@ Department of Computer Science \& Engineering, IIT Patna}
   \begin{columns}[T]
     \begin{column}{0.5\textwidth}
       \begin{itemize}
-        \item \textbf{Algorithm:} MaskablePPO (sb3-contrib), learning rate
+        \item \textbf{Algorithm:} PPO with unsafe choices blocked (sb3-contrib), learning rate
               $3\cdot10^{-4}$, 2048-step rollouts, 8 parallel environments.
         \item \textbf{Curriculum:} routes of 5 $\to$ 15 $\to$ 30 customers
               (city: 10 $\to$ 20 $\to$ 30 stops).
@@ -536,7 +536,7 @@ Department of Computer Science \& Engineering, IIT Patna}
     \end{column}
   \end{columns}
   \vspace{0.3em}
-  \small Doubling v5's training barely changes it; the encoder at v5's budget
+  \small Doubling v5's training barely changes it; the new design at v5's budget
   already beats it. Two v6 seeds agree within 2 points on every test set.
 \end{frame}
 
@@ -609,39 +609,39 @@ Department of Computer Science \& Engineering, IIT Patna}
   \end{columns}
 \end{frame}
 
-\begin{frame}{Traffic and map density: status}
+\begin{frame}{Results: delivery slots, traffic and map density}
   \begin{columns}[T]
     \begin{column}{0.47\textwidth}
-      \begin{block}{Traffic (Track 4)}
+      \begin{block}{Delivery slots and traffic (city units)}
         \small
         \begin{itemize}
-          \item Code and 85 tests done (solver = brute force under traffic and
-                $\lambda$; masked play never runs flat).
-          \item Running on AWS: New Delhi road network and 6 simulated days;
-                v8 (traffic + $\lambda$ input) and v7 with one-day delivery
-                windows, 2 seeds each, plus a fixed-$\lambda$ control.
-          \item First test (12 routes of 20--25 stops, synthetic rush-hour
-                traffic, $\lambda=0$): v7, never trained on traffic, is
-                \good{3.9\%} above the optimum (controllable part 26\%);
-                smart rule-based 14.7\% (98\%); no battery failures.
+          \item v7 retrained with one-day delivery windows (v7w): 25--30 stops
+                with windows \good{1.2\%} above the optimum (charging part
+                9.5\%), against 2.2\% (16.5\%) before; smart rule 21\%.
+          \item Rush-hour traffic, no price on time (50 routes of 20--25
+                stops): v7w, never trained on traffic, \good{3.2\%}; v8
+                trained with traffic 5.8\%; smart rule-based 15.1\%; no
+                battery failures.
+          \item Traffic training did not help when time is free; the tests
+                with a price on time are rerunning on AWS.
         \end{itemize}
       \end{block}
     \end{column}
     \begin{column}{0.5\textwidth}
-      \begin{block}{Density benchmark (first look, v6, city units)}
-        \small Gap to the optimum, 15-stop routes, v6 / smart rule-based:\\[4pt]
+      \begin{block}{Map density (v7w, 30 routes per cell)}
+        \small Gap to the optimum, 15-stop routes, agent / smart rule-based:\\[4pt]
         \renewcommand{\arraystretch}{1.15}\setlength{\tabcolsep}{3pt}\scriptsize
         \begin{tabular}{@{}lccc@{}}
           \toprule
           Map width & 3 stations & 6 st. & 12 st. \\
           \midrule
           16 km (dense) & 0 / 0\% & 0 / 0\% & 0 / 0\% \\
-          24 km & 3.0 / 3.2\% & 1.0 / 2.8\% & 1.3 / 4.2\% \\
-          36 km (sparse) & 5.0 / 12.5\% & 3.5 / 12.3\% & 1.6 / 7.9\% \\
+          24 km & 0.8 / 3.2\% & 0.3 / 3.6\% & 0.4 / 3.7\% \\
+          36 km (sparse) & 2.0 / 10.3\% & 1.7 / 10.2\% & 1.1 / 8.7\% \\
           \bottomrule
         \end{tabular}\\[4pt]
-        \small Dense cities need no charging; as stops get sparser the agent's lead
-        grows, and more stations help it most.
+        \small Dense cities need no charging; as stops spread out the agent stays
+        within 2\% while the rule drifts to 10\%.
       \end{block}
     \end{column}
   \end{columns}
@@ -653,10 +653,10 @@ Department of Computer Science \& Engineering, IIT Patna}
   \begin{itemize}
     \item \textbf{Where the gain comes from.} The whole-route price view tells the
           agent \emph{where} energy is cheap later; the clamp stops it buying
-          energy it cannot use; the shared encoder lets it compare stations
-          with one set of weights, which learns faster and generalises.
-    \item \textbf{Architecture, not budget.} v5 with twice the training does not
-          improve; the encoder with the same budget does.
+          energy it cannot use; one shared network compares all stations the
+          same way, which learns faster and works on new maps.
+    \item \textbf{Design, not training time.} v5 with twice the training does not
+          improve; the new design with the same training does.
     \item \textbf{Remaining gap.} Long routes with windows are still 27--29\% above
           the optimum: the agent sees prices along a direct-drive estimate of
           arrival times and cannot plan many charges ahead exactly.
@@ -694,7 +694,7 @@ Department of Computer Science \& Engineering, IIT Patna}
               generator, so every number can be regenerated.
         \item Trained models in \texttt{RL-Engine/models/}, with their
               training configuration and logs.
-        \item 85 automated tests (\texttt{pytest}).
+        \item 96 automated tests (\texttt{pytest}).
       \end{itemize}
     \end{column}
   \end{columns}
@@ -705,8 +705,8 @@ Department of Computer Science \& Engineering, IIT Patna}
 \begin{frame}{Limitations}
   \begin{itemize}
     \item \textbf{Traffic is synthetic so far}: the engine reads time-dependent
-          road tables, but the New Delhi SUMO tables and the traffic-trained v8
-          are still being produced.
+          road tables, but the New Delhi SUMO tables are still being built and
+          the traffic-trained v8 is being re-tested.
     \item \textbf{Synthetic maps and prices}; no real tariff or fleet data.
     \item \textbf{One vehicle with a fixed visit order}: the order itself is not
           optimised, and fleets of vans are not coordinated.
@@ -727,13 +727,13 @@ Department of Computer Science \& Engineering, IIT Patna}
     \item The learned policy improved step by step, from v2 to v6, to
           \good{10.2\%} above the optimum on short routes and \good{21.4\%} on
           long ones, against 35--51\% for the best rule-based method.
-    \item A shared station encoder makes one model work on any map with up to
-          12 stations, without retraining.
+    \item One small network reads every station, so one model works on any map
+          with up to 12 stations, without retraining.
     \item The engine now models load, tapering charging and service time in
           realistic units; the physics-aware v7 reaches within 1\% of the
           optimum on 400\,km city routes.
     \item Time-dependent traffic and a price on route time are built into the
-          engine and the exact solver; v7 already stays within 4\% of the
+          engine and the exact solver; v7w stays within 3.2\% of the
           optimum under rush-hour traffic without retraining.
   \end{itemize}
 \end{frame}
@@ -746,7 +746,7 @@ Department of Computer Science \& Engineering, IIT Patna}
       \begin{block}{Model}
         \small
         \begin{itemize}
-          \item Report v7 with one-day delivery windows (training on AWS)
+          \item Faster training: safety check already in Rust (70$\times$); next, all simulations in one process
           \item Close the long-route gap: better arrival-time estimates, longer
                 look-ahead, search at decision time
         \end{itemize}
@@ -755,7 +755,7 @@ Department of Computer Science \& Engineering, IIT Patna}
         \small
         \begin{itemize}
           \item New Delhi tables (running), then v8 trained on them
-          \item v8 on synthetic traffic (training); cost--time front per $\lambda$
+          \item v8 re-tested with a price on time (rerunning); cost--time trade-off per $\lambda$
           \item Check plans by replaying them in SUMO
         \end{itemize}
       \end{block}
@@ -764,8 +764,7 @@ Department of Computer Science \& Engineering, IIT Patna}
       \begin{block}{Evaluation}
         \small
         \begin{itemize}
-          \item Full density study (running): 30 routes per cell, v7 with
-                windows, v8 with traffic
+          \item Density with traffic and a price on time (rerunning)
         \end{itemize}
       \end{block}
       \begin{block}{Product}

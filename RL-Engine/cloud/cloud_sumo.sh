@@ -46,7 +46,7 @@ aws s3 cp $S3/bundle.tgz . --quiet && tar xzf bundle.tgz 2>/dev/null
 cd /opt/RL-Engine
 uv venv --python 3.14 -q .venv
 uv pip install -q --python .venv/bin/python -r requirements-lock.txt
-uv pip install -q --python .venv/bin/python eclipse-sumo sumolib osmium > /opt/logs/sumo_install.txt 2>&1
+uv pip install -q --python .venv/bin/python eclipse-sumo sumolib osmium pyproj > /opt/logs/sumo_install.txt 2>&1
 export PATH=/opt/RL-Engine/.venv/bin:$PATH
 export SUMO_HOME=$(python -c "import sumo; print(sumo.SUMO_HOME)")
 # the SUMO wheel leaves out the X11/GL libraries manylinux allows; Amazon Linux lacks them

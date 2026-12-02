@@ -1,0 +1,5 @@
+Loaded agent from models/experiments/v8_s1/ppo_evrp_final.zip (+ models/experiments/v8_s1/vec_normalize.pkl)
+
+========================================================================
+BENCHMARK: 50 episodes, random visit orders on examples/city_large_map.json, 4 processes
+========================================================================

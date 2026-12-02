@@ -10,7 +10,7 @@ export PATH=/usr/local/bin:/root/.local/bin:/root/.cargo/bin:$PATH
 S3=s3://$BUCKET/$RUN
 LOG=/opt/run.log
 exec > >(tee -a $LOG) 2>&1
-shutdown -h +300 "hard time limit"          # failsafe: terminate after 5 h no matter what
+shutdown -h +330 "hard time limit"          # failsafe: terminate after 5.5 h no matter what
 
 status() { echo "$(date -u +%H:%M:%S) $*" | tee -a /opt/status.txt; aws s3 cp /opt/status.txt $S3/status.txt --quiet; }
 SYNC_PID=""
@@ -29,6 +29,8 @@ finish() {
 trap 'finish "script error at line $LINENO"' ERR
 set -e
 
+# Run 7 = rerun of run 6 (its models were lost to the failsafe), with the models
+# uploaded right after training and every evaluation capped at 3 h.
 # Run 6 (Track 3 retrain with one-day windows = v7w; Track 4 = v8 on synthetic
 # traffic with lambda as an input; Track 5 = full density run). Earlier batches:
 # see git history (run 1 = v5 seed check, run 2 = encoder variants, run 4 = Track 2
@@ -55,13 +57,13 @@ declare -A EVAL_ONLY=(
 CITY_SETS=("15 20 100 0" "15 20 100 1" "25 30 50 0" "25 30 50 1")
 CITY_NAMES="15-20 | 15-20+TW | 25-30 | 25-30+TW"
 # traffic sets: lo hi episodes tw-prob lambda
-TRAF_SETS=("20 25 50 0 0" "20 25 50 0 5" "20 25 50 0 10" "20 25 50 0 20" "20 25 50 1 10")
+TRAF_SETS=("20 25 50 0 0" "20 25 30 0 5" "20 25 30 0 10" "20 25 30 0 20" "20 25 30 1 10")
 TRAF_NAMES="l=0 | l=5 | l=10 | l=20 | l=10+TW"
 # random city maps (40 customers, routes of 20) with unseen station counts
 GEN=(4 6 8 12)
 GEN_ARGS="--city --nc 40 --nv 20 --episodes 50"
 GEN_TRAF=(4 8 12)
-GEN_TRAF_ARGS="--city --nc 40 --nv 20 --episodes 50 $TRAF --time-cost 10"
+GEN_TRAF_ARGS="--city --nc 40 --nv 20 --episodes 30 $TRAF --time-cost 10"
 OMP_TRAIN=12
 
 status "setup: installing python, rust + packages"
@@ -93,10 +95,16 @@ set -e
 for name in "${!JOBS[@]}"; do
   grep -q "Training complete" /opt/logs/train_$name.log && status "trained $name" || status "FAILED $name"
 done
+# upload the models now: evaluation can be slow, and the failsafe must never cost the models
+for name in "${!JOBS[@]}"; do
+  aws s3 sync models/experiments/$name $S3/models/$name --exclude "*_steps*" --quiet
+done
+status "models uploaded"
 
 # val_*: validation routes (choose); test_* / gen_*: test routes with the exact optimum (report)
 status "evaluating + density"
 OPT="--optimal --solver-backend rust --optimal-time 300"
+OPT_TRAF="--optimal --solver-backend rust --optimal-time 120"   # lambda > 0 solves are the slow ones
 declare -A MODELS=()
 for name in "${!JOBS[@]}"; do MODELS[$name]=models/experiments/$name; done
 for name in "${!EVAL_ONLY[@]}"; do MODELS[$name]=${EVAL_ONLY[$name]}; done
@@ -104,7 +112,7 @@ margs() { echo "--model ${MODELS[$1]}/ppo_evrp_final.zip --norm ${MODELS[$1]}/ve
 ok() { [ -f ${MODELS[$1]}/ppo_evrp_final.zip ]; }
 set +e
 PIDS=""
-run() { OMP_NUM_THREADS=1 .venv/bin/python "$@" & PIDS="$PIDS $!"; }
+run() { OMP_NUM_THREADS=1 timeout 3h .venv/bin/python "$@" & PIDS="$PIDS $!"; }   # 3 h cap per evaluation
 MAP="--map examples/city_large_map.json --random-orders --city"
 for name in $CITY_MODELS; do
   ok $name || continue
@@ -124,14 +132,14 @@ for name in $TRAFFIC_MODELS; do
     read lo hi n tw lam <<< "${TRAF_SETS[$i]}"
     S="$MAP $TRAF --time-cost $lam --episodes $n --min-visit $lo --max-visit $hi --tw-prob $tw"
     [[ $name == v8* ]] && run evaluate.py $(margs $name) $S --validation > /opt/logs/val_traf_${name}_$i.txt 2>&1
-    run evaluate.py $(margs $name) $S $OPT > /opt/logs/test_traf_${name}_$i.txt 2>&1
+    run evaluate.py $(margs $name) $S $OPT_TRAF > /opt/logs/test_traf_${name}_$i.txt 2>&1
   done
   for ns in "${GEN_TRAF[@]}"; do
-    run evaluate.py $(margs $name) $GEN_TRAF_ARGS --ns $ns $OPT > /opt/logs/gen_traf_${name}_$ns.txt 2>&1
+    run evaluate.py $(margs $name) $GEN_TRAF_ARGS --ns $ns $OPT_TRAF > /opt/logs/gen_traf_${name}_$ns.txt 2>&1
   done
 done
 # Track 5: full density run (map size x stations, 30 routes of 15 stops per cell)
-DEN="benchmarks/density.py --city --half-sizes 8,12,18 --stations 3,6,12 --visit 15 --episodes 30 --jobs 9 --optimal-time 300 --solver-backend rust"
+DEN="benchmarks/density.py --city --half-sizes 8,12,18 --stations 3,6,12 --visit 15 --episodes 30 --jobs 32 --optimal-time 180 --solver-backend rust"
 if ok v7w_s1; then
   M="--model ${MODELS[v7w_s1]}/ppo_evrp_final.zip --norm ${MODELS[v7w_s1]}/vec_normalize.pkl"
   run $DEN $M --tw-prob 0 --out /opt/logs/density_v7w > /opt/logs/density_v7w.txt 2>&1

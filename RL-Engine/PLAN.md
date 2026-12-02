@@ -1044,6 +1044,46 @@ in `tests/test_tracks.py`; the whole batch is tested once at the end.
 | 6 | Difficulty columns (energy ratio, optimum's charges) and paired CIs | `density.run_cell`, `write_outputs` | values present and finite |
 | 7 | `RoadNetwork.with_day` without recomputation (see speed plan, step 1) | `utils/traffic.py` | tables equal to a fresh build; day switch < 1 ms |
 
+## AWS run 6 results (2 Dec 2026; logs in `models/experiments/cloud_run6_logs/`)
+Training of all five models finished (05:25 → 06:18 IST). Evaluation of the
+traffic sets with λ > 0 and the v8 density run could not finish before the
+5-hour failsafe (exact solves up to 300 s per route with the old λ bound), so
+the instance shut down before uploading the **models**; the logs below were
+uploaded. Retraining needs ~1 h on AWS; with the tighter λ bound (speed plan)
+the λ > 0 evaluation becomes feasible.
+
+**v7w = v7 retrained with one-day delivery windows** (city routes, gap to the
+optimum, controllable-cost gap in brackets; v7 = run 5 model, same sets):
+
+| Set | v7w seed 1 | v7w seed 2 | v7 (run 5) | Smart rule-based |
+|---|---|---|---|---|
+| 15–20 stops | 0.9% (13.9%) | 0.9% (14.6%) | 0.8% (13.5%) | 5.3% (88.2%) |
+| 15–20 + windows | 1.0% (15.5%) | 1.0% (16.1%) | 1.5% (23.9%) | 6.2% (103.5%) |
+| 25–30 stops | 1.0% (7.9%) | 0.9% (7.1%) | 0.9% (7.0%) | 9.4% (75.6%) |
+| 25–30 + windows | **1.2% (9.5%)** | 1.5% (11.9%) | 2.2% (16.5%) | 21.0% (155.7%) |
+
+Training with one-day windows helps exactly where windows apply (25–30 stops
+with windows: controllable gap 16.5% → 9.5–11.9%) and costs nothing without.
+
+**Synthetic traffic, λ = 0** (20–25 stops, 50 routes, all proven): v7w (no
+traffic training) 3.2% (20.5%); v8 seeds 5.8% / 6.2%; fixed-λ=10 control
+11.0%; smart rule-based 15.1% (99.6%). At λ = 0 the λ-conditioned v8 does not
+beat v7w. **Random maps with traffic, λ = 10, 12 stations** (only 7/50 routes
+proven): v8_lam10 2.8%, v8 3.9%, v7w 4.5%, smart 6.4%; too few routes to conclude.
+
+**Density (v7w, 30 routes of 15 stops per cell, no windows)**, gap to the
+optimum, agent / smart rule-based:
+
+| Map width | 3 stations | 6 | 12 |
+|---|---|---|---|
+| 16 km | 0.0 / 0.0% | 0.0 / 0.0% | 0.0 / 0.0% |
+| 24 km | 0.8 / 3.2% | 0.3 / 3.6% | 0.4 / 3.7% |
+| 36 km | 2.0 / 10.3% | 1.7 / 10.2% | 1.1 / 8.7% |
+
+(With windows: `density_v7w_tw.md`.) Same picture as the first look, with
+tighter errors: dense maps need no charging; the agent's lead grows as stops
+spread out (5–9× closer to the optimum than the rule on 36 km maps).
+
 ## Speed plan (Track 1, phase 2)
 Measured 2 Dec 2026 (cProfile, 1,500 masked random steps, random city maps,
 synthetic traffic, λ input): **2.23 ms per environment step**, against 0.20 ms

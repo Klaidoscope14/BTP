@@ -1,0 +1,21 @@
+Traceback (most recent call last):
+  File "/opt/RL-Engine/benchmarks/density.py", line 192, in <module>
+    main()
+    ~~~~^^
+  File "/opt/RL-Engine/benchmarks/density.py", line 184, in main
+    cells = list(ex.map(run_cell, [args] * len(cells_in), *zip(*cells_in)))
+  File "/root/.local/share/uv/python/cpython-3.14.10-linux-aarch64-gnu/lib/python3.14/concurrent/futures/process.py", line 713, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "/root/.local/share/uv/python/cpython-3.14.10-linux-aarch64-gnu/lib/python3.14/concurrent/futures/_base.py", line 645, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/root/.local/share/uv/python/cpython-3.14.10-linux-aarch64-gnu/lib/python3.14/concurrent/futures/_base.py", line 312, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/root/.local/share/uv/python/cpython-3.14.10-linux-aarch64-gnu/lib/python3.14/concurrent/futures/_base.py", line 454, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/root/.local/share/uv/python/cpython-3.14.10-linux-aarch64-gnu/lib/python3.14/concurrent/futures/_base.py", line 396, in __get_result
+    raise self._exception
+concurrent.futures.process.BrokenProcessPool: A process in the process pool was terminated abruptly while the future was running or pending.
