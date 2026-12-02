@@ -13,6 +13,8 @@ use pyo3::exceptions::{PyKeyError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict};
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering as AtOrd};
+use std::sync::Mutex;
 use std::time::Instant;
 
 const ENV_EPS: f64 = 1e-6; // envs/evrp_env.py EPS
@@ -296,8 +298,19 @@ fn round_key(x: f64, scale: f64) -> i64 {
     (x * scale).round() as i64
 }
 
+/// State shared by the threads of a parallel search: the best cost so far
+/// (f64 bits, so every thread prunes with it at once), its plan, the node
+/// count and the stop flag.
+struct Shared {
+    best: AtomicU64,
+    best_actions: Mutex<Vec<usize>>,
+    nodes: AtomicU64,
+    stop: AtomicBool,
+}
+
 struct Search<'a> {
     p: &'a Problem,
+    shared: Option<&'a Shared>,
     suffix: Vec<f64>,
     best_cost: f64,
     best_actions: Vec<usize>,
@@ -311,6 +324,54 @@ struct Search<'a> {
 }
 
 impl<'a> Search<'a> {
+    /// Best complete cost known to this search (all threads in parallel mode).
+    fn best(&self) -> f64 {
+        match self.shared {
+            Some(sh) => f64::from_bits(sh.best.load(AtOrd::Relaxed)),
+            None => self.best_cost,
+        }
+    }
+
+    fn found(&mut self, cost: f64) {
+        match self.shared {
+            None => {
+                self.best_cost = cost;
+                self.best_actions = self.path.clone();
+            }
+            Some(sh) => {
+                let mut acts = sh.best_actions.lock().unwrap();
+                if cost < f64::from_bits(sh.best.load(AtOrd::Relaxed)) - EPS {
+                    sh.best.store(cost.to_bits(), AtOrd::Relaxed);
+                    *acts = self.path.clone();
+                }
+            }
+        }
+    }
+
+    /// Children of a state that can still beat the best plan: (lower bound,
+    /// action, outcome, cost), cheapest bound first; actions with the same
+    /// outcome as a cheaper-indexed one are merged.
+    fn children(&self, node: usize, battery: f64, t: f64, leg: usize, cost: f64) -> Vec<(f64, usize, Leg, f64)> {
+        let mut legs = Vec::with_capacity(self.p.n_actions());
+        self.p.valid_legs(node, battery, t, leg, &mut legs);
+        let mut outcomes: HashSet<(i64, i64, i64)> = HashSet::with_capacity(legs.len());
+        let mut children: Vec<(f64, usize, Leg, f64)> = Vec::with_capacity(legs.len());
+        let best = self.best();
+        for (a, r) in legs {
+            let c = cost + r.objective;
+            let sig = (round_key(r.battery, 1e6), round_key(r.time, 1e6), round_key(c, 1e9));
+            if !outcomes.insert(sig) {
+                continue; // same outcome as a cheaper-indexed action
+            }
+            let lb = self.lower_bound(r.target, r.battery, leg + 1, c);
+            if lb < best - EPS {
+                children.push((lb, a, r, c));
+            }
+        }
+        children.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap_or(std::cmp::Ordering::Equal));
+        children
+    }
+
     fn lower_bound(&self, node: usize, battery: f64, leg: usize, cost: f64) -> f64 {
         let n_legs = self.p.seq.len();
         if leg >= n_legs {
@@ -344,16 +405,23 @@ impl<'a> Search<'a> {
         self.nodes += 1;
         if self.nodes % 2048 == 0 {
             let over_time = self.start.elapsed().as_secs_f64() > self.time_limit;
-            let over_nodes = self.max_nodes.map_or(false, |m| self.nodes > m);
-            if over_time || over_nodes {
+            let total = match self.shared {
+                Some(sh) => sh.nodes.fetch_add(2048, AtOrd::Relaxed) + 2048,
+                None => self.nodes,
+            };
+            let over_nodes = self.max_nodes.map_or(false, |m| total > m);
+            let others = self.shared.map_or(false, |sh| sh.stop.load(AtOrd::Relaxed));
+            if over_time || over_nodes || others {
                 self.stop = true;
+                if let Some(sh) = self.shared {
+                    sh.stop.store(true, AtOrd::Relaxed);
+                }
                 return;
             }
         }
         if leg >= self.p.seq.len() {
-            if cost < self.best_cost - EPS {
-                self.best_cost = cost;
-                self.best_actions = self.path.clone();
+            if cost < self.best() - EPS {
+                self.found(cost);
             }
             return;
         }
@@ -365,24 +433,8 @@ impl<'a> Search<'a> {
         }
         self.memo.insert(key, cost);
 
-        let mut legs = Vec::with_capacity(self.p.n_actions());
-        self.p.valid_legs(node, battery, t, leg, &mut legs);
-        let mut outcomes: HashSet<(i64, i64, i64)> = HashSet::with_capacity(legs.len());
-        let mut children: Vec<(f64, usize, Leg, f64)> = Vec::with_capacity(legs.len());
-        for (a, r) in legs {
-            let c = cost + r.objective;
-            let sig = (round_key(r.battery, 1e6), round_key(r.time, 1e6), round_key(c, 1e9));
-            if !outcomes.insert(sig) {
-                continue; // same outcome as a cheaper-indexed action
-            }
-            let lb = self.lower_bound(r.target, r.battery, leg + 1, c);
-            if lb < self.best_cost - EPS {
-                children.push((lb, a, r, c));
-            }
-        }
-        children.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap_or(std::cmp::Ordering::Equal));
-        for (lb, a, r, c) in children {
-            if lb >= self.best_cost - EPS {
+        for (lb, a, r, c) in self.children(node, battery, t, leg, cost) {
+            if lb >= self.best() - EPS {
                 break;
             }
             self.path.push(a);
@@ -390,6 +442,91 @@ impl<'a> Search<'a> {
             self.path.pop();
         }
     }
+}
+
+/// Parallel branch and bound. The top of the tree is expanded breadth-first
+/// (same children and bounds as the serial search) until there are enough
+/// subtrees, then the threads take subtrees cheapest bound first. All threads
+/// prune with one shared best cost, so the answer is still the proven optimum;
+/// each thread keeps its own memo (a state is skipped only if that thread has
+/// already explored it at no higher cost). Node counts differ from the serial
+/// search, which stays the reference.
+#[allow(clippy::too_many_arguments)]
+fn solve_parallel(p: &Problem, suffix: Vec<f64>, node: usize, battery: f64, time: f64, leg: usize,
+                  best_cost: f64, best_actions: Vec<usize>, time_limit: f64, max_nodes: Option<u64>,
+                  threads: usize) -> (f64, Vec<usize>, bool, u64, f64) {
+    let start = Instant::now();
+    let shared = Shared {
+        best: AtomicU64::new(best_cost.to_bits()),
+        best_actions: Mutex::new(best_actions),
+        nodes: AtomicU64::new(0),
+        stop: AtomicBool::new(false),
+    };
+    let n_legs = p.seq.len();
+    fn mk<'b>(p: &'b Problem, sh: &'b Shared, suffix: &[f64], start: Instant, time_limit: f64,
+              max_nodes: Option<u64>) -> Search<'b> {
+        Search { p, shared: Some(sh), suffix: suffix.to_vec(), best_cost: f64::INFINITY,
+                 best_actions: Vec::new(), memo: HashMap::new(), path: Vec::new(), nodes: 0,
+                 stop: false, start, time_limit, max_nodes }
+    }
+    // frontier: (lower bound, path, node, battery, time, leg, cost)
+    let mut frontier: Vec<(f64, Vec<usize>, usize, f64, f64, usize, f64)> =
+        vec![(f64::NEG_INFINITY, Vec::new(), node, battery, time, leg, 0.0)];
+    let mut top_nodes = 0u64;
+    {
+        let mut s = mk(p, &shared, &suffix, start, time_limit, max_nodes);
+        while frontier.len() < 16 * threads && frontier.iter().any(|f| f.5 < n_legs) {
+            let mut next = Vec::new();
+            for (_, path, nd, b, t, lg, c) in frontier {
+                if lg >= n_legs {
+                    s.path = path;
+                    if c < s.best() - EPS {
+                        s.found(c);
+                    }
+                    continue;
+                }
+                top_nodes += 1;
+                for (lb, a, r, cc) in s.children(nd, b, t, lg, c) {
+                    let mut pp = path.clone();
+                    pp.push(a);
+                    next.push((lb, pp, r.target, r.battery, r.time, lg + 1, cc));
+                }
+            }
+            frontier = next;
+            if frontier.is_empty() {
+                break;
+            }
+        }
+    }
+    frontier.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap_or(std::cmp::Ordering::Equal));
+    let next_task = AtomicUsize::new(0);
+    let frontier = &frontier;
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            let (shared, next_task, suffix) = (&shared, &next_task, &suffix);
+            scope.spawn(move || {
+                let mut s = mk(p, shared, suffix, start, time_limit, max_nodes);
+                loop {
+                    let i = next_task.fetch_add(1, AtOrd::Relaxed);
+                    if i >= frontier.len() || s.stop || shared.stop.load(AtOrd::Relaxed) {
+                        break;
+                    }
+                    let (lb, path, nd, b, t, lg, c) = &frontier[i];
+                    if *lb >= s.best() - EPS {
+                        continue; // subtrees are sorted, but later ones may still be skipped one by one
+                    }
+                    s.path = path.clone();
+                    s.dfs(*nd, *b, *t, *lg, *c);
+                }
+                shared.nodes.fetch_add(s.nodes % 2048, AtOrd::Relaxed);
+            });
+        }
+    });
+    let stopped = shared.stop.load(AtOrd::Relaxed);
+    let best = f64::from_bits(shared.best.load(AtOrd::Relaxed));
+    let acts = shared.best_actions.lock().unwrap().clone();
+    let nodes = shared.nodes.load(AtOrd::Relaxed) + top_nodes;
+    (best, acts, !stopped, nodes, start.elapsed().as_secs_f64())
 }
 
 fn get<'py, T: FromPyObjectOwned<'py>>(d: &Bound<'py, PyDict>, key: &str) -> PyResult<T> {
@@ -504,8 +641,21 @@ fn solve(problem: &Bound<'_, PyDict>) -> PyResult<(f64, Vec<usize>, bool, u64, f
         suffix[j] = p.d(p.seq[j], p.seq[j + 1]) + suffix[j + 1];
     }
 
+    let threads: usize = match problem.get_item("threads")? {
+        Some(v) if !v.is_none() => v.extract()?,
+        _ => 1,
+    };
+    if threads > 1 {
+        let best_cost = inc_cost.unwrap_or(f64::INFINITY);
+        let best_actions = if inc_cost.is_some() { inc_actions } else { Vec::new() };
+        let py = problem.py();
+        return Ok(py.detach(|| solve_parallel(&p, suffix, node, battery, time, leg, best_cost,
+                                              best_actions, time_limit, max_nodes, threads)));
+    }
+
     let mut s = Search {
         p: &p,
+        shared: None,
         suffix,
         best_cost: inc_cost.unwrap_or(f64::INFINITY),
         best_actions: if inc_cost.is_some() { inc_actions } else { Vec::new() },

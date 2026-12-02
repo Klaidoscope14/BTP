@@ -150,14 +150,14 @@ def make_agent_policy(model, vec_norm):
     return policy
 
 
-def make_optimal_policy(time_limit=60.0, backend="auto"):
+def make_optimal_policy(time_limit=60.0, backend="auto", threads=1):
     """Exact branch-and-bound plan (utils/optimal_solver.py), solved once at
     the start of each episode and then replayed leg by leg."""
     from utils.optimal_solver import solve_optimal
 
     def policy(env: EVRPEnv) -> int:
         if env.leg_index == 0 or getattr(env, "_opt_plan", None) is None:
-            res = solve_optimal(env, time_limit=time_limit, backend=backend)
+            res = solve_optimal(env, time_limit=time_limit, backend=backend, threads=threads)
             env._opt_plan, env._opt_result = res.actions, res
         if env.leg_index < len(env._opt_plan):
             return env._opt_plan[env.leg_index]
@@ -461,6 +461,8 @@ def parse_args(argv=None):
     p.add_argument("--solver-backend", default="auto", choices=("auto", "rust", "python"),
                    help="Exact solver: rust (rust/evrp_core, ~100x faster), python "
                         "(reference) or auto (rust if built)")
+    p.add_argument("--solver-threads", type=int, default=1,
+                   help="Threads per exact solve (Rust only; same optimum, faster on slow routes)")
     p.add_argument("--jobs", type=int, default=1,
                    help="Processes for benchmark episodes (0 = one per core); "
                         "results are identical to --jobs 1")
@@ -524,7 +526,7 @@ def build_setup(args, quiet=False):
     elif not quiet:
         print(f"No trained model at {args.model} — running baselines only")
     if args.optimal:
-        methods = {OPTIMAL: make_optimal_policy(args.optimal_time, args.solver_backend),
+        methods = {OPTIMAL: make_optimal_policy(args.optimal_time, args.solver_backend, args.solver_threads),
                    **methods}
     return env_factory, methods, user_map
 

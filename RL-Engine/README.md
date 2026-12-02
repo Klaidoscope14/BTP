@@ -187,7 +187,10 @@ between models without touching the test set, add `--validation` (a separate
 set of routes). With the Rust solver the exact optimum of a 30-customer route
 takes about 4 s on average, so `--optimal` works on long routes too; the Python
 solver manages about 14 customers in a second and ~24 in a minute.
-`--solver-backend rust|python` picks one explicitly. `CtrlGap` is the gap
+`--solver-backend rust|python` picks one explicitly. `--solver-threads N` runs the Rust
+search on N threads (same proven optimum, all threads share the best cost found): on
+16–18-stop city routes with traffic and λ = 10 it took 6.7 s instead of 18.3 s on 4
+cores (2.7×; the hardest route 17.6 s → 6.5 s). `CtrlGap` is the gap
 on the cost a charging plan can change (total minus the distance cost of the
 direct route), which matters in realistic units where distance dominates. A route that hits
 `--optimal-time` is reported as "best found" rather than optimal.

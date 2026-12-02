@@ -107,7 +107,7 @@ status "models uploaded"
 # val_*: validation routes (choose); test_* / gen_*: test routes with the exact optimum (report)
 status "evaluating + density"
 OPT="--optimal --solver-backend rust --optimal-time 300"
-OPT_TRAF="--optimal --solver-backend rust --optimal-time 120"   # lambda > 0 solves are the slow ones
+OPT_TRAF="--optimal --solver-backend rust --optimal-time 120 --solver-threads 4"   # lambda > 0 solves are the slow ones
 declare -A MODELS=()
 for name in "${!JOBS[@]}"; do MODELS[$name]=models/experiments/$name; done
 for name in "${!EVAL_ONLY[@]}"; do MODELS[$name]=${EVAL_ONLY[$name]}; done

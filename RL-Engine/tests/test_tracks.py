@@ -147,11 +147,41 @@ def test_traffic_rust_equals_python(kw):
             for _ in range(int(rng.integers(0, 3))):
                 if env.leg_index < len(env.mandatory_sequence) - 1:
                     env.step(int(rng.choice(np.flatnonzero(env.action_masks()))))
-            py = solve_optimal(env, backend="python")
-            rs = solve_optimal(env, backend="rust")
+            # generous limit: one of these took > 60 s on a slower cloud core (run 7)
+            py = solve_optimal(env, backend="python", time_limit=900)
+            rs = solve_optimal(env, backend="rust", time_limit=900)
             assert py.proven and rs.proven
             assert rs.cost == pytest.approx(py.cost, abs=1e-6)
             assert rs.nodes == py.nodes
+
+
+@pytest.mark.skipif("rust" not in BACKENDS, reason="rust/evrp_core not built")
+@pytest.mark.parametrize("kw", [dict(), dict(time_cost_per_hour=10.0, time_windows="random"),
+                                dict(traffic="off", time_cost_per_hour=6.0),
+                                dict(traffic="off", time_windows="random")])
+def test_parallel_solver_same_optimum(kw):
+    """The multi-threaded Rust search proves the same optimum as the serial
+    one (and its plan really costs that), from the start or mid-route, also
+    when started from an incumbent."""
+    from utils.optimal_solver import plan_cost
+    rng = np.random.default_rng(9)
+    for ep in range(10):
+        for world, k in ((MAP, (4, 10)), (CITY, (10, 16))):
+            env = tenv(ep, k, world=world, **kw)
+            env.reset()
+            for _ in range(int(rng.integers(0, 3))):
+                if env.leg_index < len(env.mandatory_sequence) - 1:
+                    env.step(int(rng.choice(np.flatnonzero(env.action_masks()))))
+            ser = solve_optimal(env, backend="rust", time_limit=300)
+            assert ser.proven
+            for threads in (2, 8):
+                par = solve_optimal(env, backend="rust", time_limit=300, threads=threads)
+                assert par.proven
+                assert par.cost == pytest.approx(ser.cost, abs=1e-6)
+                assert plan_cost(env, par.actions) == pytest.approx(par.cost, abs=1e-6)
+            inc = solve_optimal(env, backend="rust", threads=4,
+                                incumbent=(ser.cost + 5.0, ser.actions))
+            assert inc.cost == pytest.approx(ser.cost, abs=1e-6)
 
 
 def test_optimal_beats_baselines_under_traffic():

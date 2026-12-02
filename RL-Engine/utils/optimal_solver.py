@@ -64,7 +64,7 @@ def rust_available() -> bool:
 
 
 def solve_optimal(env, time_limit: float = 60.0, max_nodes: Optional[int] = None,
-                  backend: str = "auto", incumbent=None) -> SolveResult:
+                  backend: str = "auto", incumbent=None, threads: int = 1) -> SolveResult:
     """Optimal plan for the route `env` was last reset to, starting from the
     env's current state. Does not modify the env.
 
@@ -73,11 +73,14 @@ def solve_optimal(env, time_limit: float = 60.0, max_nodes: Optional[int] = None
     else Python).
     incumbent: optional (cost, actions) of a known feasible plan from the
     current state (e.g. plan_cost of a heuristic's plan); the search starts
-    with it as the best-so-far, proves it optimal or finds a cheaper plan."""
+    with it as the best-so-far, proves it optimal or finds a cheaper plan.
+    threads: > 1 runs the Rust search on that many threads (same optimum, all
+    threads share the best cost; node counts then differ from the serial
+    search). The Python backend is always serial."""
     if backend not in ("auto", "rust", "python"):
         raise ValueError("backend must be 'auto', 'rust' or 'python'")
     if backend == "rust" or (backend == "auto" and rust_available()):
-        return _solve_rust(env, time_limit, max_nodes, incumbent)
+        return _solve_rust(env, time_limit, max_nodes, incumbent, threads)
     return _solve_python(env, time_limit, max_nodes, incumbent)
 
 
@@ -170,9 +173,10 @@ def _traffic_problem(env) -> dict:
     return out
 
 
-def _solve_rust(env, time_limit, max_nodes, incumbent=None) -> SolveResult:
+def _solve_rust(env, time_limit, max_nodes, incumbent=None, threads: int = 1) -> SolveResult:
     import evrp_core
     prob = _rust_problem(env, time_limit, max_nodes)
+    prob["threads"] = max(1, int(threads))
     if incumbent is not None:
         prob["incumbent_cost"] = float(incumbent[0])
         prob["incumbent_actions"] = [int(a) for a in incumbent[1]]
