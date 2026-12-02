@@ -30,7 +30,7 @@ IIT Patna. Git remote: github.com/Klaidoscope14/BTP (private).
 | `RL-Engine/traffic/` | SUMO pipeline for New Delhi (Track 4 phase 4) |
 | `RL-Engine/benchmarks/density.py` | Track 5 density benchmark; `profile_engine.py` = Track 1 |
 | `RL-Engine/cloud/` | AWS spot scripts: `cloud_jobs.sh` (train + evaluate + density), `cloud_eval.sh`, `cloud_sumo.sh` (New Delhi SUMO pipeline, x86) |
-| `RL-Engine/tests/` | `test_engine.py` (62) + `test_tracks.py` (23): **85 tests, all pass** (also on AWS, run 6) |
+| `RL-Engine/tests/` | `test_engine.py` (62) + `test_tracks.py` (28): **90 tests, all pass** |
 | `RL-Engine/models/saved_weights/` | Shipped model **v6** (v5 in `models/archive/v5_whole_graph/`) |
 | `RL-Engine/models/experiments/` | Every other model + `cloud_run1..5_logs/` (AWS results) |
 | `RL-Engine/examples/` | `sample_map`, `large_map`, `sample_map_tw`, `sample_map_physics`, `city_map`, `city_large_map` |
@@ -57,14 +57,17 @@ LaTeX: `tectonic -X compile presentation/endterm/main.tex` (Tectonic via Homebre
 | Run | Instance | What | Results |
 |---|---|---|---|
 | `run6` | `i-0a88263bb00359208` c8g.48xlarge | train v7w_s1/s2 (v7 + one-day windows), v8_s1/s2 (synthetic traffic + λ input), v8_lam10_s1 (fixed λ=10); evaluate city + traffic families; full density run (v7w, v7w+windows, v8+traffic) | `s3://btp-evrp-runs-65b699/run6/` → `models/experiments/`, `cloud_run6_logs/summary.txt` |
-| `run6sumo3` | `i-03b03e3210d948d8c` c7i.16xlarge | New Delhi: OSM → netconvert → 6 SUMO days → `examples/delhi_map.{json,npz}` | `s3://btp-evrp-runs-65b699/run6sumo3/out/` |
+| `run6sumo5` | `i-09b4c8c4fee3d4c24` c7i.16xlarge | New Delhi: OSM → netconvert → 6 SUMO days → `examples/delhi_map.{json,npz}` | `s3://btp-evrp-runs-65b699/run6sumo5/out/` |
 Earlier SUMO attempts `run6sumo` (missing X11 libs, Overpass 406 without a User-Agent) and `run6sumo2`
-(missing libatomic) failed fast; `cloud_sumo.sh` now installs the libraries and checks them with `ldd`.
+(missing libatomic) `run6sumo3` (Overpass HTTP 504 on one big query) and `run6sumo4` (504 even for 4 km tiles; stopped) failed;
+`cloud_sumo.sh` now installs the libraries (checked with `ldd`), and `build_network.py --pbf` cuts the box out of
+Geofabrik's Northern India extract with pyosmium (tested locally: 18,833 roads, 74 stations, netconvert OK),
+with Overpass tiles only as the fallback.
 Both instances terminate themselves (5 h failsafe). Pull with the commands in section 7, then fill
 the v7w / v8 / density results into `PLAN.md`, `docs/PROJECT_LOG.md` and both decks.
 
 ## 4. Next steps, in order
-1. Collect run 6 and run6sumo3 (section 3b); add results to docs and decks.
+1. Collect run 6 and run6sumo5 (section 3b); add results to docs and decks.
 2. Train v8 on the New Delhi tables (`--map examples/delhi_map.json --traffic map
    --lambda-range 0,20 --physics-obs`, station encoder, curriculum 10,20,30, 2M steps).
    Still to write: `traffic/replay.py` (TraCI check of a plan).

@@ -80,6 +80,7 @@ TRAIN_SEED_RANGE = (0, 1_000_000)
 EVAL_SEED_START = 2_000_000    # EvalCallback during training
 TEST_SEED_START = 3_000_000    # evaluate.py
 VAL_SEED_START = 4_000_000     # evaluate.py --validation (model selection)
+DENSITY_SEED_START = 5_000_000  # benchmarks/density.py (its own routes, Track 5)
 
 DEFAULT_CHARGE_LEVELS = (0.0, 0.25, 0.5, 0.75, 1.0)
 DEFAULT_ROUTE_HORIZON = 5

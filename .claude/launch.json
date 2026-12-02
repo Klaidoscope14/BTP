@@ -1,1 +1,0 @@
-{"version":"0.0.1","configurations":[{"name":"deck-preview","runtimeExecutable":"python3","runtimeArgs":["-m","http.server","8765","--bind","127.0.0.1","--directory","/private/tmp/claude-501/-Users-chaitanyasaagar--claude-spares-spare-KTP26M/f740181d-18b1-459b-956f-35189e3f1f5e/scratchpad/preview"],"port":8765}]}

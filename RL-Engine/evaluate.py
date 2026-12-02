@@ -159,7 +159,11 @@ def make_optimal_policy(time_limit=60.0, backend="auto"):
         if env.leg_index == 0 or getattr(env, "_opt_plan", None) is None:
             res = solve_optimal(env, time_limit=time_limit, backend=backend)
             env._opt_plan, env._opt_result = res.actions, res
-        return env._opt_plan[env.leg_index]
+        if env.leg_index < len(env._opt_plan):
+            return env._opt_plan[env.leg_index]
+        # the solver found no plan (or a shorter one): any safe action, and
+        # run_episode reports the episode as not proven
+        return int(np.flatnonzero(env.action_masks())[0])
     return policy
 
 
@@ -175,7 +179,7 @@ def run_episode(env: EVRPEnv, policy):
         done = terminated or truncated
     res = getattr(env, "_opt_result", None)
     if res is not None:
-        info["proven"] = res.proven
+        info["proven"] = res.proven and res.feasible
         info["solve_seconds"] = res.seconds
     return info
 

@@ -943,17 +943,40 @@ visits changes nothing. Two densities that do matter:
 - **station density** = stations per km² on that map.
 
 ### How it is integrated
-`benchmarks/density.py` sweeps map size × station count on random maps,
-routes of `--visit` stops, test seeds, and reports per cell the mean gap to
-the exact optimum (± standard error) and the gap on the controllable cost,
-for the agent and every baseline; only routes the solver proved optimal
-count. It reuses `evaluate.py`'s settings, so `--city`, `--traffic`,
-`--time-cost`, `--tw-prob` and `--model` all apply, and `--jobs` runs cells in
-parallel (for AWS). Outputs: `.json`, a markdown table and heatmaps.
+`benchmarks/density.py` sweeps map size × station count on random maps with
+routes of `--visit` stops. It reuses `evaluate.py`'s settings, so `--city`,
+`--traffic`, `--time-cost`, `--tw-prob` and `--model` all apply.
+
+Since 2 Dec 2026 (second version):
+- **Work unit = one (cell, route) pair.** `--jobs N` (0 = one per core) runs
+  them in a spawn process pool with one torch thread per worker; results are
+  merged per cell in seed order, so they are identical to `--jobs 1` (tested).
+- **Own seeds:** `DENSITY_SEED_START = 5,000,000` (`envs/evrp_env.py`), seed =
+  start + (round(10·half)·100 + stations)·1000 + route; episodes < 1000.
+  Run 6 and the first look below used the older test-seed formula.
+- **Per cell:** difficulty (mean route energy ÷ battery, driving direct; the
+  optimum's mean number of charges; routes proven / run), gap to the optimum
+  (± SE) and controllable-cost gap per method, **battery deaths counted per
+  method** (a death no longer crashes the cell), and the **paired difference
+  to the agent**: per route (method − agent) ÷ optimum, mean with a 95% t
+  interval and the share of routes where the agent is cheaper.
+- **Unproven or infeasible optimum:** the route is skipped and counted
+  (`evaluate.make_optimal_policy` no longer indexes an empty plan;
+  `run_episode` reports `proven` only for a feasible plan).
+- **Stations** are placed by `generate_world` in a ring around the depot
+  (0.25–0.75 of the half-size, evenly spaced in angle with jitter), not
+  uniformly; station density is therefore "stations per map area" with that
+  layout.
+- **Outputs:** JSON `{"settings", "cells"}` (model, train_config hash,
+  windows, traffic, λ, solver, seed formula); markdown with the settings line
+  and tables for difficulty, gap, controllable gap and paired differences;
+  heatmaps of the controllable gap.
+- Tests: paired CI and seed uniqueness, deaths counted, `--jobs 1` = `--jobs 2`,
+  smoke test.
 
 ```bash
 python benchmarks/density.py --city --half-sizes 8,12,18 --stations 3,6,12 \
-    --visit 15 --episodes 12 --jobs 8 --tw-prob 0 --out outputs/density_city
+    --visit 15 --episodes 30 --jobs 0 --tw-prob 0 --out outputs/density_city
 ```
 
 ### First results (v6 zero-shot, city units, no windows, 12 routes per cell)
@@ -973,6 +996,82 @@ Gap to the optimum (± standard error):
   the rule-based method gains less.
 - 12 routes per cell is a first look; the full run (30+ routes, v7, traffic
   and windows) goes to AWS.
+
+### Review of the integration (2 Dec 2026)
+What is integrated and stays: `benchmarks/density.py`, its smoke test, the
+first results above, the run-6 density jobs (`cloud_jobs.sh`), the deck slides.
+
+Bugs found (1–5 fixed on 2 Dec 2026, second version above; step 7 of the plan below still open):
+1. **A dead episode crashes its cell.** `run_cell` reads `info["objective"]`
+   for every method; a battery death returns `{"dead": True}` with no
+   objective, so one death loses the whole cell (KeyError). `evaluate.py`
+   already counts deaths; density should too.
+2. **An infeasible optimum crashes.** If the solver returns no plan,
+   `make_optimal_policy` indexes an empty action list (IndexError).
+3. **Thread oversubscription.** Cell processes keep torch's default thread
+   count, so 9 cells × all cores compete. `evaluate.py` sets one thread per
+   worker; `density.py` does not.
+4. **Silent selection bias.** Routes the solver cannot prove optimal are
+   dropped; the markdown table does not show how many, and the hardest cells
+   (sparse maps, λ > 0) lose the most.
+5. **Outputs lack their settings.** The JSON and markdown do not record the
+   model, windows, traffic or λ, so different runs' files cannot be told apart.
+
+Improvements:
+- **A difficulty axis that explains the zeros:** per cell, mean route energy ÷
+  battery capacity and the optimum's number of charges. Dense cells score 0%
+  because no route needs charging.
+- **Paired statistics:** all methods run on the same routes, so report the
+  paired difference to the agent with a confidence interval.
+- **Finer parallelism:** distribute (cell, route) pairs instead of whole cells
+  (today 9 processes on a 192-core instance).
+- **Own seed range** (`DENSITY_SEED_START`) and a note that stations sit in a
+  ring around the depot (0.25–0.75 of the half-size), not uniformly.
+- **Tests:** death handling; identical results with and without `--jobs`.
+
+### Bug-fix implementation plan
+Order: correctness first (results can be lost), then reporting, then speed.
+Every fix keeps defaults bit-identical (the 724-value snapshot) and gets a test
+in `tests/test_tracks.py`; the whole batch is tested once at the end.
+
+| Step | Fix | Where | Test |
+|---|---|---|---|
+| 1 | Count deaths per method (as `evaluate.benchmark` does); a dead episode adds to `deaths[m]`, not to the gap | `density.run_cell` | monkeypatched policy that dies → cell completes, deaths = 1 |
+| 2 | Infeasible or unproven optimum: skip the route and count it (`skipped`), never index an empty plan | `evaluate.make_optimal_policy`, `density.run_cell` | solver stub returning no actions |
+| 3 | `torch.set_num_threads(1)` and `OMP_NUM_THREADS=1` in each cell worker | `density.py` (pool initializer) | — (speed only) |
+| 4 | Write `proven / episodes`, deaths and the full settings (model path, train_config hash, windows, traffic, λ, seeds) to JSON and to the markdown header | `density.write_outputs` | smoke test checks the header |
+| 5 | Pool over (cell, route) tasks, results merged per cell in seed order | `density.main` | serial vs `--jobs 2` give identical JSON |
+| 6 | Difficulty columns (energy ratio, optimum's charges) and paired CIs | `density.run_cell`, `write_outputs` | values present and finite |
+| 7 | `RoadNetwork.with_day` without recomputation (see speed plan, step 1) | `utils/traffic.py` | tables equal to a fresh build; day switch < 1 ms |
+
+## Speed plan (Track 1, phase 2)
+Measured 2 Dec 2026 (cProfile, 1,500 masked random steps, random city maps,
+synthetic traffic, λ input): **2.23 ms per environment step**, against 0.20 ms
+without traffic. Under traffic the environment is now the bottleneck (v8
+trains at ~720 steps/s per run against ~1,100 for v7). Where the time goes:
+- **38%: recomputation every episode.** `RoadNetwork.with_day` uses
+  `dataclasses.replace`, which re-runs `__post_init__`: the FIFO repair and
+  three Floyd–Warshall closures, once more on top of building the synthetic
+  network.
+- **~30%: Python interpolation.** About 448k `_interp` calls per 1,500 steps,
+  through `_simulate_traffic` from `valid_legs`. The mask simulates all 61
+  actions each step, although the trip to a station is the same for its 5
+  charge levels.
+
+Plan, best gain for the effort first:
+
+| # | Change | Tech | Expected gain |
+|---|---|---|---|
+| 1 | `with_day` copies without recomputing; mask computes each station trip once and reuses it for every level | Python | ~2× under traffic |
+| 2 | Mask, step and observation in Rust: `evrp_core` already has line-for-line `simulate` / `valid_legs`; expose them through PyO3 and keep Python as the reference (equivalence tests, like the solver) | Rust | 20–50× env compute |
+| 3 | Solver: agent's plan as the first incumbent; λ bound includes the least charging time for the missing energy; (battery, time) dominance instead of an exact memo key; parallel search (rayon) | Rust | many times fewer nodes; more λ > 0 routes proven |
+| 4 | Batched environment in one Rust call (EnvPool style) instead of SubprocVecEnv: pipe traffic is 1.24 of the 1.8 ms per rollout step | Rust | training ~10–20× (20–50k steps/s per machine) |
+| 5 | Inference: policy to ONNX, observation built in Rust | Rust / C++ (onnxruntime) | 14 ms → ~1 ms per route |
+| 6 | Table building: Dijkstra in Rust (petgraph) or C++ instead of networkx | Rust / C++ | minutes → seconds |
+| 7 | Long term: environment and PPO in JAX, thousands of envs on a GPU | JAX | 1M+ steps/s; large rewrite |
+
+Steps 1 and 7 of the bug-fix plan overlap; steps 2–4 reuse the existing Rust
+crate.
 
 ## Performance (Track 1)
 Measured with `benchmarks/profile_engine.py` on an 8-core Apple laptop

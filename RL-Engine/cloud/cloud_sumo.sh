@@ -34,7 +34,7 @@ trap 'finish "script error at line $LINENO"' ERR
 set -e
 
 # New Delhi, about 12 x 12 km around Connaught Place (traffic/build_network.py NEW_DELHI_BBOX)
-BBOX_SWNE="28.57,77.15,28.68,77.27"
+BBOX="77.15,28.57,77.27,28.68"          # lon_min,lat_min,lon_max,lat_max
 DAYS=6
 NJOBS=$(nproc)
 
@@ -46,7 +46,7 @@ aws s3 cp $S3/bundle.tgz . --quiet && tar xzf bundle.tgz 2>/dev/null
 cd /opt/RL-Engine
 uv venv --python 3.14 -q .venv
 uv pip install -q --python .venv/bin/python -r requirements-lock.txt
-uv pip install -q --python .venv/bin/python eclipse-sumo sumolib > /opt/logs/sumo_install.txt 2>&1
+uv pip install -q --python .venv/bin/python eclipse-sumo sumolib osmium > /opt/logs/sumo_install.txt 2>&1
 export PATH=/opt/RL-Engine/.venv/bin:$PATH
 export SUMO_HOME=$(python -c "import sumo; print(sumo.SUMO_HOME)")
 # the SUMO wheel leaves out the X11/GL libraries manylinux allows; Amazon Linux lacks them
@@ -65,28 +65,23 @@ status "SUMO ready: $(sumo --version 2>&1 | head -1)"
 ( while true; do aws s3 sync /opt/logs $S3/logs --quiet; aws s3 cp $LOG $S3/run.log --quiet; sleep 60; done ) &
 SYNC_PID=$!
 
-# roads and charging stations only (a full extract of central Delhi is too big
-# for the plain map call); two public Overpass servers
-status "downloading OSM roads + charging stations"
-Q="[out:xml][timeout:900][maxsize:2000000000];(way[\"highway\"]($BBOX_SWNE);node[\"amenity\"=\"charging_station\"]($BBOX_SWNE););(._;>;);out body;"
-got=0
-for url in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter; do
-  if curl -sS -f --max-time 1200 -A "evrp-research-client/1.0" -H "Accept: */*" --data-urlencode "data=$Q" -o traffic/delhi.osm.xml "$url" \
-       && grep -q "<way" traffic/delhi.osm.xml; then got=1; break; fi
-done
-[ $got = 1 ] || { status "FAILED: OSM download"; finish "osm download failed"; }
-status "OSM: $(du -h traffic/delhi.osm.xml | cut -f1)"
-
-python traffic/build_network.py --osm traffic/delhi.osm.xml --out traffic/delhi > /opt/logs/build_network.txt 2>&1
+# drivable roads + charging stations: cut out of Geofabrik's Northern India
+# extract (~215 MB, pyosmium), so no Overpass server is needed (they answered
+# HTTP 504 even for 4 km tiles); Overpass 3x3 tiles remain the fallback
+PBF="https://download.geofabrik.de/asia/india/northern-zone/northern-zone-latest.osm.pbf"
+status "OSM: Geofabrik extract -> Delhi box (fallback: Overpass tiles) + netconvert"
+python -u traffic/build_network.py --bbox $BBOX --pbf $PBF --tiles 3 --out traffic/delhi > /opt/logs/build_network.txt 2>&1 \
+  || { status "FAILED: $(grep -E 'failed|Error' /opt/logs/build_network.txt | tail -1 | head -c 160)"; finish "osm/netconvert failed"; }
+status "OSM: $(grep -E '^merged' /opt/logs/build_network.txt | head -c 110), $(du -h traffic/delhi.osm.xml | cut -f1)"
 status "network: $(tail -1 /opt/logs/build_network.txt | head -c 100)"
 
 status "simulating $DAYS traffic days in parallel"
-python traffic/simulate_day.py --net traffic/delhi.net.xml --days $DAYS --out traffic/delhi \
+python -u traffic/simulate_day.py --net traffic/delhi.net.xml --days $DAYS --out traffic/delhi \
     > /opt/logs/simulate_day.txt 2>&1
 status "simulated: $(ls traffic/delhi.day*.edgedata.xml | wc -l) days"
 
 status "building tables ($NJOBS processes)"
-python traffic/build_tables.py --net traffic/delhi.net.xml --days traffic/delhi.day*.edgedata.xml \
+python -u traffic/build_tables.py --net traffic/delhi.net.xml --days traffic/delhi.day*.edgedata.xml \
     --customers 40 --stations 8 --stations-file traffic/delhi.stations.json --visit 15 \
     --jobs $NJOBS --out examples/delhi_map > /opt/logs/build_tables.txt 2>&1
 status "tables: $(tail -1 /opt/logs/build_tables.txt | head -c 120)"

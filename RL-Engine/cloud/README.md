@@ -75,6 +75,14 @@ evaluation of two model families and the full density run, on c8g.48xlarge; plus
 `cloud_sumo.sh` for New Delhi on c7i.16xlarge (run id `run6sumo`). Results:
 `models/experiments/cloud_run6_logs/summary.txt` and `PLAN.md`.
 
+SUMO run lessons (2 Dec 2026): the SUMO wheel needs X11/GL libraries and
+`libatomic`, which Amazon Linux lacks (`cloud_sumo.sh` installs them and checks
+with `ldd`); Overpass refuses clients without a User-Agent (HTTP 406) and times
+out (HTTP 504) on one query for all of central Delhi, so `build_network.py` now
+downloads drivable roads in 3 × 3 tiles with retries on three servers and
+merges them (attempts `run6sumo`, `run6sumo2`, `run6sumo3` failed on these;
+`run6sumo4` uses the fix).
+
 Synthetic traffic makes the environment ~3× slower per step (≈700–900 vs
 ≈2,300 steps/s per env), so allow more time for traffic models.
 

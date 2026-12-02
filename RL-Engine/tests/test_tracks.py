@@ -269,7 +269,105 @@ def test_build_tables_parallel_and_station_file(tmp_path):
     assert len(names) == 3 and len(set(names)) == 3
 
 
+def test_osm_tiles_cover_the_box_and_merge_drops_duplicates(tmp_path):
+    """Tiled download pieces: tiles cover the bbox exactly; merging keeps one
+    copy of every node/way id and writes nodes before ways."""
+    import xml.etree.ElementTree as ET
+    from traffic.build_network import merge_osm, overpass_query, tile_bboxes
+    tiles = tile_bboxes("77.15,28.57,77.27,28.68", 3)
+    assert len(tiles) == 9
+    assert min(t[0] for t in tiles) == pytest.approx(28.57)
+    assert max(t[2] for t in tiles) == pytest.approx(28.68)
+    assert min(t[1] for t in tiles) == pytest.approx(77.15)
+    assert max(t[3] for t in tiles) == pytest.approx(77.27)
+    area = sum((t[2] - t[0]) * (t[3] - t[1]) for t in tiles)
+    assert area == pytest.approx(0.11 * 0.12)
+    q = overpass_query(tiles[0])
+    assert 'way["highway"~' in q and "charging_station" in q and "(._;>;)" in q
+    a, b = tmp_path / "a.osm", tmp_path / "b.osm"
+    a.write_text('<osm version="0.6"><node id="1" lat="0" lon="0"/><node id="2" lat="0" lon="1"/>'
+                 '<way id="10"><nd ref="1"/><nd ref="2"/><tag k="highway" v="primary"/></way></osm>')
+    b.write_text('<osm version="0.6"><way id="10"><nd ref="1"/><nd ref="2"/></way>'
+                 '<node id="2" lat="0" lon="1"/><node id="3" lat="1" lon="1"/>'
+                 '<way id="11"><nd ref="2"/><nd ref="3"/></way></osm>')
+    out = tmp_path / "m.osm"
+    counts = merge_osm([str(a), str(b)], str(out))
+    assert counts == {"node": 3, "way": 2, "relation": 0}
+    tags = [el.tag for el in ET.parse(out).getroot()]
+    assert tags == ["node"] * 3 + ["way"] * 2
+    # the first copy of way 10 (with its tag) is the one kept
+    w10 = [el for el in ET.parse(out).getroot() if el.get("id") == "10"][0]
+    assert w10.find("tag") is not None
+
+
+def test_osm_fetch_retries_the_next_server(tmp_path, monkeypatch):
+    """A server error (e.g. HTTP 504) moves on to the next server."""
+    import io
+    import traffic.build_network as bn
+    calls = []
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=None):
+        calls.append(req.full_url)
+        if len(calls) == 1:
+            raise OSError("HTTP Error 504: Gateway Timeout")
+        assert req.get_header("User-agent") == bn.USER_AGENT
+        return Resp(b'<osm><node id="1" lat="0" lon="0"/><way id="2"><nd ref="1"/></way></osm>')
+
+    monkeypatch.setattr(bn.urllib.request, "urlopen", fake_urlopen)
+    url = bn.fetch("q", str(tmp_path / "t.osm"), servers=("https://a/x", "https://b/x"), wait=0)
+    assert url == "https://b/x" and len(calls) == 2
+
+
 # ── Track 5: density benchmark ─────────────────────────────────────────────
+def test_density_paired_ci_and_seeds():
+    from benchmarks import density
+    from envs.evrp_env import DENSITY_SEED_START
+    mean, hw = density.paired_ci([0.01, 0.02, 0.03])
+    assert mean == pytest.approx(0.02) and hw == pytest.approx(4.303 * 0.01 / 3 ** 0.5)
+    assert density.paired_ci([0.5]) == (0.5, None)
+    seeds = {density.route_seed(h, ns, ep) for h in (8.0, 12.0, 18.0, 20.0, 40.0, 60.0)
+             for ns in (3, 6, 12) for ep in range(30)}
+    assert len(seeds) == 6 * 3 * 30 and min(seeds) >= DENSITY_SEED_START
+    with pytest.raises(ValueError):
+        density.route_seed(8.0, 3, 1000)
+
+
+def test_density_counts_deaths_instead_of_crashing(tmp_path, monkeypatch):
+    """A method that runs out of battery is counted as a death; the cell
+    still finishes and the other methods keep their gaps."""
+    import json as _json
+    import evaluate
+    from benchmarks import density
+    monkeypatch.setitem(evaluate.BASELINES, "Reckless", lambda env: 0)   # never charges
+    out = str(tmp_path / "d")
+    density.main(["--half-sizes", "60", "--stations", "3", "--visit", "4", "--episodes", "3",
+                  "--out", out, "--model", "none.zip", "--norm", "none.pkl"])
+    cell = _json.load(open(out + ".json"))["cells"][0]
+    assert cell["proven"] >= 1
+    assert cell["deaths"]["Reckless"] >= 1
+    assert cell["gap"]["Smart Rule-Based"] is not None and cell["deaths"]["Smart Rule-Based"] == 0
+    assert cell["energy_ratio"] > 1 and cell["opt_charges"] >= 1
+
+
+def test_density_jobs_give_identical_results(tmp_path):
+    import json as _json
+    from benchmarks import density
+    res = []
+    for jobs in ("1", "2"):
+        out = str(tmp_path / f"d{jobs}")
+        density.main(["--half-sizes", "20,40", "--stations", "3", "--visit", "4", "--episodes", "2",
+                      "--jobs", jobs, "--out", out, "--model", "none.zip", "--norm", "none.pkl"])
+        res.append(_json.load(open(out + ".json"))["cells"])
+    assert res[0] == res[1]
+
+
 def test_density_benchmark_smoke(tmp_path):
     from benchmarks import density
     out = str(tmp_path / "density")
